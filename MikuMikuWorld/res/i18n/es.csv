@@ -43,6 +43,11 @@ save_changes, Guardar cambios
 discard_changes, Descartar cambios
 update_available, Hay una actualización disponible!
 update_available_description, La versión %s está disponible. ¿Quieres abrirla en el navegador?
+update_install_description,¿Actualizar a la versión %s? Se conservarán los ajustes, la disposición de las ventanas y los preajustes. El editor pedirá guardar los cambios, se cerrará, descargará los archivos necesarios y se reiniciará.
+update_install,Actualizar y reiniciar
+update_releases,Ver versiones
+update_later,Más tarde
+update_launch_failed,No se pudo iniciar el actualizador. No se aplicó la actualización. Comprueba los permisos de escritura de la carpeta de la aplicación.
 score_file, Archivo de música
 #- export_successful,
 #- unknown_file_format,

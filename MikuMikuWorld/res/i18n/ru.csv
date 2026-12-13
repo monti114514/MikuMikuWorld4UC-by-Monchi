@@ -43,6 +43,11 @@ save_changes, Сохранить изменения
 discard_changes, Сбросить изменения
 update_available, Обновление приложения доступно!
 update_available_description, Версия %s доступна. Хотите открыть его в браузере?
+update_install_description,Обновить до версии %s? Настройки, расположение окон и пресеты сохранятся. Редактор предложит сохранить изменения, закроется, загрузит нужные файлы и перезапустится.
+update_install,Обновить и перезапустить
+update_releases,Страница релизов
+update_later,Позже
+update_launch_failed,Не удалось запустить обновление. Изменения не внесены. Проверьте права на запись в папку приложения.
 score_file, Файл нот
 #- export_successful,
 #- unknown_file_format,

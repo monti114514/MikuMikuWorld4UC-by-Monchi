@@ -1,4 +1,5 @@
 #pragma once
+#include "../../AppUpdate.h"
 #include "../../InputBinding.h"
 #include "../../NotesPreset.h"
 #include "ScoreEditorTimeline.h"
@@ -102,7 +103,7 @@ namespace MikuMikuWorld
 	{
 	  public:
 		bool open = false;
-		std::string latestVersion;
+		AppUpdate::Release release;
 		inline void close()
 		{
 			ImGui::CloseCurrentPopup();

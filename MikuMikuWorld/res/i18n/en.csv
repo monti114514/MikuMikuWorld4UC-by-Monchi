@@ -44,6 +44,11 @@ save_changes,Save Changes
 discard_changes,Discard Changes
 update_available,New version available!
 update_available_description,%s is available. Do you want to open in the browser?
+update_install_description,Update to version %s? Your settings, layout and presets will be kept. The editor will prompt you to save any changes, then close, download the required files and restart.
+update_install,Update and restart
+update_releases,View releases
+update_later,Later
+update_launch_failed,The updater could not start. No update was applied. Check that the application folder is writable.
 score_file,Score file
 export_successful,The export completed successfully
 unknown_file_format,Unknown file format

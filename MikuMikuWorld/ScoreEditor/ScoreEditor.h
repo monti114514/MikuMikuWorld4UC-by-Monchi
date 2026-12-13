@@ -37,7 +37,8 @@ namespace MikuMikuWorld
 
 		bool save(std::string filename);
 
-		void fetchUpdate();
+		std::future<AppUpdate::Release> updateCheck;
+		bool updateRequested{};
 
 	  public:
 		ScoreEditor();
@@ -65,6 +66,8 @@ namespace MikuMikuWorld
 		inline void savePresets(std::string path) { presetManager.savePresets(path); }
 
 		void writeSettings();
+		void cancelPendingUpdate() { updateRequested = false; }
+		void launchPendingUpdate();
 		void uninitialize();
 		inline std::string_view getWorkingFilename() const { return context.workingData.filename; }
 		constexpr inline bool isUpToDate() const { return context.upToDate; }

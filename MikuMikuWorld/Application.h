@@ -26,6 +26,7 @@ namespace MikuMikuWorld
 		bool showPerformanceMetrics = false;
 		bool maximized = false;
 		bool closing = false;
+		bool afterUpdate = false;
 		bool shouldPickScore = false;
 		bool dragDropHandled = true;
 		bool windowDragging = false;

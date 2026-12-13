@@ -1,4 +1,5 @@
 #include "Application.h"
+#include "AppUpdate.h"
 #include "IO.h"
 #include <iostream>
 
@@ -22,6 +23,12 @@ int main()
 	{
 #endif
 		std::string dir = IO::File::getFilepath(IO::wideStringToMb(args[0]));
+		if (argc == 2 && wcscmp(args[1], L"--after-update") == 0)
+		{
+			mmw::Application::windowState.afterUpdate = true;
+			mmw::AppUpdate::finish();
+			argc = 1;
+		}
 		mmw::Result result = app.initialize(dir);
 
 		if (!result.isOk())

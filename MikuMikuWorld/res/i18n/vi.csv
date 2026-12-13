@@ -41,6 +41,11 @@ save_changes,Lưu thay đổi
 discard_changes,Hủy bỏ thay đổi
 update_available,Phiên bản mới đang có sẵn!
 update_available_description,%s đang có sẵn. Bạn có muốn mở ở trình duyệt không?
+update_install_description,Cập nhật lên phiên bản %s? Cài đặt, bố cục và mẫu có sẵn sẽ được giữ lại. Trình chỉnh sửa sẽ hỏi bạn có muốn lưu thay đổi không, sau đó đóng, tải các tệp cần thiết và khởi động lại.
+update_install,Cập nhật và khởi động lại
+update_releases,Xem bản phát hành
+update_later,Để sau
+update_launch_failed,Không thể khởi động trình cập nhật. Chưa áp dụng bản cập nhật. Hãy kiểm tra quyền ghi vào thư mục ứng dụng.
 score_file,Tệp score
 export_successful,Xuất thành công
 unknown_file_format,Định dạng tệp không xác định

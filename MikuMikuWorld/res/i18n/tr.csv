@@ -41,6 +41,11 @@ save_changes, Degisiklikleri kaydet
 discard_changes, Degisiklikleri saklama
 update_available, Yeni bir versiyon kullanilabilir!
 update_available_description, %s mevcuttur. Tarayicinizda açmak ister misiniz?
+update_install_description,%s sürümüne güncellensin mi? Ayarlar, düzen ve ön ayarlar korunacak. Düzenleyici değişiklikleri kaydetmeyi önerecek, kapanacak, gerekli dosyaları indirip yeniden başlayacak.
+update_install,Güncelle ve yeniden başlat
+update_releases,Sürümleri görüntüle
+update_later,Daha sonra
+update_launch_failed,Güncelleyici başlatılamadı. Güncelleme uygulanmadı. Uygulama klasörüne yazma iznini kontrol edin.
 score_file, Puan dosyasi
 #- export_successful,
 #- unknown_file_format,

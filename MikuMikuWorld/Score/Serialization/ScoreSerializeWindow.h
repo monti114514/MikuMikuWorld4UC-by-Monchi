@@ -47,6 +47,7 @@ namespace MikuMikuWorld
 	{
 	  public:
 		ScoreSerializeWindow() = default;
+		bool isBusy() const { return controller != nullptr; }
 		void update(ScoreEditor& editor, ScoreContext& context, ScoreEditorTimeline& timeline);
 		void serialize(const ScoreContext& context);
 		void serialize(const ScoreContext& context, const std::string& filename);

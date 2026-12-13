@@ -175,6 +175,7 @@
     <ClCompile Include="..\Depends\glad\src\glad.c" />
     <ClCompile Include="..\Depends\stb_vorbis\stb_vorbis.c" />
     <ClCompile Include="Application.cpp" />
+    <ClCompile Include="AppUpdate.cpp" />
     <ClCompile Include="ApplicationConfiguration.cpp" />
     <ClCompile Include="Audio\Sound.cpp" />
     <ClCompile Include="Audio\AudioManager.cpp" />
@@ -270,6 +271,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Application.h" />
+    <ClInclude Include="AppUpdate.h" />
     <ClInclude Include="ApplicationConfiguration.h" />
     <ClInclude Include="Audio\Sound.h" />
     <ClInclude Include="Audio\AudioManager.h" />
@@ -358,6 +360,16 @@
     <ResourceCompile Include="MikuMikuWorld.rc" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ItemGroup>
+    <UpdaterSource Include="Updater\*.cs" />
+  </ItemGroup>
+  <Target Name="BuildUpdater" BeforeTargets="Build" DependsOnTargets="PrepareForBuild"
+          Inputs="@(UpdaterSource);$(MSBuildProjectFullPath)" Outputs="$(OutDir)MikuMikuWorld.Updater.exe">
+    <Exec Command="&quot;$(SystemRoot)\Microsoft.NET\Framework64\v4.0.30319\csc.exe&quot; /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /win32icon:mmw_icon.ico /reference:System.IO.Compression.dll,System.Web.Extensions.dll,System.Windows.Forms.dll,System.Drawing.dll /out:&quot;$(OutDir)MikuMikuWorld.Updater.exe&quot; @(UpdaterSource->'&quot;%(FullPath)&quot;', ' ')" />
+    <ItemGroup>
+      <FileWrites Include="$(OutDir)MikuMikuWorld.Updater.exe" />
+    </ItemGroup>
+  </Target>
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
 </Project>

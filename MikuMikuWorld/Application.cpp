@@ -208,8 +208,13 @@ namespace MikuMikuWorld
 				switch (unsavedChangesResult)
 				{
 				case DialogResult::Yes:
-					editor->trySave(editor->getWorkingFilename().data());
-					glfwSetWindowShouldClose(window, 1);
+					if (editor->trySave(editor->getWorkingFilename().data()))
+						glfwSetWindowShouldClose(window, 1);
+					else
+					{
+						windowState.closing = false;
+						editor->cancelPendingUpdate();
+					}
 					break;
 
 				case DialogResult::No:
@@ -218,6 +223,7 @@ namespace MikuMikuWorld
 
 				case DialogResult::Cancel:
 					windowState.closing = false;
+					editor->cancelPendingUpdate();
 					break;
 
 				default:
@@ -369,5 +375,6 @@ namespace MikuMikuWorld
 
 		editor->savePresets(appDir + "library");
 		writeSettings();
+		editor->launchPendingUpdate();
 	}
 }

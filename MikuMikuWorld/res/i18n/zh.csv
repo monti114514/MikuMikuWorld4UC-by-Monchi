@@ -46,6 +46,11 @@ save_changes,保存更改
 discard_changes,放弃更改
 update_available,有可用更新
 update_available_description,新版本%s已可用。是否立即下载？
+update_install_description,要更新至 %s 吗？设置、布局和预设将保留。确认保存未保存的更改后，编辑器将关闭，下载所需文件并重新启动。
+update_install,更新并重启
+update_releases,查看发布页面
+update_later,稍后
+update_launch_failed,无法启动更新程序。未安装更新。请检查程序文件夹的写入权限。
 score_file,谱面文件
 error,错误
 error_load_score_file,加载谱面文件时出错

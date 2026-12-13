@@ -127,47 +127,38 @@ namespace MikuMikuWorld
 			open = false;
 		}
 
-		ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetWorkCenter(), ImGuiCond_Always,
-		                        ImVec2(0.5f, 0.5f));
-		ImGui::SetNextWindowSize(ImVec2(450, 250), ImGuiCond_Always);
-		ImGui::SetNextWindowViewport(ImGui::GetMainViewport()->ID);
-		if (ImGui::BeginPopupModal(MODAL_TITLE("update_available"), NULL,
-		                           ImGuiWindowFlags_NoResize))
+		const auto* viewport = ImGui::GetMainViewport();
+		ImGui::SetNextWindowPos(viewport->GetWorkCenter(), ImGuiCond_Always, { 0.5f, 0.5f });
+		ImGui::SetNextWindowViewport(viewport->ID);
+		DialogResult result = DialogResult::None;
+		if (ImGui::BeginPopupModal(MODAL_TITLE("update_available"), nullptr,
+		                           ImGuiWindowFlags_AlwaysAutoResize))
 		{
-			ImGui::Text(getString("update_available_description"), latestVersion.c_str());
+			const bool automatic = !release.asset.empty();
+			const float width = std::min(viewport->WorkSize.x * 0.9f, ImGui::GetFontSize() * 32);
+			ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + width);
+			ImGui::Text(getString(automatic ? "update_install_description" : "update_available_description"),
+			            release.tag.c_str() + 1);
+			ImGui::PopTextWrapPos();
+			ImGui::Spacing();
 
-			float okButtonHeight = ImGui::GetFrameHeight();
+			if (automatic && ImGui::Button(getString("update_install"), { width, 0 }))
+				result = DialogResult::Yes;
 
-			ImGui::SetCursorPos(
-			    { ImGui::GetStyle().WindowPadding.x,
-			      ImGui::GetWindowSize().y - okButtonHeight - ImGui::GetStyle().WindowPadding.y });
-
-			ImVec2 padding = ImGui::GetStyle().WindowPadding;
-			ImVec2 spacing = ImGui::GetStyle().ItemSpacing;
-			ImVec2 btnSz{ (ImGui::GetContentRegionAvail().x - spacing.x - (padding.x * 0.5f)) /
-				              2.0f,
-				          okButtonHeight };
-
-			if (ImGui::Button(getString("yes"), btnSz))
+			const float half = (width - ImGui::GetStyle().ItemSpacing.x) / 2;
+			if (ImGui::Button(getString("update_releases"), { half, 0 }))
 			{
-				system("start https://github.com/monti114514/MikuMikuWorld4UC-by-Monchi/releases");
-				ImGui::CloseCurrentPopup();
-				ImGui::EndPopup();
-				return DialogResult::Ok;
+				AppUpdate::openReleases();
+				result = DialogResult::Ok;
 			}
-
 			ImGui::SameLine();
-			if (ImGui::Button(getString("no"), btnSz))
-			{
-				ImGui::CloseCurrentPopup();
-				ImGui::EndPopup();
-				return DialogResult::Ok;
-			}
+			if (ImGui::Button(getString("update_later"), { half, 0 }))
+				result = DialogResult::Cancel;
 
+			if (result != DialogResult::None) close();
 			ImGui::EndPopup();
 		}
-
-		return DialogResult::None;
+		return result;
 	}
 
 	DialogResult AboutDialog::update()

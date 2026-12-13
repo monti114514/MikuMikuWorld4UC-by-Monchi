@@ -31,6 +31,7 @@
     </ClCompile>
     <ClCompile Include="..\Depends\glad\src\glad.c" />
     <ClCompile Include="Application.cpp" />
+    <ClCompile Include="AppUpdate.cpp" />
     <ClCompile Include="OpenGlLoader.cpp" />
     <ClCompile Include="Utilities.cpp">
       <Filter>Misc</Filter>
@@ -279,6 +280,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Application.h" />
+    <ClInclude Include="AppUpdate.h" />
     <ClInclude Include="ImGui\imconfig.h">
       <Filter>Imgui</Filter>
     </ClInclude>

@@ -1,7 +1,4 @@
 #include <corecrt_math.h>
-#define CPPHTTPLIB_OPENSSL_SUPPORT 1
-#include <cpp-httplib/httplib.h>
-
 #include "../Application.h"
 #include "../ApplicationConfiguration.h"
 #include "../Audio/Sound.h"
@@ -16,7 +13,7 @@
 #include "../Utilities.h"
 #include "PreviewEngine.h"
 #include <algorithm>
-#include <array>
+#include <chrono>
 #include <cctype>
 #include <cmath>
 #include <iomanip>
@@ -25,8 +22,6 @@
 #include <filesystem>
 #include <fstream>
 #include <unordered_map>
-
-using nlohmann::json;
 
 namespace MikuMikuWorld
 {
@@ -45,10 +40,6 @@ namespace MikuMikuWorld
 		                                          "down", "down_left", "down_right" };
 
 	constexpr const char* toolbarStepNames[] = { "normal", "hidden", "skip" };
-
-	constexpr const char* UPDATE_API_HOST = "https://api.github.com";
-	constexpr const char* UPDATE_API_PATH = "/repos/monti114514/MikuMikuWorld4UC-by-Monchi/releases/latest";
-	constexpr bool INCLUDE_PRERELEASE_UPDATES = false;
 
 	void restoreScoreHistory(ScoreContext& context, bool undo)
 	{
@@ -89,103 +80,6 @@ namespace MikuMikuWorld
 		default:
 			return false;
 		}
-	}
-
-	struct ParsedVersion
-	{
-		std::array<int, 4> parts{};
-		bool prerelease{};
-		bool valid{};
-		std::string normalized;
-	};
-
-	std::string trimVersionTag(std::string tag)
-	{
-		tag.erase(tag.begin(),
-		          std::find_if(tag.begin(), tag.end(), [](unsigned char c)
-		          { return !std::isspace(c); }));
-		tag.erase(std::find_if(tag.rbegin(), tag.rend(), [](unsigned char c)
-		          { return !std::isspace(c); }).base(),
-		          tag.end());
-
-		return tag;
-	}
-
-	std::string formatVersion(const std::array<int, 4>& parts)
-	{
-		std::string version = IO::formatString("%d.%d.%d", parts[0], parts[1], parts[2]);
-		if (parts[3] != 0)
-			version += IO::formatString(".%d", parts[3]);
-
-		return version;
-	}
-
-	ParsedVersion parseVersionTag(std::string tag)
-	{
-		ParsedVersion version{};
-		tag = trimVersionTag(tag);
-
-		if (!tag.empty() && (tag[0] == 'v' || tag[0] == 'V'))
-			tag.erase(tag.begin());
-
-		const size_t metadataStart = tag.find('+');
-		if (metadataStart != std::string::npos)
-			tag.erase(metadataStart);
-
-		const size_t prereleaseStart = tag.find('-');
-		if (prereleaseStart != std::string::npos)
-		{
-			version.prerelease = true;
-			tag.erase(prereleaseStart);
-		}
-
-		auto split = Utilities::splitString(tag, '.');
-		if (split.size() != 3 && split.size() != 4)
-			return version;
-
-		for (size_t i = 0; i < split.size(); ++i)
-		{
-			const std::string& part = split[i];
-			if (part.empty() || !std::all_of(part.begin(), part.end(), [](unsigned char c)
-			    { return std::isdigit(c); }))
-				return version;
-
-			try
-			{
-				version.parts[i] = std::stoi(part);
-			}
-			catch (...)
-			{
-				return version;
-			}
-		}
-
-		version.valid = true;
-		version.normalized = formatVersion(version.parts);
-		return version;
-	}
-
-	bool isNewerVersion(const std::string& latestVersionString,
-	                    const std::string& currentVersionString,
-	                    bool includePrerelease = INCLUDE_PRERELEASE_UPDATES)
-	{
-		const ParsedVersion latestVersion = parseVersionTag(latestVersionString);
-		const ParsedVersion currentVersion = parseVersionTag(currentVersionString);
-		if (!latestVersion.valid || !currentVersion.valid)
-			return false;
-		if (latestVersion.prerelease && !includePrerelease)
-			return false;
-
-		for (size_t i = 0; i < latestVersion.parts.size(); ++i)
-		{
-			if (latestVersion.parts[i] > currentVersion.parts[i])
-				return true;
-
-			if (latestVersion.parts[i] < currentVersion.parts[i])
-				return false;
-		}
-
-		return false;
 	}
 
 	std::string getLowerExtension(const std::string& filename)
@@ -276,100 +170,18 @@ namespace MikuMikuWorld
 		autoSavePath = Application::getAppDir() + "auto_save";
 		autoSaveTimer.reset();
 
-		std::thread fetchUpdateThread(
-		    [this]
-		    {
-			    try
-			    {
-				    ScoreEditor::fetchUpdate();
-			    }
-			    catch (const std::exception& e)
-			    {
-				    std::cout << "Failed to fetch latest update: " << e.what() << std::endl;
-			    }
-		    });
-
-		fetchUpdateThread.detach();
+		if (!Application::windowState.afterUpdate)
+			updateCheck = std::async(std::launch::async, AppUpdate::check);
 	}
 
-	void ScoreEditor::fetchUpdate()
+	void ScoreEditor::launchPendingUpdate()
 	{
-		httplib::Client client(UPDATE_API_HOST);
-
-		std::cout << "Fetching latest update information" << std::endl;
-
-		auto res = client.Get(UPDATE_API_PATH);
-		if (!res)
-		{
-			std::cerr << "Failed to fetch latest update: client.Get failed" << std::endl;
-			return;
-		}
-
-		std::cout << "Status: " << res->status << std::endl;
-
-		if (res->status != 200)
-		{
-			std::cerr << "Failed to fetch latest update: HTTP " << res->status << std::endl;
-			return;
-		}
-
-		ParsedVersion latestVersion;
-
-		try
-		{
-			auto parsed = nlohmann::json::parse(res->body);
-
-			if (!parsed.contains("tag_name") || !parsed["tag_name"].is_string())
-			{
-				std::cerr << "Failed to fetch latest update: tag_name not found" << std::endl;
-				return;
-			}
-
-			const bool isPrerelease =
-			    parsed.contains("prerelease") && parsed["prerelease"].is_boolean() &&
-			    parsed["prerelease"].get<bool>();
-			if (isPrerelease && !INCLUDE_PRERELEASE_UPDATES)
-			{
-				std::cout << "Latest release is a prerelease; skipping update notification"
-				          << std::endl;
-				return;
-			}
-
-			latestVersion = parseVersionTag(parsed["tag_name"].get<std::string>());
-			if (!latestVersion.valid)
-			{
-				std::cerr << "Failed to fetch latest update: invalid tag_name" << std::endl;
-				return;
-			}
-
-			if (latestVersion.prerelease && !INCLUDE_PRERELEASE_UPDATES)
-			{
-				std::cout << "Latest release tag is a prerelease; skipping update notification"
-				          << std::endl;
-				return;
-			}
-		}
-		catch (const std::exception& e)
-		{
-			std::cerr << "Failed to parse latest update response: " << e.what() << std::endl;
-			return;
-		}
-
-		const std::string currentVersionString = Application::getAppVersion();
-		const std::string latestVersionString = latestVersion.normalized;
-
-		std::cout << "Current version: " << currentVersionString << std::endl;
-		std::cout << "Latest version: " << latestVersionString << std::endl;
-
-		if (isNewerVersion(latestVersionString, currentVersionString))
-		{
-			std::cout << "Update available" << std::endl;
-			updateAvailableDialog.latestVersion = latestVersionString;
-			updateAvailableDialog.open = true;
-			return;
-		}
-
-		std::cout << "No update" << std::endl;
+		if (!updateRequested) return;
+		const bool japanese = config.language == "ja" ||
+		                      (config.language == "auto" && Utilities::getSystemLocale() == "ja");
+		if (!AppUpdate::launch(updateAvailableDialog.release, japanese))
+			IO::messageBox(APP_NAME, getString("update_launch_failed"), IO::MessageBoxButtons::Ok,
+			               IO::MessageBoxIcon::Error, Application::windowState.windowHandle);
 	}
 
 	void ScoreEditor::writeSettings()
@@ -539,8 +351,19 @@ namespace MikuMikuWorld
 
 		settingsWindow.update(context);
 		aboutDialog.update();
-		updateAvailableDialog.update();
 		serializeWindow.update(*this, context, timeline);
+		if (updateCheck.valid() && updateCheck.wait_for(std::chrono::seconds(0)) == std::future_status::ready &&
+		    !serializeWindow.isBusy() && !Application::windowState.closing && !Application::windowState.resetting &&
+		    !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup))
+		{
+			updateAvailableDialog.release = updateCheck.get();
+			updateAvailableDialog.open = !updateAvailableDialog.release.tag.empty();
+		}
+		if (updateAvailableDialog.update() == DialogResult::Yes)
+		{
+			updateRequested = true;
+			Application::windowState.closing = true;
+		}
 
 		ImGui::Begin(IMGUI_TITLE(ICON_FA_MUSIC, "notes_timeline"), NULL,
 		             ImGuiWindowFlags_Static | ImGuiWindowFlags_NoScrollbar |

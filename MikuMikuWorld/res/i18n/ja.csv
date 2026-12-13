@@ -44,6 +44,11 @@ save_changes, 保存する
 discard_changes, 保存しない
 update_available, アップデートがあります
 update_available_description, バージョン %s がリリースされています。リリースページを開きますか？
+update_install_description,バージョン %s に更新しますか？ 設定・レイアウト・プリセットを引き継ぎます。譜面の保存確認後にアプリを閉じ、必要なファイルをダウンロードして再起動します。
+update_install,更新して再起動
+update_releases,リリースページを開く
+update_later,後で
+update_launch_failed,更新プログラムを起動できませんでした。更新は行っていません。アプリのフォルダに書き込めるか確認してください。
 score_file, 譜面ファイル
 export_successful, エクスポートが完了しました。
 unknown_file_format, 例外な拡張子です。
