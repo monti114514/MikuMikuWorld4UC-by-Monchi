@@ -65,12 +65,6 @@ namespace MikuMikuWorld::Engine
 	std::array<DirectX::XMFLOAT4, 4> perspectiveQuadvPos(float leftStart, float leftStop, float rightStart, float rightStop, float top, float bottom);
 	std::array<DirectX::XMFLOAT4, 4> quadUV(const Sprite& sprite, const Texture& texture);
 
-	double accumulateScaledDuration(int tick, int beatTicks, const std::vector<Tempo>& tempos,
-	                                const std::unordered_map<id_t, HiSpeedChange>& hiSpeeds,
-	                                int layer = 0);
-
-	Range getNoteVisualTime(Note const& note, Score const& score, float noteSpeed);
-
 	static inline float getNoteDuration(float noteSpeed)
 	{
 		return lerpD(0.35, 4.0, std::pow(unlerpD(12, 1, noteSpeed), 1.31));

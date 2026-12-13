@@ -8,7 +8,6 @@
 #include "../Utilities.h"
 #include <algorithm>
 #include <cmath>
-#include <vector>
 
 namespace MikuMikuWorld
 {
@@ -36,41 +35,6 @@ namespace MikuMikuWorld
 			}};
 		}
 
-		double getCachedLayerScaledTime(const ScoreContext& context, int tick, int layer)
-		{
-			if (layer >= 0
-				&& layer < static_cast<int>(context.scorePreviewDrawData.hsCache.size())
-				&& !context.scorePreviewDrawData.hsCache[layer].nodes.empty())
-			{
-				return context.scorePreviewDrawData.hsCache[layer].getStm(tick);
-			}
-
-			return Engine::accumulateScaledDuration(
-				tick, TICKS_PER_BEAT, context.score.tempoChanges, context.score.hiSpeedChanges, layer);
-		}
-
-		bool isLayerHideNotesActive(const Score& score, int layer, int tick)
-		{
-			if (layer < 0 || layer >= static_cast<int>(score.layers.size()))
-				return false;
-
-			const HiSpeedChange* active = nullptr;
-			id_t activeId = -1;
-			for (const auto& [id, hiSpeed] : score.hiSpeedChanges)
-			{
-				if (hiSpeed.layer != layer || hiSpeed.tick > tick)
-					continue;
-				if (!active || hiSpeed.tick > active->tick ||
-					(hiSpeed.tick == active->tick && id > activeId))
-				{
-					active = &hiSpeed;
-					activeId = id;
-				}
-			}
-
-			return active && active->hideNotes;
-		}
-
 		int getConnectorLayerZOffset(HoldStepLayer layer)
 		{
 			switch (layer)
@@ -87,14 +51,6 @@ namespace MikuMikuWorld
 				return 0;
 			}
 		}
-
-		std::vector<double> getCurrentLayerScaledTimes(const ScoreContext& context)
-		{
-			std::vector<double> layerStm(context.score.layers.size());
-			for (int i = 0; i < static_cast<int>(context.score.layers.size()); ++i)
-				layerStm[i] = getCachedLayerScaledTime(context, context.currentTick, i);
-			return layerStm;
-		}
 	}
 
 	const Texture& ScorePreviewWindow::getNoteTexture()
@@ -105,11 +61,14 @@ namespace MikuMikuWorld
 	void ScorePreviewWindow::drawNotes(const ScoreContext& context, Renderer* renderer)
 	{
 		double current_tm = accumulateDuration(context.currentTick, TICKS_PER_BEAT, context.score.tempoChanges);
-		const auto layer_stm = getCurrentLayerScaledTimes(context);
 		const auto& drawData = context.scorePreviewDrawData;
 
-		for (auto& note : drawData.drawingNotes)
+		for (const auto& note : drawData.drawingNotes)
 		{
+			const auto& layer = drawData.layerStates[note.layer];
+			if (layer.hideNotes || layer.currentStm < note.visualTime.min)
+				continue;
+
 			auto it = context.score.notes.find(note.refID);
 			if (it == context.score.notes.end()) continue;
 
@@ -118,16 +77,7 @@ namespace MikuMikuWorld
 			if (context.currentTick > noteData.tick)
 				continue;
 
-			int layer = std::clamp(noteData.layer, 0, (int)context.score.layers.size() - 1);
-			if (isLayerHideNotesActive(context.score, layer, context.currentTick))
-				continue;
-
-			double scaled_tm = layer_stm[layer];
-
-			if (scaled_tm < note.visualTime.min)
-				continue;
-
-			double y = Engine::approach(note.visualTime.min, note.visualTime.max, scaled_tm);
+			double y = Engine::approach(note.visualTime.min, note.visualTime.max, layer.currentStm);
 
 			float l = Engine::laneToLeft(noteData.lane), r = Engine::laneToLeft(noteData.lane) + noteData.width;
 			drawNoteBase(renderer, noteData, l, r, (float)y);
@@ -142,7 +92,7 @@ namespace MikuMikuWorld
 	{
 		if (!config.pvSimultaneousLine || noteTextures.notes == -1) return;
 
-		const auto& drawData = context.scorePreviewDrawData.drawingLines;
+		const auto& drawData = context.scorePreviewDrawData;
 		const Texture& texture = getNoteTexture();
 		size_t sprIndex = SPR_SIMULTANEOUS_CONNECTION;
 		if (!isArrayIndexInBounds(sprIndex, texture.sprites)) return;
@@ -158,27 +108,18 @@ namespace MikuMikuWorld
 		const float noteTop = 1.0f + Engine::getNoteHeight();
 		const float noteBottom = 1.0f - Engine::getNoteHeight();
 
-		for (auto& line : drawData)
+		for (const auto& line : drawData.drawingLines)
 		{
-			if (context.currentTick > std::max(line.leftTick, line.rightTick))
-				continue;
-			if (isLayerHideNotesActive(context.score, line.leftLayer, context.currentTick) ||
-				isLayerHideNotesActive(context.score, line.rightLayer, context.currentTick))
+			if (context.currentTick > line.tick)
 				continue;
 
-			double left_stm = getCachedLayerScaledTime(context, line.leftTick, line.leftLayer);
-			double right_stm = getCachedLayerScaledTime(context, line.rightTick, line.rightLayer);
+			const auto& left = drawData.layerStates[line.leftLayer];
+			const auto& right = drawData.layerStates[line.rightLayer];
+			if (left.hideNotes || right.hideNotes)
+				continue;
 
-			double current_left_stm = getCachedLayerScaledTime(context, context.currentTick, line.leftLayer);
-			double current_right_stm = getCachedLayerScaledTime(context, context.currentTick, line.rightLayer);
-
-			const float leftNoteDuration = Engine::getNoteDuration(
-				Engine::getLayerEffectiveNoteSpeed(context.score, line.leftLayer, config.pvNoteSpeed));
-			const float rightNoteDuration = Engine::getNoteDuration(
-				Engine::getLayerEffectiveNoteSpeed(context.score, line.rightLayer, config.pvNoteSpeed));
-
-			double left_progress = 1.0 - (left_stm - current_left_stm) / leftNoteDuration;
-			double right_progress = 1.0 - (right_stm - current_right_stm) / rightNoteDuration;
+			double left_progress = 1.0 - (line.leftTime - left.currentStm) / left.noteDuration;
+			double right_progress = 1.0 - (line.rightTime - right.currentStm) / right.noteDuration;
 
 			if (left_progress < 0.0 && right_progress < 0.0) continue;
 			if ((left_progress < 1.0 && 1.0 < right_progress) || (left_progress > 1.0 && 1.0 > right_progress)) continue;
@@ -246,7 +187,7 @@ namespace MikuMikuWorld
 	void ScorePreviewWindow::drawHoldTicks(const ScoreContext& context, Renderer* renderer)
 	{
 		if (noteTextures.notes == -1) return;
-		const auto layer_stm = getCurrentLayerScaledTimes(context);
+		const auto& drawData = context.scorePreviewDrawData;
 
 		const float notesHeight = Engine::getNoteHeight() * 1.3f;
 		const float w = notesHeight / scaledAspectRatio;
@@ -259,7 +200,7 @@ namespace MikuMikuWorld
 		if (!isArrayIndexInBounds(transIndex, ResourceManager::spriteTransforms)) return;
 		const SpriteTransform& transform = ResourceManager::spriteTransforms[transIndex];
 
-		for (auto& tick : context.scorePreviewDrawData.drawingHoldTicks)
+		for (const auto& tick : drawData.drawingHoldTicks)
 		{
 			auto it = context.score.notes.find(tick.refID);
 			if (it == context.score.notes.end())
@@ -269,16 +210,12 @@ namespace MikuMikuWorld
 			if (context.currentTick > noteData.tick)
 				continue;
 
-			int layer = std::clamp(noteData.layer, 0, (int)context.score.layers.size() - 1);
-			if (isLayerHideNotesActive(context.score, layer, context.currentTick))
+			const int index = std::clamp(noteData.layer, 0, static_cast<int>(drawData.layerStates.size()) - 1);
+			const auto& layer = drawData.layerStates[index];
+			if (layer.hideNotes || layer.currentStm < tick.visualTime.min)
 				continue;
 
-			double scaled_tm = layer_stm[layer];
-
-			if (scaled_tm < tick.visualTime.min)
-				continue;
-
-			float y = (float)Engine::approach(tick.visualTime.min, tick.visualTime.max, scaled_tm);
+			float y = (float)Engine::approach(tick.visualTime.min, tick.visualTime.max, layer.currentStm);
 
 			if (y < -0.1 || y > 1.2) continue;
 
@@ -305,34 +242,18 @@ namespace MikuMikuWorld
 		const double current_tm = accumulateDuration(context.currentTick, TICKS_PER_BEAT, context.score.tempoChanges);
 		const float mirror = config.pvMirrorScore ? -1 : 1;
 		const auto& drawData = context.scorePreviewDrawData;
-		const auto layer_stm = getCurrentLayerScaledTimes(context);
 
-		for (auto& segment : drawData.drawingHoldSegments)
+		for (const auto& segment : drawData.drawingHoldSegments)
 		{
-			auto endIt = context.score.notes.find(segment.endID);
-			if (endIt == context.score.notes.end())
-				continue;
-			const Note& holdEnd = endIt->second;
-
-			auto startIt = context.score.notes.find(holdEnd.parentID);
-			if (startIt == context.score.notes.end())
-				continue;
-			const Note& holdStart = startIt->second;
-
-			int layer = std::clamp(holdStart.layer, 0, (int)context.score.layers.size() - 1);
-			if (isLayerHideNotesActive(context.score, layer, context.currentTick))
-				continue;
-
-			double current_stm = layer_stm[layer];
-			const float noteDuration = Engine::getNoteDuration(
-				Engine::getLayerEffectiveNoteSpeed(context.score, layer, config.pvNoteSpeed));
-
-			if (current_tm >= segment.endTime)
+			const auto& layer = drawData.layerStates[segment.layer];
+			if (layer.hideNotes || current_tm >= segment.endTime)
 				continue;
 
 			if (std::abs(segment.headTime - segment.tailTime) < 1e-6)
 				continue;
 
+			const double current_stm = layer.currentStm;
+			const float noteDuration = layer.noteDuration;
 			double start_stm = segment.headTime;
 			double start_time = segment.startTime;
 
@@ -352,6 +273,14 @@ namespace MikuMikuWorld
 
 			if (p_min >= p_max)
 				continue;
+
+			auto endIt = context.score.notes.find(segment.endID);
+			if (endIt == context.score.notes.end())
+				continue;
+			auto startIt = context.score.notes.find(endIt->second.parentID);
+			if (startIt == context.score.notes.end())
+				continue;
+			const Note& holdStart = startIt->second;
 
 			float holdStartCenter = Engine::getNoteCenter(holdStart) * mirror;
 			bool isHoldActivated = current_tm >= segment.activeTime;

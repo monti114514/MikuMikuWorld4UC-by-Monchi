@@ -2,6 +2,7 @@
 #include "../Constants.h"
 #include "../Tempo.h"
 #include <algorithm>
+#include <iterator>
 #include <vector>
 
 namespace MikuMikuWorld
@@ -35,122 +36,94 @@ namespace MikuMikuWorld
 namespace MikuMikuWorld::Engine
 {
 
-	double accumulateScaledDuration(int tick, int beatTicks, const std::vector<Tempo>& tempos, const std::unordered_map<id_t, HiSpeedChange>& hiSpeeds, int layer)
+	double HiSpeedCacheNode::scaledTimeAfter(double seconds) const
 	{
-
-		std::vector<HiSpeedChange> hsList;
-		hsList.reserve(hiSpeeds.size());
-		for (const auto& [id, hs] : hiSpeeds)
-		{
-			if (hs.layer == layer)
-				hsList.push_back(hs);
-		}
-
-		if (hsList.empty())
-		{
-			return accumulateDuration(tick, beatTicks, tempos);
-		}
-
-		std::stable_sort(hsList.begin(), hsList.end(), [](const HiSpeedChange& a, const HiSpeedChange& b) {
-			return a.tick < b.tick;
-		});
-
-		std::vector<int> boundaries;
-		boundaries.push_back(0);
-		for (const auto& tempo : tempos) {
-			if (tempo.tick <= tick) boundaries.push_back(tempo.tick);
-		}
-		for (const auto& hs : hsList) {
-			if (hs.tick <= tick) boundaries.push_back(hs.tick);
-		}
-		boundaries.push_back(tick);
-
-		std::stable_sort(boundaries.begin(), boundaries.end());
-		boundaries.erase(std::unique(boundaries.begin(), boundaries.end()), boundaries.end());
-
-		double scaledDuration = 0.0;
-		int currentTick = 0;
-		double currentTime = 0.0;
-
-		int hsIdx = -1;
-
-		auto getBpmAt = [&](int t) {
-			double bpm = 120.0;
-			for (auto it = tempos.rbegin(); it != tempos.rend(); ++it) {
-				if (it->tick <= t) { bpm = it->bpm; break; }
-			}
-			return bpm;
-		};
-
-		auto getTimeAt = [&](int t) {
-			return accumulateDuration(t, beatTicks, tempos);
-		};
-
-		// 3. Accumulate each segment between boundaries.
-		for (int nextTick : boundaries)
-		{
-			if (nextTick != currentTick)
-			{
-				double nextTime = getTimeAt(nextTick);
-				double deltaTime = nextTime - currentTime;
-				double avgSpeed = 1.0;
-
-				if (hsIdx >= 0)
-				{
-					const auto& currentHs = hsList[hsIdx];
-
-					if (currentHs.ease == HiSpeedEaseType::Linear && hsIdx + 1 < (int)hsList.size())
-					{
-						double currentHsTime = getTimeAt(currentHs.tick);
-						double nextHsTime = getTimeAt(hsList[hsIdx + 1].tick);
-						double timeDiff = nextHsTime - currentHsTime;
-
-						if (timeDiff > 1e-6)
-						{
-							double speedAtCurrent = currentHs.speed + (hsList[hsIdx + 1].speed - currentHs.speed) * ((currentTime - currentHsTime) / timeDiff);
-							double speedAtNext = currentHs.speed + (hsList[hsIdx + 1].speed - currentHs.speed) * ((nextTime - currentHsTime) / timeDiff);
-							avgSpeed = (speedAtCurrent + speedAtNext) / 2.0;
-						}
-						else
-						{
-							avgSpeed = currentHs.speed;
-						}
-					}
-					else
-					{
-						avgSpeed = currentHs.speed;
-					}
-				}
-
-				scaledDuration += deltaTime * avgSpeed;
-				currentTick = nextTick;
-				currentTime = nextTime;
-			}
-
-			// NextRUSH+ semantics: #TIMESCALE_SKIP jumps scaled time at the exact
-			// #TIMESCALE_CHANGE boundary. It changes visual scroll distance only;
-			// note ticks and judgment timing stay unchanged.
-			while (hsIdx + 1 < (int)hsList.size() && hsList[hsIdx + 1].tick == currentTick)
-			{
-				hsIdx++;
-				if (hsList[hsIdx].skips != 0.0f)
-				{
-					double bpm = getBpmAt(hsList[hsIdx].tick);
-					if (bpm != 0.0)
-						scaledDuration += hsList[hsIdx].skips * (60.0 / bpm);
-				}
-			}
-		}
-
-		return scaledDuration;
+		return stm + seconds * speed + 0.5 * speedSlope * seconds * seconds;
 	}
 
-	Range getNoteVisualTime(Note const& note, Score const& score, float noteSpeed)
+	LayerHiSpeedCache::LayerHiSpeedCache(const Score& score, int layer)
 	{
+		const auto& tempos = score.tempoChanges;
+		std::vector<HiSpeedChange> changes;
+		for (const auto& [id, hs] : score.hiSpeedChanges)
+			if (hs.layer == layer)
+				changes.push_back(hs);
 
-		double targetTime = accumulateScaledDuration(note.tick, TICKS_PER_BEAT, score.tempoChanges,
-		                                             score.hiSpeedChanges, note.layer);
-		return {targetTime - getNoteDuration(getLayerEffectiveNoteSpeed(score, note.layer, noteSpeed)), targetTime};
+		// Preserve the scroll order of simultaneous changes, including all skips.
+		std::stable_sort(changes.begin(), changes.end(),
+		                 [](const auto& a, const auto& b) { return a.tick < b.tick; });
+
+		std::vector<int> boundaries{ 0 };
+		for (const auto& tempo : tempos) boundaries.push_back(tempo.tick);
+		for (const auto& hs : changes) boundaries.push_back(hs.tick);
+		std::sort(boundaries.begin(), boundaries.end());
+		boundaries.erase(std::unique(boundaries.begin(), boundaries.end()), boundaries.end());
+
+		nodes.reserve(boundaries.size());
+		auto next = changes.begin();
+		bool hideNotes = false;
+		float baseSpeed = 1.0f;
+		double speed = 1.0, slope = 0.0;
+		for (int tick : boundaries)
+		{
+			const double time = accumulateDuration(tick, TICKS_PER_BEAT, tempos);
+			const double bpm = getTempoAt(tick, tempos).bpm;
+			double stm = 0.0;
+			if (!nodes.empty())
+			{
+				// A BPM boundary changes seconds per tick, but does not restart a linear ramp.
+				const double elapsed = time - nodes.back().time;
+				stm = nodes.back().scaledTimeAfter(elapsed);
+				speed += slope * elapsed;
+			}
+
+			if (next != changes.end() && next->tick == tick)
+			{
+				auto visibility = next;
+				while (next != changes.end() && next->tick == tick)
+				{
+					if (next->ID > visibility->ID)
+						visibility = next;
+					if (next->skips != 0.0f && bpm != 0.0)
+						stm += next->skips * (60.0 / bpm);
+					++next;
+				}
+
+				// For visibility, the highest ID at the current tick wins.
+				hideNotes = visibility->hideNotes;
+				const auto& active = *std::prev(next);
+				baseSpeed = active.speed;
+				speed = baseSpeed;
+				slope = 0.0;
+				if (active.ease == HiSpeedEaseType::Linear && next != changes.end())
+				{
+					const double duration = accumulateDuration(next->tick, TICKS_PER_BEAT, tempos) - time;
+					if (duration > 1e-6)
+						slope = (next->speed - active.speed) / duration;
+				}
+			}
+
+			nodes.push_back({ tick, time, stm, (60.0 / bpm) / TICKS_PER_BEAT, speed, slope,
+			                  baseSpeed, hideNotes });
+		}
+	}
+
+	const HiSpeedCacheNode& LayerHiSpeedCache::nodeAt(int tick) const
+	{
+		auto it = std::upper_bound(nodes.begin(), nodes.end(), tick,
+		                           [](int t, const HiSpeedCacheNode& node) { return t < node.tick; });
+		return it == nodes.begin() ? nodes.front() : *std::prev(it);
+	}
+
+	double LayerHiSpeedCache::getStm(int tick) const
+	{
+		return nodeAt(tick).scaledTimeAt(tick);
+	}
+
+	double LayerHiSpeedCache::getTargetStm(int tick, double time) const
+	{
+		const auto& node = nodeAt(tick);
+		return node.scaledTimeAfter(time - node.time);
 	}
 
 	std::array<DirectX::XMFLOAT4, 4> quadvPos(float left, float right, float top, float bottom)

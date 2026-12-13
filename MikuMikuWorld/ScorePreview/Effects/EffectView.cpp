@@ -90,31 +90,6 @@ namespace MikuMikuWorld::Effect
 		return std::make_pair(left, right);
 	}
 
-	static const HiSpeedChange* findActiveLayerHiSpeed(const Score& score, int layer, int tick)
-	{
-		const HiSpeedChange* active = nullptr;
-		for (const auto& [id, hiSpeed] : score.hiSpeedChanges)
-		{
-			if (hiSpeed.layer != layer || hiSpeed.tick > tick)
-				continue;
-
-			if (!active || hiSpeed.tick > active->tick ||
-			    (hiSpeed.tick == active->tick && hiSpeed.ID > active->ID))
-				active = &hiSpeed;
-		}
-
-		return active;
-	}
-
-	static bool isHideNotesActive(const Score& score, int layer, int tick)
-	{
-		if (layer < 0 || layer >= static_cast<int>(score.layers.size()))
-			return false;
-
-		const HiSpeedChange* active = findActiveLayerHiSpeed(score, layer, tick);
-		return active && active->hideNotes;
-	}
-
 	static std::pair<float, float> getHoldSegmentBound(const Note& note, const Score& score, int curTick)
 	{
 		const HoldNote& holdNotes = score.holdNotes.at(note.ID);
@@ -509,8 +484,9 @@ namespace MikuMikuWorld::Effect
 					continue;
 
 				const Note& refNote = context.score.notes.at(controller.refID);
-				const bool visible =
-				    !isHideNotesActive(context.score, refNote.layer, context.currentTick);
+				const auto& layers = context.scorePreviewDrawData.layerStates;
+				const bool visible = refNote.layer < 0 || refNote.layer >= static_cast<int>(layers.size()) ||
+				                     !layers[refNote.layer].hideNotes;
 				if (!visible)
 				{
 					if (controller.visible)

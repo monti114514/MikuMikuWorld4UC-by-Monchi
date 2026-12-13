@@ -24,6 +24,7 @@
 #include <shobjidl.h>
 #include <filesystem>
 #include <fstream>
+#include <unordered_map>
 
 using nlohmann::json;
 
@@ -1248,6 +1249,14 @@ namespace MikuMikuWorld
 		bool changed = false;
 		std::unordered_set<int> selected = context.selectedNotes;
 
+		std::unordered_map<int, Engine::LayerHiSpeedCache> timingByLayer;
+		auto scaledTime = [&](int tick, int layer)
+		{
+			const auto& timing = timingByLayer.try_emplace(layer, context.score, layer).first->second;
+			const double time = accumulateDuration(tick, TICKS_PER_BEAT, context.score.tempoChanges);
+			return timing.getTargetStm(tick, time);
+		};
+
 		int nextNoteID = 1;
 		for (const auto& pair : context.score.notes)
 		{
@@ -1275,12 +1284,8 @@ namespace MikuMikuWorld
 				}
 				hold.steps.clear();
 
-				double stm0 = Engine::accumulateScaledDuration(
-				    tickStart, TICKS_PER_BEAT, context.score.tempoChanges,
-				    context.score.hiSpeedChanges, note.layer);
-				double stm1 = Engine::accumulateScaledDuration(
-				    tickEnd, TICKS_PER_BEAT, context.score.tempoChanges,
-				    context.score.hiSpeedChanges, endNote.layer);
+				double stm0 = scaledTime(tickStart, note.layer);
+				double stm1 = scaledTime(tickEnd, endNote.layer);
 
 				float noteDuration = Engine::getNoteDuration(
 				    Engine::getLayerEffectiveNoteSpeed(context.score, note.layer, config.pvNoteSpeed));
@@ -1307,9 +1312,7 @@ namespace MikuMikuWorld
 
 				for (int t = tickStart + resolution; t < tickEnd; t += resolution)
 				{
-					double stm_mid = Engine::accumulateScaledDuration(
-					    t, TICKS_PER_BEAT, context.score.tempoChanges,
-					    context.score.hiSpeedChanges, note.layer);
+					double stm_mid = scaledTime(t, note.layer);
 					double y_mid = std::pow(1.06, 45.0 * (stm0 - stm_mid) / noteDuration);
 					
 					float lane_mid = (float)(ALane + BLane / y_mid);

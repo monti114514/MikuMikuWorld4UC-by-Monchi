@@ -47,6 +47,7 @@ namespace MikuMikuWorld
 
 		if (context.scorePreviewDrawData.needsRecalculation(context.score))
 			context.scorePreviewDrawData.calculateDrawData(context.score);
+		context.scorePreviewDrawData.updateLayerStates(context.currentTick);
 
 		ImVec2 size = ImGui::GetContentRegionAvail() - ImVec2{ this->getScrollbarWidth(), 0 };
 		ImVec2 position = ImGui::GetCursorScreenPos();

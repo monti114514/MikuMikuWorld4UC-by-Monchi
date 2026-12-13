@@ -1,25 +1,22 @@
-#include <queue>
+#include <cassert>
 #include <stdexcept>
 #include "PreviewData.h"
 #include "PreviewEngine.h"
 #include "../Tempo.h"
 #include "../ApplicationConfiguration.h"
 #include "../Constants.h"
-#include "../ResourceManager.h"
-#include "ScoreContext.h"
 #include <algorithm>
 
 namespace MikuMikuWorld::Engine
 {
-	double LayerHiSpeedCache::getStm(int tick) const
+	void DrawData::updateLayerStates(int tick)
 	{
-		if (nodes.empty()) return 0.0;
-		auto it = std::upper_bound(nodes.begin(), nodes.end(), tick, [](int t, const HiSpeedCacheNode& node) {
-			return t < node.tick;
-		});
-		if (it != nodes.begin()) --it;
-		const double deltaTime = (tick - it->tick) * it->secondsPerTick;
-		return it->stm + deltaTime * it->speed + 0.5 * it->speedSlope * deltaTime * deltaTime;
+		for (size_t layer = 0; layer < layerStates.size(); ++layer)
+		{
+			const auto& node = hsCache[layer].nodeAt(tick);
+			layerStates[layer].currentStm = node.scaledTimeAt(tick);
+			layerStates[layer].hideNotes = node.hideNotes;
+		}
 	}
 
 	struct DrawingHoldStep
@@ -37,11 +34,11 @@ namespace MikuMikuWorld::Engine
 	bool DrawData::needsRecalculation(const Score& score) const
 	{
 		// A valid preview can have no drawingNotes (e.g. guides only or hidden layers).
-		if (noteSpeed != config.pvNoteSpeed || layerForceNoteSpeeds.size() != score.layers.size())
+		if (noteSpeed != config.pvNoteSpeed || layerStates.size() != score.layers.size())
 			return true;
 
 		for (int layer = 0; layer < static_cast<int>(score.layers.size()); ++layer)
-			if (layerForceNoteSpeeds[layer] != getLayerForceNoteSpeed(score, layer))
+			if (layerStates[layer].forceNoteSpeed != getLayerForceNoteSpeed(score, layer))
 				return true;
 
 		return false;
@@ -52,82 +49,18 @@ namespace MikuMikuWorld::Engine
 		this->clear();
 		try
 		{
-			hsCache.resize(score.layers.size());
-			layerForceNoteSpeeds.resize(score.layers.size());
-			for (int layer = 0; layer < score.layers.size(); ++layer)
+			noteSpeed = config.pvNoteSpeed;
+			if (score.layers.empty()) return;
+
+			hsCache.reserve(score.layers.size());
+			layerStates.reserve(score.layers.size());
+			for (int layer = 0; layer < static_cast<int>(score.layers.size()); ++layer)
 			{
-				const float layerForceNoteSpeed = getLayerForceNoteSpeed(score, layer);
-				layerForceNoteSpeeds[layer] = layerForceNoteSpeed;
-				std::vector<HiSpeedChange> hsList;
-				for (const auto& [id, hs] : score.hiSpeedChanges)
-					if (hs.layer == layer) hsList.push_back(hs);
-				
-				std::sort(hsList.begin(), hsList.end(), [](const HiSpeedChange& a, const HiSpeedChange& b) {
-					return a.tick < b.tick;
-				});
-
-				std::vector<int> boundaries;
-				boundaries.push_back(0);
-				for (const auto& tempo : score.tempoChanges) boundaries.push_back(tempo.tick);
-				for (const auto& hs : hsList) boundaries.push_back(hs.tick);
-				std::sort(boundaries.begin(), boundaries.end());
-				boundaries.erase(std::unique(boundaries.begin(), boundaries.end()), boundaries.end());
-
-				for (int tick : boundaries)
-				{
-					double stm = accumulateScaledDuration(tick, TICKS_PER_BEAT, score.tempoChanges, score.hiSpeedChanges, layer);
-					double time = accumulateDuration(tick, TICKS_PER_BEAT, score.tempoChanges);
-					
-					double bpm = 120.0;
-					for (auto it = score.tempoChanges.rbegin(); it != score.tempoChanges.rend(); ++it)
-						if (it->tick <= tick) { bpm = it->bpm; break; }
-
-					double speed = 1.0;
-					double speedSlope = 0.0;
-					const HiSpeedChange* activeHiSpeed = nullptr;
-					const HiSpeedChange* nextHiSpeed = nullptr;
-					for (const HiSpeedChange& hs : hsList)
-					{
-						if (hs.tick <= tick)
-						{
-							activeHiSpeed = &hs;
-							continue;
-						}
-						nextHiSpeed = &hs;
-						break;
-					}
-
-					if (activeHiSpeed != nullptr)
-					{
-						speed = activeHiSpeed->speed;
-						if (activeHiSpeed->ease == HiSpeedEaseType::Linear && nextHiSpeed != nullptr)
-						{
-							const double activeTime =
-							    accumulateDuration(activeHiSpeed->tick, TICKS_PER_BEAT,
-							                       score.tempoChanges);
-							const double nextTime =
-							    accumulateDuration(nextHiSpeed->tick, TICKS_PER_BEAT,
-							                       score.tempoChanges);
-							const double timeDiff = nextTime - activeTime;
-							if (timeDiff > 1e-6)
-							{
-								speedSlope = (nextHiSpeed->speed - activeHiSpeed->speed) / timeDiff;
-								speed = activeHiSpeed->speed + speedSlope * (time - activeTime);
-							}
-						}
-					}
-
-					const double secondsPerTick = (60.0 / bpm) / TICKS_PER_BEAT;
-					hsCache[layer].nodes.push_back(
-					    { tick, time, stm, secondsPerTick, speed, speedSlope });
-				}
+				hsCache.emplace_back(score, layer);
+				const float forceSpeed = getLayerForceNoteSpeed(score, layer);
+				layerStates.push_back({ forceSpeed, getNoteDuration(forceSpeed > 0 ? forceSpeed : noteSpeed) });
 			}
 
-			this->noteSpeed = config.pvNoteSpeed;
-
-			// =========================================================================
-
-			// =========================================================================
 			std::map<int, std::vector<std::pair<float, int>>> simBuilder;
 			
 			for (const auto& [id, note] : score.notes)
@@ -142,43 +75,29 @@ namespace MikuMikuWorld::Engine
 					|| (type == NoteType::Hold && score.holdNotes.at(id).startType != HoldNoteType::Normal)
 					|| (type == NoteType::HoldEnd && score.holdNotes.at(note.parentID).endType != HoldNoteType::Normal))
 					continue;
-				if (type == NoteType::HoldMid)
-					continue;
-					
-				auto visual_tm = getNoteVisualTime(note, score, noteSpeed);
-				drawingNotes.push_back(DrawingNote{note.ID, visual_tm, type, note.dummy, note.layer});
 
-				float center = getNoteCenter(note);
-				simBuilder[note.tick].push_back({center, note.layer});
+				const int layer = std::clamp(note.layer, 0, static_cast<int>(hsCache.size()) - 1);
+				const double time = accumulateDuration(note.tick, TICKS_PER_BEAT, score.tempoChanges);
+				const double target = hsCache[layer].getTargetStm(note.tick, time);
+				const Range visualTime{ target - layerStates[layer].noteDuration, target };
+				drawingNotes.push_back({ note.ID, visualTime, type, note.dummy, layer });
+
+				simBuilder[note.tick].push_back({ getNoteCenter(note), layer });
 			}
 
-			// =========================================================================
-
-			// =========================================================================
-			for (const auto& [line_tick, notesAtTick] : simBuilder)
+			for (const auto& [tick, notesAtTick] : simBuilder)
 			{
+				if (notesAtTick.size() < 2)
+					continue;
 
-				if (notesAtTick.size() > 1)
-				{
-
-					auto minmax = std::minmax_element(notesAtTick.begin(), notesAtTick.end(), [](const auto& a, const auto& b) {
-						return a.first < b.first;
-					});
-					
-
-					if (minmax.first->first != minmax.second->first)
-					{
-						drawingLines.push_back(DrawingLine{
-							line_tick,           // leftTick
-							minmax.first->first, // leftLane
-							minmax.first->second,// leftLayer
-
-							line_tick,            // rightTick
-							minmax.second->first, // rightLane
-							minmax.second->second // rightLayer
-						});
-					}
-				}
+				const auto [first, last] = std::minmax_element(
+				    notesAtTick.begin(), notesAtTick.end(),
+				    [](const auto& a, const auto& b) { return a.first < b.first; });
+				const auto& [left, leftLayer] = *first;
+				const auto& [right, rightLayer] = *last;
+				if (left != right)
+					drawingLines.push_back({ tick, left, leftLayer, hsCache[leftLayer].getStm(tick),
+					                         right, rightLayer, hsCache[rightLayer].getStm(tick) });
 			}
 
 			for (const auto& [id, holdNote] : score.holdNotes)
@@ -186,7 +105,7 @@ namespace MikuMikuWorld::Engine
 				addHoldNote(*this, holdNote, score);
 			}
 		}
-		catch(const std::out_of_range& ex)
+		catch (const std::out_of_range&)
 		{
 			this->clear();
 		}
@@ -199,7 +118,7 @@ namespace MikuMikuWorld::Engine
 		drawingHoldTicks.clear();
 		drawingHoldSegments.clear();
 		hsCache.clear();
-		layerForceNoteSpeeds.clear();
+		layerStates.clear();
 
 		noteSpeed = 0;
 		maxTicks = 1;
@@ -213,12 +132,14 @@ namespace MikuMikuWorld::Engine
 		if (startNote.layer >= 0 && startNote.layer < score.layers.size() && score.layers[startNote.layer].hidden)
 			return;
 
-		float noteDuration = getNoteDuration(getLayerEffectiveNoteSpeed(score, startNote.layer, drawData.noteSpeed));
+		const int layer = std::clamp(startNote.layer, 0, static_cast<int>(drawData.hsCache.size()) - 1);
+		const auto& timing = drawData.hsCache[layer];
+		const float noteDuration = drawData.layerStates[layer].noteDuration;
 		float activeTime = accumulateDuration(startNote.tick, TICKS_PER_BEAT, score.tempoChanges);
 		float startTime = activeTime;
 		DrawingHoldStep head = {
 			startNote.tick,
-			accumulateScaledDuration(startNote.tick, TICKS_PER_BEAT, score.tempoChanges, score.hiSpeedChanges, startNote.layer),
+			timing.getTargetStm(startNote.tick, activeTime),
 			Engine::laneToLeft(startNote.lane),
 			Engine::laneToLeft(startNote.lane) + startNote.width,
 			holdNote.start.ease,
@@ -232,15 +153,15 @@ namespace MikuMikuWorld::Engine
 			HoldStep tailStep = tailIdx == stepSz ? HoldStep{ holdNote.end, HoldStepType::Hidden } : holdNote.steps[tailIdx];
 			const Note& tailNote = score.notes.at(tailStep.ID);
 			auto easeFunction = getEaseFunction(head.ease);
+			const float endTime = accumulateDuration(tailNote.tick, TICKS_PER_BEAT, score.tempoChanges);
 			DrawingHoldStep tail = {
 				tailNote.tick,
-				accumulateScaledDuration(tailNote.tick, TICKS_PER_BEAT, score.tempoChanges, score.hiSpeedChanges, startNote.layer),
+				timing.getTargetStm(tailNote.tick, endTime),
 				Engine::laneToLeft(tailNote.lane),
 				Engine::laneToLeft(tailNote.lane) + tailNote.width,
 				tailStep.ease,
 				tailStep.layer
 			};
-			float endTime = accumulateDuration(tailNote.tick, TICKS_PER_BEAT, score.tempoChanges);
 			
 			drawData.drawingHoldSegments.push_back(DrawingHoldSegment {
 				holdNote.end, 
@@ -248,7 +169,7 @@ namespace MikuMikuWorld::Engine
 				holdNote.isGuide(),
 				holdNote.guideColor,
 				holdNote.dummy,
-				startNote.layer,
+				layer,
 				head.layer,
 				tailIdx,
 				head.time, tail.time,
@@ -267,7 +188,8 @@ namespace MikuMikuWorld::Engine
 				const Note& skipNote = score.notes.at(skipStep.ID);
 				if (skipNote.tick > tail.tick)
 					break;
-				double tickTime = accumulateScaledDuration(skipNote.tick, TICKS_PER_BEAT, score.tempoChanges, score.hiSpeedChanges, startNote.layer);
+				const double time = accumulateDuration(skipNote.tick, TICKS_PER_BEAT, score.tempoChanges);
+				const double tickTime = timing.getTargetStm(skipNote.tick, time);
 				double tick_t = unlerpD(head.tick, tail.tick, skipNote.tick);
 				float skipLeft = easeFunction(head.left, tail.left, tick_t);
 				float skipRight = easeFunction(head.right, tail.right, tick_t);
@@ -283,11 +205,10 @@ namespace MikuMikuWorld::Engine
 			}
 			if (tailStep.type != HoldStepType::Hidden)
 			{
-				double tickTime = accumulateScaledDuration(tailNote.tick, TICKS_PER_BEAT, score.tempoChanges, score.hiSpeedChanges, startNote.layer);
 				drawData.drawingHoldTicks.push_back(DrawingHoldTick{
 					tailNote.ID,
 					getNoteCenter(tailNote),
-					{tickTime - noteDuration, tickTime},
+					{tail.time - noteDuration, tail.time},
 					holdNote.dummy,
 					startNote.layer
 				});

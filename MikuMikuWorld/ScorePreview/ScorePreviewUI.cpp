@@ -13,22 +13,6 @@
 
 namespace MikuMikuWorld
 {
-	namespace
-	{
-		double getCachedLayerScaledTime(const ScoreContext& context, int tick, int layer)
-		{
-			if (layer >= 0 &&
-			    layer < static_cast<int>(context.scorePreviewDrawData.hsCache.size()) &&
-			    !context.scorePreviewDrawData.hsCache[layer].nodes.empty())
-			{
-				return context.scorePreviewDrawData.hsCache[layer].getStm(tick);
-			}
-
-			return Engine::accumulateScaledDuration(
-			    tick, TICKS_PER_BEAT, context.score.tempoChanges, context.score.hiSpeedChanges, layer);
-		}
-	}
-
 	void ScorePreviewWindow::updateToolbar(ScoreEditorTimeline &timeline, ScoreContext &context) const
 	{
 		static float lastHoveredTime = -1;
@@ -113,13 +97,13 @@ namespace MikuMikuWorld
 		float currentTm = accumulateDuration(context.currentTick, TICKS_PER_BEAT, context.score.tempoChanges);
 		
 
-		int currentLayer = std::clamp(context.selectedLayer, 0, (int)context.score.layers.size() - 1);
-		double currentScaledTm = getCachedLayerScaledTime(context, context.currentTick, currentLayer);
+		const auto& cache = context.scorePreviewDrawData.hsCache;
+		const int currentLayer = std::clamp(context.selectedLayer, 0, std::max(0, static_cast<int>(cache.size()) - 1));
+		const double currentScaledTm = cache.empty() ? currentTm : cache[currentLayer].getStm(context.currentTick);
 		int currentMeasure = accumulateMeasures(context.currentTick, TICKS_PER_BEAT, context.score.timeSignatures);
 		const TimeSignature& ts = context.score.timeSignatures[findTimeSignature(currentMeasure, context.score.timeSignatures)];
 		const Tempo& tempo = getTempoAt(context.currentTick, context.score.tempoChanges);
-		int hiSpeedIdx = findHighSpeedChange(context.currentTick, context.score.hiSpeedChanges, 0);
-		float speed = (hiSpeedIdx == -1 ? 1.0f : context.score.hiSpeedChanges[hiSpeedIdx].speed);
+		const float speed = cache.empty() ? 1.0f : cache.front().nodeAt(context.currentTick).baseSpeed;
 
 		char rhythmString[256];
 		snprintf(rhythmString, sizeof(rhythmString), "%02d:%02d:%02d|%.2fs|%d/%d|%g BPM|%.2fx",
