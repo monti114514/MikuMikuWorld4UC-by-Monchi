@@ -81,8 +81,8 @@ namespace MikuMikuWorld::Engine
 
 	struct DrawData
 	{
-		float noteSpeed;
-		int maxTicks;
+		float noteSpeed{};
+		int maxTicks{ 1 };
 		std::vector<DrawingNote> drawingNotes;
 		std::vector<DrawingLine> drawingLines;
 		std::vector<DrawingHoldTick> drawingHoldTicks;
@@ -94,6 +94,7 @@ namespace MikuMikuWorld::Engine
 		Effect::EffectView effectView;
 
 		void clear();
+		bool needsRecalculation(const Score& score) const;
 		void calculateDrawData(Score const& score);
 	};
 }

@@ -34,12 +34,24 @@ namespace MikuMikuWorld::Engine
 
 	static void addHoldNote(DrawData& drawData, const HoldNote& holdNote, Score const &score);
 
+	bool DrawData::needsRecalculation(const Score& score) const
+	{
+		// A valid preview can have no drawingNotes (e.g. guides only or hidden layers).
+		if (noteSpeed != config.pvNoteSpeed || layerForceNoteSpeeds.size() != score.layers.size())
+			return true;
+
+		for (int layer = 0; layer < static_cast<int>(score.layers.size()); ++layer)
+			if (layerForceNoteSpeeds[layer] != getLayerForceNoteSpeed(score, layer))
+				return true;
+
+		return false;
+	}
+
 	void DrawData::calculateDrawData(Score const &score)
 	{
 		this->clear();
 		try
 		{
-			hsCache.clear();
 			hsCache.resize(score.layers.size());
 			layerForceNoteSpeeds.resize(score.layers.size());
 			for (int layer = 0; layer < score.layers.size(); ++layer)
@@ -186,8 +198,10 @@ namespace MikuMikuWorld::Engine
 		drawingNotes.clear();
 		drawingHoldTicks.clear();
 		drawingHoldSegments.clear();
+		hsCache.clear();
 		layerForceNoteSpeeds.clear();
 
+		noteSpeed = 0;
 		maxTicks = 1;
 	}
 

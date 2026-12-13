@@ -643,6 +643,7 @@ namespace MikuMikuWorld
 		timeline.setPlaying(context, false);
 
 		context.score = {};
+		context.scorePreviewDrawData.clear();
 		context.selectedLayer = 0;
 		context.workingData = {};
 		context.history.clear();
@@ -1337,12 +1338,7 @@ namespace MikuMikuWorld
 		}
 
 		if (changed)
-		{
 			context.pushHistory("3D Straighten", prevScore, context.score);
-
-			context.upToDate = false;
-			context.scorePreviewDrawData.drawingNotes.clear();
-		}
 	}
 }
 

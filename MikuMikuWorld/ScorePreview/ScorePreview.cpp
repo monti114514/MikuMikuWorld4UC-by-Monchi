@@ -45,48 +45,8 @@ namespace MikuMikuWorld
 		bool isWindowActive =  !ImGui::IsWindowDocked() || ImGui::GetCurrentWindow()->TabId == ImGui::GetWindowDockNode()->SelectedTabId;
 		if (!isWindowActive) return;
 
-		bool needsRecalc = false;
-
-		if (context.scorePreviewDrawData.noteSpeed != config.pvNoteSpeed)
-			needsRecalc = true;
-
-		if (!needsRecalc
-			&& context.scorePreviewDrawData.layerForceNoteSpeeds.size() != context.score.layers.size())
-			needsRecalc = true;
-
-		if (!needsRecalc)
-		{
-			for (int layer = 0; layer < static_cast<int>(context.score.layers.size()); ++layer)
-			{
-				if (context.scorePreviewDrawData.layerForceNoteSpeeds[layer] != Engine::getLayerForceNoteSpeed(context.score, layer))
-				{
-					needsRecalc = true;
-					break;
-				}
-			}
-		}
-
-		if (!needsRecalc && !context.score.notes.empty() && context.scorePreviewDrawData.drawingNotes.empty())
-			needsRecalc = true;
-
-		if (!needsRecalc && !context.scorePreviewDrawData.drawingNotes.empty())
-		{
-			int checkCount = 0;
-			for (const auto& note : context.scorePreviewDrawData.drawingNotes)
-			{
-				if (context.score.notes.find(note.refID) == context.score.notes.end())
-				{
-					needsRecalc = true;
-					break;
-				}
-				if (++checkCount > 5) break; 
-			}
-		}
-
-		if (needsRecalc)
-		{
+		if (context.scorePreviewDrawData.needsRecalculation(context.score))
 			context.scorePreviewDrawData.calculateDrawData(context.score);
-		}
 
 		ImVec2 size = ImGui::GetContentRegionAvail() - ImVec2{ this->getScrollbarWidth(), 0 };
 		ImVec2 position = ImGui::GetCursorScreenPos();
