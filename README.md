@@ -28,3 +28,11 @@ Earlier versions of Windows may work but are not tested.
 
 The latest version can be downloaded from the [releases page](https://github.com/monti114514/MikuMikuWorld4UC-by-Monchi/releases/latest).
 
+## Updates
+
+When the editor finds a new stable release at startup, choose **Update and restart**. The editor prompts you to save unsaved work before closing. Canceling the save also cancels the update. Choose **Later** to check again at the next launch.
+
+Both installed and portable copies keep settings, window layouts, presets and autosaves in the same folder. The updater downloads only packages containing changes, or the full ZIP for releases distributed as a single archive. It replaces only changed files. Back up any custom replacements for bundled images or sounds before updating.
+
+For the first upgrade from a version without automatic updates, close the editor and run the installer in the same folder or extract the new ZIP and copy the contents of the folder containing `MikuMikuWorld.exe` and `MikuMikuWorld.Updater.exe` over your existing installation. Keep the old installation in place. The editor downloads `mmw-update-*.zip` and `mmw-update.json` automatically.
+

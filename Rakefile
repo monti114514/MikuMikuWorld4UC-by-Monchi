@@ -31,11 +31,19 @@ task "build:copy" do
   puts "Building build/"
 
   FileUtils.rm_rf "build"
-  FileUtils.mkdir_p "build"
-  FileUtils.cp_r "x64/Release", "build/MikuMikuWorld"
-  FileUtils.cp "build/MikuMikuWorld/MikuMikuWorld.pdb",
-               "build/__YOU_DONT_NEED_THIS__.pdb"
-  FileUtils.rm "build/MikuMikuWorld/MikuMikuWorld.pdb"
+  # Never package local settings, presets, autosaves or other files from a used installation.
+  dest = "build/MikuMikuWorld"
+  FileUtils.mkdir_p dest
+  %w[MikuMikuWorld.exe MikuMikuWorld.Updater.exe libcrypto-3-x64.dll libssl-3-x64.dll].each do |file|
+    FileUtils.cp "x64/Release/#{file}", dest
+  end
+  FileUtils.cp_r "MikuMikuWorld/res", dest
+  %w[ffmpeg.exe README.txt].each do |file|
+    next unless File.file?("x64/Release/tools/#{file}")
+    FileUtils.mkdir_p "#{dest}/tools"
+    FileUtils.cp "x64/Release/tools/#{file}", "#{dest}/tools"
+  end
+  FileUtils.cp "x64/Release/MikuMikuWorld.pdb", "build/__YOU_DONT_NEED_THIS__.pdb"
 end
 
 task "build:installer" do
@@ -71,7 +79,16 @@ task "build:zip" do
   sh "7z a -tzip MikuMikuWorld.zip MikuMikuWorld", { chdir: "build" }
 end
 
-task "build" => %w[build:msbuild build:copy build:installer build:zip]
+task "build:updates" do
+  sh "powershell.exe", "-NoProfile", "-NonInteractive", "-File", "scripts/Build-Updates.ps1",
+     "-Source", "build/MikuMikuWorld", "-Output", "build"
+  sh File.join(ENV.fetch("SystemRoot"), "Microsoft.NET/Framework64/v4.0.30319/csc.exe").tr("/", "\\"),
+     "/nologo", "/target:exe", "/platform:x64", "/reference:System.IO.Compression.dll,System.Web.Extensions.dll",
+     '/out:x64\UpdaterTests.exe', 'MikuMikuWorld\Updater\Packages.cs', 'tests\UpdaterTests.cs'
+  sh 'x64\UpdaterTests.exe', "build"
+end
+
+task "build" => %w[build:msbuild build:copy build:installer build:zip build:updates]
 
 task "check:translation" do
   def list_keys(file)
@@ -175,6 +192,7 @@ task "action:version" do
     prerelease = "false"
     release_body = <<~BODY
       Download "mmw4uc-#{version_raw}-setup.exe" or "MikuMikuWorld.zip".
+      The mmw-update-* files and mmw-update.json are for the in-app updater.
 
       Full Changelog: #{prev_tag}..#{tag}
     BODY
