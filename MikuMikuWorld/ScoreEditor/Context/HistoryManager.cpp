@@ -1,35 +1,28 @@
 #include "HistoryManager.h"
+#include <utility>
 
 namespace MikuMikuWorld
 {
 	Score HistoryManager::undo()
 	{
-		History history = undoHistory.top();
-		redoHistory.push(history);
+		redoHistory.push(std::move(undoHistory.top()));
 		undoHistory.pop();
 
-		return history.prev;
+		return redoHistory.top().prev;
 	}
 
 	Score HistoryManager::redo()
 	{
-		History history = redoHistory.top();
-		undoHistory.push(history);
+		undoHistory.push(std::move(redoHistory.top()));
 		redoHistory.pop();
 
-		return history.curr;
+		return undoHistory.top().curr;
 	}
 
 	void HistoryManager::pushHistory(const std::string& description, const Score& prev,
 	                                 const Score& curr)
 	{
-		History history{ description, prev, curr };
-		pushHistory(history);
-	}
-
-	void HistoryManager::pushHistory(const History& history)
-	{
-		undoHistory.push(history);
+		undoHistory.push({ description, prev, curr });
 
 		while (!redoHistory.empty())
 			redoHistory.pop();

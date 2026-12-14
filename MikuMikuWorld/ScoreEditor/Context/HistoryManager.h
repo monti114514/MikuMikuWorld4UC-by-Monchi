@@ -29,7 +29,6 @@ namespace MikuMikuWorld
 		std::string peekUndo() const;
 		std::string peekRedo() const;
 
-		void pushHistory(const History& history);
 		void pushHistory(const std::string& description, const Score& prev, const Score& curr);
 		void clear();
 		bool hasUndo() const;

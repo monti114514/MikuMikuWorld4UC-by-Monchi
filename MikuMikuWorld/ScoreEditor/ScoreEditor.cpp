@@ -46,14 +46,15 @@ namespace MikuMikuWorld
 		if (undo ? !context.history.hasUndo() : !context.history.hasRedo())
 			return;
 
-		const Score previousScore = context.score;
+		const AudioTrack previousTrack = context.score.audioTrack;
+		const bool wasEdited = AudioTrackUtils::hasAudioTrackEdits(context.score);
 		if (undo)
 			context.undo();
 		else
 			context.redo();
 
-		if (AudioTrackUtils::hasAudioTrackData(previousScore) ||
-		    AudioTrackUtils::hasAudioTrackData(context.score))
+		if (!AudioTrackUtils::samePlaybackAudio(previousTrack, context.score.audioTrack) ||
+		    wasEdited != AudioTrackUtils::hasAudioTrackEdits(context.score))
 		{
 			Result result = AudioTrackUtils::refreshPlaybackAudio(context);
 			if (!result.isOk())

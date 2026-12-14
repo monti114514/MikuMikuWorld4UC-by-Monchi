@@ -1,4 +1,5 @@
 #include "../../AudioTrackUtils.h"
+#include <algorithm>
 #include <cmath>
 
 namespace MikuMikuWorld::AudioTrackUtils
@@ -23,6 +24,19 @@ namespace MikuMikuWorld::AudioTrackUtils
 	bool hasAudioTrackData(const Score& score)
 	{
 		return score.audioTrack.explicitEditorTrack || !score.audioTrack.clips.empty();
+	}
+
+	bool samePlaybackAudio(const AudioTrack& a, const AudioTrack& b)
+	{
+		if (a.clips.empty() && b.clips.empty())
+			return a.explicitEditorTrack == b.explicitEditorTrack;
+
+		return std::equal(a.clips.begin(), a.clips.end(), b.clips.begin(), b.clips.end(),
+		                  [](const AudioClip& x, const AudioClip& y) {
+			                  return x.sourceFile == y.sourceFile && x.sourceStartMs == y.sourceStartMs &&
+			                         x.sourceEndMs == y.sourceEndMs && x.timelineStartMs == y.timelineStartMs &&
+			                         x.fadeInMs == y.fadeInMs && x.fadeOutMs == y.fadeOutMs && x.gain == y.gain;
+		                  });
 	}
 
 	bool hasAudioTrackEdits(const Score& score)

@@ -21,6 +21,7 @@ namespace MikuMikuWorld::AudioTrackUtils
 	                             float timelineStartMs, float sourceLengthMs);
 	bool hasAudioTrackData(const Score& score);
 	bool hasAudioTrackEdits(const Score& score);
+	bool samePlaybackAudio(const AudioTrack& a, const AudioTrack& b);
 	float getRenderedTimelineStartMs(const Score& score, float fallbackMusicOffsetMs,
 	                                 bool ignoreEditorMute = false);
 	Result renderToBuffer(const Score& score, const std::string& fallbackSourceFile,
