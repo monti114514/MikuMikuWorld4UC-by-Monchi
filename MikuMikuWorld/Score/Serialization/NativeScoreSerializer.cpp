@@ -398,8 +398,7 @@ namespace MikuMikuWorld
 		if (version.supportHispeed())
 		{
 			int hiSpeedCount = reader.readUInt32();
-			if (hiSpeedCount)
-				score.hiSpeedChanges.clear();
+			score.hiSpeedChanges.clear();
 
 			for (int i = 0; i < hiSpeedCount; ++i)
 			{
@@ -457,7 +456,7 @@ namespace MikuMikuWorld
 		}
 
 		writer.writeInt32(score.hiSpeedChanges.size());
-		for (const auto& [_, hiSpeed] : score.hiSpeedChanges)
+		for (const auto& hiSpeed : score.orderedHiSpeedChanges())
 		{
 			writer.writeInt32(hiSpeed.tick);
 			writer.writeSingle(hiSpeed.speed);

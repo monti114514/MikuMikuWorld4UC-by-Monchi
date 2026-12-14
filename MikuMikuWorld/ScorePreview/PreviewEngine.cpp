@@ -79,14 +79,7 @@ namespace MikuMikuWorld::Engine
 
 	LayerHiSpeedCache::LayerHiSpeedCache(const Score& score, int layer, const PreviewTempoMap& timing)
 	{
-		std::vector<HiSpeedChange> changes;
-		for (const auto& [id, hs] : score.hiSpeedChanges)
-			if (hs.layer == layer)
-				changes.push_back(hs);
-
-		// Preserve the scroll order of simultaneous changes, including all skips.
-		std::stable_sort(changes.begin(), changes.end(),
-		                 [](const auto& a, const auto& b) { return a.tick < b.tick; });
+		const auto changes = score.orderedHiSpeedChanges(layer);
 
 		// BPM changes are already included in song time. A linear ramp spans the
 		// entire interval between two speed changes, even across BPM boundaries.
@@ -100,11 +93,8 @@ namespace MikuMikuWorld::Engine
 			const int tick = next->tick;
 			const float time = timing.timeAt(tick);
 			double stm = nodes.empty() ? time : nodes.back().scaledTimeAt(time);
-			auto visibility = next;
 			while (next != changes.end() && next->tick == tick)
 			{
-				if (next->ID > visibility->ID)
-					visibility = next;
 				if (next->skips != 0.0f)
 				{
 					const float bpm = getTempoAt(tick, score.tempoChanges).bpm;
@@ -123,7 +113,7 @@ namespace MikuMikuWorld::Engine
 				if (duration > 0.0f)
 					slope = (static_cast<float>(roundOff(next->speed)) - speed) / static_cast<double>(duration);
 			}
-			nodes.push_back({ time, stm, speed, slope, visibility->hideNotes });
+			nodes.push_back({ time, stm, speed, slope, active.hideNotes });
 		}
 	}
 

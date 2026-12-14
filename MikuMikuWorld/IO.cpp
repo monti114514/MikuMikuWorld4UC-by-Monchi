@@ -143,6 +143,8 @@ namespace IO
 			return line;
 
 		size_t start = line.find_first_not_of(" ");
+		if (start == std::string::npos)
+			return {};
 		size_t end = line.find_last_not_of(" ");
 
 		return line.substr(start, end - start + 1);

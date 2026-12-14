@@ -137,22 +137,15 @@ namespace MikuMikuWorld
 	id_t findHighSpeedChange(int tick, const std::unordered_map<id_t, HiSpeedChange>& hiSpeeds,
 	                         int selectedLayer)
 	{
-		std::vector<std::pair<id_t, HiSpeedChange>> currentLayersHiSpeeds;
-		for (auto& [i, h] : hiSpeeds)
+		const HiSpeedChange* active = nullptr;
+		for (const auto& [id, change] : hiSpeeds)
 		{
-			if (selectedLayer != -1 && h.layer != selectedLayer)
+			if (change.tick > tick || (selectedLayer != -1 && change.layer != selectedLayer))
 				continue;
-			currentLayersHiSpeeds.push_back(std::pair(i, h));
+			if (!active || HiSpeedChange::earlier(*active, change))
+				active = &change;
 		}
-		std::sort(currentLayersHiSpeeds.begin(), currentLayersHiSpeeds.end(),
-		          [](const auto& a, const auto& b) { return a.second.tick < b.second.tick; });
-		for (auto it = currentLayersHiSpeeds.rbegin(); it != currentLayersHiSpeeds.rend(); ++it)
-		{
-			if (it->second.tick <= tick)
-				return it->first;
-		}
-
-		return -1;
+		return active ? active->ID : -1;
 	}
 
 	const Tempo& getTempoAt(int tick, const std::vector<Tempo>& tempos)

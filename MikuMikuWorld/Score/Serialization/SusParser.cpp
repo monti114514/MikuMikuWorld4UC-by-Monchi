@@ -6,7 +6,7 @@ using namespace IO;
 
 namespace MikuMikuWorld
 {
-	SusParser::SusParser() : ticksPerBeat{ 480 }, measureOffset{ 0 }, waveOffset{ 0 } {}
+	SusParser::SusParser() : ticksPerBeat{ 480 }, measureOffset{ 0 }, laneOffset{ 0 }, sideLane{ false }, waveOffset{ 0 } {}
 
 	bool SusParser::isCommand(const std::string& line)
 	{
@@ -289,12 +289,10 @@ namespace MikuMikuWorld
 			group.name = name;
 
 			lineData = lineData.substr(firstQuote, lastQuote - firstQuote);
-			if (!lineData.size())
-				continue;
-
-			std::vector<std::string> speedChanges = split(lineData, ",");
-			for (const auto& change : speedChanges)
+			for (const auto& change : split(lineData, ","))
 			{
+				if (trim(change).empty())
+					continue;
 				int measure = 0;
 				int tick = 0;
 				float speed = 1.0f;

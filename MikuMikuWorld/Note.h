@@ -110,9 +110,9 @@ namespace MikuMikuWorld
 	class HoldNote
 	{
 	  public:
-		HoldStep start;
+		HoldStep start{};
 		std::vector<HoldStep> steps;
-		id_t end;
+		id_t end{};
 
 		HoldNoteType startType{};
 		HoldNoteType endType{};
@@ -120,7 +120,7 @@ namespace MikuMikuWorld
 		FadeType fadeType{ FadeType::Out };
 		GuideColor guideColor{ GuideColor::Green };
 
-		bool dummy;
+		bool dummy{ false };
 
 		constexpr bool isGuide() const
 		{

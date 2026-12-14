@@ -369,8 +369,7 @@ namespace MikuMikuWorld
 
 				speedLine.append(formatString("%d'%d:%g", measure, offsetTicks, speed));
 
-				if (i < sus.hiSpeedGroups.size() - 1 ||
-				    j < sus.hiSpeedGroups[i].hiSpeeds.size() - 1)
+				if (j + 1 < sus.hiSpeedGroups[i].hiSpeeds.size())
 					speedLine.append(", ");
 			}
 			speedLine.append("\"");

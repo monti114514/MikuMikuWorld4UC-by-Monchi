@@ -2,18 +2,16 @@
 #include "Constants.h"
 #include "Score.h"
 #include <algorithm>
-#include <choc/memory/choc_xxHash.h>
+#include <atomic>
 
 namespace MikuMikuWorld
 {
-	int nextID = 1;
-
 	int Note::getNextID()
 	{
-		uint8_t data[sizeof(int)];
-		std::memcpy(data, &nextID, sizeof(int));
-		nextID = choc::hash::xxHash64::hash(&data, sizeof(int), HASH_SEED + 1);
-		return nextID;
+		// Notes and speed changes share a runtime ID space. File order is
+		// significant when multiple speed changes occur at the same tick.
+		static std::atomic<id_t> nextID{ 1 };
+		return nextID.fetch_add(1, std::memory_order_relaxed);
 	}
 
 	Note::Note(NoteType _type)

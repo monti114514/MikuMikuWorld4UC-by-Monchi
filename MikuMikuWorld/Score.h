@@ -68,8 +68,13 @@ namespace MikuMikuWorld
 		float speed;
 		int layer = 0;
 		float skips = 0;
-		HiSpeedEaseType ease;
-		bool hideNotes;
+		HiSpeedEaseType ease = HiSpeedEaseType::None;
+		bool hideNotes = false;
+
+		static bool earlier(const HiSpeedChange& a, const HiSpeedChange& b)
+		{
+			return a.tick != b.tick ? a.tick < b.tick : a.ID < b.ID;
+		}
 	};
 
 	struct ScoreMetadata
@@ -124,5 +129,6 @@ namespace MikuMikuWorld
 		AudioTrack audioTrack;
 
 		Score();
+		std::vector<HiSpeedChange> orderedHiSpeedChanges(int layer = -1) const;
 	};
 }

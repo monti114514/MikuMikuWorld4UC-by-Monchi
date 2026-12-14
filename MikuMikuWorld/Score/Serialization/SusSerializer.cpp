@@ -665,7 +665,6 @@ namespace MikuMikuWorld
 		std::vector<std::vector<SUSNote>> guides;
 		std::vector<BPM> bpms;
 		std::vector<BarLength> barlengths;
-		std::vector<HiSpeed> hiSpeeds;
 
 		std::unordered_map<int, std::string> hiSpeedGroupNames;
 
@@ -846,9 +845,6 @@ namespace MikuMikuWorld
 			barlengths.push_back(
 			    BarLength{ ts.measure, ((float)ts.numerator / (float)ts.denominator) * 4 });
 
-		hiSpeeds.reserve(score.hiSpeedChanges.size());
-		for (const auto& [_, hiSpeed] : score.hiSpeedChanges)
-			hiSpeeds.push_back(HiSpeed{ hiSpeed.tick, hiSpeed.speed });
 		SUSMetadata metadata;
 		metadata.data["title"] = score.metadata.title;
 		metadata.data["artist"] = score.metadata.artist;
@@ -874,13 +870,8 @@ namespace MikuMikuWorld
 		{
 			std::vector<HiSpeed> hiSpeeds;
 
-			for (const auto& [_, hiSpeed] : score.hiSpeedChanges)
-			{
-				if (hiSpeed.layer == i)
-				{
-					hiSpeeds.push_back(HiSpeed{ hiSpeed.tick, hiSpeed.speed });
-				}
-			}
+			for (const auto& hiSpeed : score.orderedHiSpeedChanges(i))
+				hiSpeeds.push_back(HiSpeed{ hiSpeed.tick, hiSpeed.speed });
 			hiSpeedGroup.push_back(HiSpeedGroup{ hiSpeedGroupNames[i], hiSpeeds });
 		}
 

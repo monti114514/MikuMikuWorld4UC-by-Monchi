@@ -2863,9 +2863,7 @@ namespace MikuMikuWorld
 	if (layerChanges.empty()) return;
 
 	for (auto& [layer, changes] : layerChanges) {
-		std::sort(changes.begin(), changes.end(), [](const HiSpeedChange& a, const HiSpeedChange& b) {
-			return a.tick < b.tick;
-		});
+		std::sort(changes.begin(), changes.end(), HiSpeedChange::earlier);
 	}
 
 	float dpiScale = ImGui::GetMainViewport()->DpiScale;

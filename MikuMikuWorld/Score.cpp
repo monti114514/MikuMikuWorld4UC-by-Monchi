@@ -5,6 +5,7 @@
 #include "Constants.h"
 #include "File.h"
 #include "IO.h"
+#include <algorithm>
 #include <unordered_set>
 
 using namespace IO;
@@ -12,7 +13,6 @@ using namespace IO;
 namespace MikuMikuWorld
 {
 	id_t nextSkillID = 1;
-	id_t nextHiSpeedID = 1;
 	id_t nextTempoRuntimeID = 1;
 	id_t nextWaypointRuntimeID = 1;
 	id_t nextAudioClipID = 1;
@@ -25,10 +25,17 @@ namespace MikuMikuWorld
 	}
 	id_t getNextHiSpeedID()
 	{
-		uint8_t data[sizeof(id_t)];
-		std::memcpy(data, &nextHiSpeedID, sizeof(id_t));
-		nextHiSpeedID = choc::hash::xxHash64::hash(&data, sizeof(id_t), HASH_SEED + 3);
-		return nextHiSpeedID;
+		return Note::getNextID();
+	}
+
+	std::vector<HiSpeedChange> Score::orderedHiSpeedChanges(int layer) const
+	{
+		std::vector<HiSpeedChange> changes;
+		for (const auto& [id, change] : hiSpeedChanges)
+			if (layer == -1 || change.layer == layer)
+				changes.push_back(change);
+		std::sort(changes.begin(), changes.end(), HiSpeedChange::earlier);
+		return changes;
 	}
 
 	id_t getNextTempoRuntimeID()

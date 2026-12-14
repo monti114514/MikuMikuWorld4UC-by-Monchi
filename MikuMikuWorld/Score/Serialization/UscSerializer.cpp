@@ -2,6 +2,7 @@
 #include "../../IO.h"
 #include "../../File.h"
 #include "../../JsonIO.h"
+#include <cmath>
 
 using json = nlohmann::json;
 
@@ -47,12 +48,8 @@ namespace MikuMikuWorld
 			json timeScaleGroup;
 			timeScaleGroup["type"] = "timeScaleGroup";
 			std::vector<json> timeScaleObjects;
-			for (const auto& [_, hs] : score.hiSpeedChanges)
+			for (const auto& hs : score.orderedHiSpeedChanges(i))
 			{
-				if (hs.layer != i)
-				{
-					continue;
-				}
 				json obj;
 				obj["beat"] = hs.tick / (double)TICKS_PER_BEAT;
 				obj["timeScale"] = hs.speed;
@@ -220,6 +217,10 @@ namespace MikuMikuWorld
 		{
 			throw std::runtime_error("Invalid version");
 		}
+		auto readTick = [](const json& event)
+		{
+			return static_cast<int>(std::lround(event["beat"].get<double>() * TICKS_PER_BEAT));
+		};
 		json usc = vusc["usc"];
 		score.layers.clear();
 		score.hiSpeedChanges.clear();
@@ -232,7 +233,7 @@ namespace MikuMikuWorld
 			if (obj["type"] == "bpm")
 			{
 				score.tempoChanges.push_back(Tempo{
-				    (int)(obj["beat"].get<double>() * TICKS_PER_BEAT), obj["bpm"].get<float>() });
+				    readTick(obj), obj["bpm"].get<float>() });
 			}
 			else if (obj["type"] == "timeScaleGroup")
 			{
@@ -240,16 +241,16 @@ namespace MikuMikuWorld
 				score.layers.push_back(Layer{ IO::formatString("#%d", index) });
 				for (const auto& change : obj["changes"])
 				{
-					id_t id = Note::getNextID();
+					id_t id = getNextHiSpeedID();
 					score.hiSpeedChanges[id] =
-					    HiSpeedChange{ id, (int)(change["beat"].get<double>() * TICKS_PER_BEAT),
+					    HiSpeedChange{ id, readTick(change),
 						               change["timeScale"].get<float>(), index };
 				}
 			}
 			else if (obj["type"] == "single")
 			{
 				Note note(NoteType::Tap);
-				note.tick = obj["beat"].get<double>() * TICKS_PER_BEAT;
+				note.tick = readTick(obj);
 				note.width = obj["size"].get<float>() * 2;
 				note.lane = obj["lane"].get<float>() + 6 - obj["size"].get<float>();
 				note.critical = obj["critical"].get<bool>();
@@ -276,7 +277,7 @@ namespace MikuMikuWorld
 			else if (obj["type"] == "damage")
 			{
 				Note note(NoteType::Damage);
-				note.tick = obj["beat"].get<double>() * TICKS_PER_BEAT;
+				note.tick = readTick(obj);
 				note.width = obj["size"].get<float>() * 2;
 				note.lane = obj["lane"].get<float>() + 6 - obj["size"].get<float>();
 				note.layer = obj["timeScaleGroup"].get<int>();
@@ -331,7 +332,7 @@ namespace MikuMikuWorld
 					if (i == 0)
 					{
 						Note startNote(NoteType::Hold);
-						startNote.tick = step["beat"].get<double>() * TICKS_PER_BEAT;
+						startNote.tick = readTick(step);
 						startNote.lane = step["lane"].get<float>() + 6 - step["size"].get<float>();
 						startNote.layer = step["timeScaleGroup"].get<int>();
 						startNote.ID = Note::getNextID();
@@ -365,7 +366,7 @@ namespace MikuMikuWorld
 					else if (i == obj["midpoints"].size() - 1)
 					{
 						Note endNote(NoteType::HoldEnd);
-						endNote.tick = step["beat"].get<double>() * TICKS_PER_BEAT;
+						endNote.tick = readTick(step);
 						endNote.lane = step["lane"].get<float>() + 6 - step["size"].get<float>();
 						endNote.layer = step["timeScaleGroup"].get<int>();
 						endNote.ID = Note::getNextID();
@@ -379,7 +380,7 @@ namespace MikuMikuWorld
 					{
 						HoldStep s;
 						Note mid(NoteType::HoldMid);
-						mid.tick = step["beat"].get<double>() * TICKS_PER_BEAT;
+						mid.tick = readTick(step);
 						mid.lane = step["lane"].get<float>() + 6 - step["size"].get<float>();
 						mid.layer = step["timeScaleGroup"].get<int>();
 						mid.ID = Note::getNextID();
@@ -450,7 +451,7 @@ namespace MikuMikuWorld
 					if (type == "start")
 					{
 						Note startNote(NoteType::Hold);
-						startNote.tick = step["beat"].get<double>() * TICKS_PER_BEAT;
+						startNote.tick = readTick(step);
 						startNote.lane = step["lane"].get<float>() + 6 - step["size"].get<float>();
 						startNote.layer = step["timeScaleGroup"].get<int>();
 						startNote.critical = step["critical"].get<bool>();
@@ -498,7 +499,7 @@ namespace MikuMikuWorld
 					else if (type == "end")
 					{
 						Note endNote(NoteType::HoldEnd);
-						endNote.tick = step["beat"].get<double>() * TICKS_PER_BEAT;
+						endNote.tick = readTick(step);
 						endNote.lane = step["lane"].get<float>() + 6 - step["size"].get<float>();
 						endNote.layer = step["timeScaleGroup"].get<int>();
 						endNote.width = step["size"].get<float>() * 2;
@@ -533,7 +534,7 @@ namespace MikuMikuWorld
 					{
 						HoldStep s;
 						Note mid(NoteType::HoldMid);
-						mid.tick = step["beat"].get<double>() * TICKS_PER_BEAT;
+						mid.tick = readTick(step);
 						mid.lane = step["lane"].get<float>() + 6 - step["size"].get<float>();
 						mid.width = step["size"].get<float>() * 2;
 						mid.layer = step["timeScaleGroup"].get<int>();
