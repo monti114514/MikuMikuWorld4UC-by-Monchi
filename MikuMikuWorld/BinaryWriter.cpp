@@ -1,5 +1,6 @@
 #include "BinaryWriter.h"
 #include "IO.h"
+#include <stdexcept>
 
 namespace IO
 {
@@ -17,13 +18,16 @@ namespace IO
 	void BinaryWriter::close()
 	{
 		if (stream)
+		{
 			fclose(stream);
+			stream = nullptr;
+		}
 	}
 
 	void BinaryWriter::flush()
 	{
-		if (stream)
-			fflush(stream);
+		if (!stream || fflush(stream) != 0 || ferror(stream))
+			throw std::runtime_error("Failed to write score data.");
 	}
 
 	size_t BinaryWriter::getFileSize()
@@ -41,8 +45,8 @@ namespace IO
 
 	void BinaryWriter::seek(size_t pos)
 	{
-		if (stream)
-			fseek(stream, pos, SEEK_SET);
+		if (!stream || fseek(stream, pos, SEEK_SET) != 0)
+			throw std::runtime_error("Failed to seek in score file.");
 	}
 
 	void BinaryWriter::writeInt16(uint16_t data)

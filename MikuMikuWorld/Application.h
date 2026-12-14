@@ -46,7 +46,6 @@ namespace MikuMikuWorld
 		UnsavedChangesDialog unsavedChangesDialog;
 
 		bool initialized;
-		bool shouldPickScore;
 		std::string language;
 
 		std::vector<std::string> pendingOpenFiles;

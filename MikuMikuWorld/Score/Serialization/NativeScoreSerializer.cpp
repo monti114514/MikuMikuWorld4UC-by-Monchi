@@ -483,7 +483,7 @@ namespace MikuMikuWorld
 		Score score;
 		IO::BinaryReader reader(filename);
 		if (!reader.isStreamValid())
-			return score;
+			throw std::runtime_error("Cannot open score for reading.");
 
 		std::string signature = reader.readString();
 		if (signature != MMWS_SIGNATURE && signature != CC_MMWS_SIGNATURE &&
@@ -777,7 +777,7 @@ namespace MikuMikuWorld
 	{
 		IO::BinaryWriter writer(filename);
 		if (!writer.isStreamValid())
-			return;
+			throw std::runtime_error("Cannot open score for writing.");
 
 		// signature
 		writer.writeString(MCH_MMWS_SIGNATURE);
@@ -938,7 +938,7 @@ namespace MikuMikuWorld
 	{
 		IO::BinaryWriter writer(filename);
 		if (!writer.isStreamValid())
-			return;
+			throw std::runtime_error("Cannot open score for writing.");
 
 		writer.writeString(UC_MMWS_SIGNATURE);
 		writer.writeInt32(UC_MMWS_VERSION);

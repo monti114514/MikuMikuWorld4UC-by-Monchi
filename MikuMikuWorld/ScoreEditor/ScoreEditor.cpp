@@ -211,7 +211,7 @@ namespace MikuMikuWorld
 		}
 
 		if (!galleryWindow.pendingLoadScore.empty()) {
-			loadScore(galleryWindow.pendingLoadScore);
+			openRecentScore(galleryWindow.pendingLoadScore);
 			galleryWindow.pendingLoadScore.clear();
 			galleryWindow.open = false;
 		}
@@ -432,13 +432,30 @@ namespace MikuMikuWorld
 		#endif
 	}
 
-	size_t ScoreEditor::updateRecentFilesList(const std::string& entry)
+	static std::string normalizedScorePath(const std::string& entry)
 	{
-		std::string normalizedEntry = entry;
+		std::string normalizedEntry = std::filesystem::u8path(entry).lexically_normal().u8string();
 		std::replace(normalizedEntry.begin(), normalizedEntry.end(), '\\', '/');
 		std::transform(normalizedEntry.begin(), normalizedEntry.end(), normalizedEntry.begin(),
 		               [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 
+		return normalizedEntry;
+	}
+
+	void ScoreEditor::openRecentScore(const std::string& filename)
+	{
+		// Re-selecting the chart in the gallery should preserve edits and history.
+		if (normalizedScorePath(filename) == normalizedScorePath(context.workingData.filename))
+			return;
+
+		Application::windowState.shouldPickScore = false;
+		Application::pendingLoadScoreFile = filename;
+		Application::windowState.resetting = true;
+	}
+
+	size_t ScoreEditor::updateRecentFilesList(const std::string& entry)
+	{
+		const auto normalizedEntry = normalizedScorePath(entry);
 		const size_t filenamePos = normalizedEntry.find_last_of('/');
 		const std::string filename =
 		    filenamePos == std::string::npos ? normalizedEntry : normalizedEntry.substr(filenamePos + 1);
@@ -449,11 +466,10 @@ namespace MikuMikuWorld
 			return config.recentFiles.size();
 		}
 
-		// Remove the entry if it already exists.
-		auto it = std::find(config.recentFiles.begin(), config.recentFiles.end(), entry);
-		if (it != config.recentFiles.end())
-			config.recentFiles.erase(it);
-
+		auto& recent = config.recentFiles;
+		recent.erase(std::remove_if(recent.begin(), recent.end(), [&](const auto& path)
+		                            { return normalizedScorePath(path) == normalizedEntry; }),
+		             recent.end());
 		config.recentFiles.insert(config.recentFiles.begin(), entry);
 
 		while (config.recentFiles.size() > maxRecentFilesEntries)
@@ -490,7 +506,6 @@ namespace MikuMikuWorld
 
 		timeline.setPlaying(context, false);
 		serializeWindow.deserialize(filename);
-		updateRecentFilesList(filename);
 	}
 
 	void ScoreEditor::loadMusic(std::string filename)
@@ -573,7 +588,6 @@ namespace MikuMikuWorld
 			{
 				filename = replaceExtension(filename, MCH_MMWS_EXTENSION);
 				extension = MCH_MMWS_EXTENSION;
-				context.workingData.filename = filename;
 			}
 
 			if (extension == UC_MMWS_EXTENSION &&
@@ -586,7 +600,6 @@ namespace MikuMikuWorld
 				{
 					filename = replaceExtension(filename, MCH_MMWS_EXTENSION);
 					extension = MCH_MMWS_EXTENSION;
-					context.workingData.filename = filename;
 				}
 			}
 
@@ -594,6 +607,9 @@ namespace MikuMikuWorld
 			NativeScoreSerializer(getNativeFormatForFilename(filename)).serialize(context.score,
 			                                                                      filename);
 
+			context.workingData.filename = filename;
+			updateRecentFilesList(filename);
+			galleryWindow.invalidateRecentItems();
 			UI::setWindowTitle(IO::File::getFilename(filename));
 			context.upToDate = true;
 		}
@@ -622,13 +638,7 @@ namespace MikuMikuWorld
 
 		if (fileDialog.saveFile() == IO::FileDialogResult::OK)
 		{
-			context.workingData.filename =
-			    ensureNativeSaveExtension(fileDialog.outputFilename, fileDialog.filterIndex);
-			bool saved = save(context.workingData.filename);
-			if (saved)
-				updateRecentFilesList(context.workingData.filename);
-
-			return saved;
+			return save(ensureNativeSaveExtension(fileDialog.outputFilename, fileDialog.filterIndex));
 		}
 
 		return false;
@@ -683,8 +693,7 @@ namespace MikuMikuWorld
 					{
 						if (IO::File::exists(entry))
 						{
-							Application::windowState.resetting = true;
-							Application::pendingLoadScoreFile = entry;
+							openRecentScore(entry);
 						}
 						else
 						{
@@ -1001,7 +1010,7 @@ namespace MikuMikuWorld
 		ShellExecuteW(0, 0, L"https://sekai-guide.tootiejin.com/getting-started/usage-guide-mmw4cc", 0, 0, SW_SHOW);
 	}
 
-	void ScoreEditor::autoSave()
+	void ScoreEditor::autoSave() try
 	{
 		std::wstring wAutoSaveDir = IO::mbToWideStr(autoSavePath);
 
@@ -1026,6 +1035,12 @@ namespace MikuMikuWorld
 		// delete older files
 		if (mmwsCount > config.autoSaveMaxCount)
 			deleteOldAutoSave(mmwsCount - config.autoSaveMaxCount);
+	}
+	catch (const std::exception& err)
+	{
+		IO::messageBox(APP_NAME,
+		               IO::formatString("%s\n%s", getString("error_save_score_file"), err.what()),
+		               IO::MessageBoxButtons::Ok, IO::MessageBoxIcon::Error);
 	}
 
 	int ScoreEditor::deleteOldAutoSave(int count)

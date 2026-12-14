@@ -88,5 +88,10 @@ namespace MikuMikuWorld
 		bool pendingCreateNew = false;
 
 		void update(const std::vector<std::string>& recentFiles);
+		void invalidateRecentItems()
+		{
+			loadedRecentFiles.clear();
+			recentItems.clear();
+		}
 	};
 }

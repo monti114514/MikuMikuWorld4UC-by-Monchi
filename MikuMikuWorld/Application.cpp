@@ -238,27 +238,18 @@ namespace MikuMikuWorld
 
 		if (windowState.resetting)
 		{
-			if (!editor->isUpToDate())
+			bool proceed = editor->isUpToDate() || unsavedChangesResult == DialogResult::No;
+			if (!proceed && unsavedChangesResult == DialogResult::Yes)
+				proceed = editor->trySave(editor->getWorkingFilename().data());
+
+			if (!proceed && unsavedChangesResult != DialogResult::None)
 			{
-				switch (unsavedChangesResult)
-				{
-				case DialogResult::Yes:
-					editor->trySave(editor->getWorkingFilename().data());
-					break;
-
-				case DialogResult::Cancel:
-					windowState.resetting = shouldPickScore = false;
-					pendingLoadScoreFile.clear();
-					break;
-
-				default:
-					break;
-				}
+				windowState.resetting = false;
+				windowState.shouldPickScore = false;
+				pendingLoadScoreFile.clear();
 			}
 
-			// Already saved or clicked save changes or discard changes
-			if (editor->isUpToDate() || (unsavedChangesResult != DialogResult::Cancel &&
-			                             unsavedChangesResult != DialogResult::None))
+			if (proceed)
 			{
 				if (windowState.shouldPickScore)
 				{

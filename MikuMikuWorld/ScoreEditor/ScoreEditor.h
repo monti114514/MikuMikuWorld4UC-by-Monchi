@@ -36,6 +36,7 @@ namespace MikuMikuWorld
 		bool showImGuiDemoWindow;
 
 		bool save(std::string filename);
+		void openRecentScore(const std::string& filename);
 
 		std::future<AppUpdate::Release> updateCheck;
 		bool updateRequested{};

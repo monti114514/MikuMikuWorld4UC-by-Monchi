@@ -6,6 +6,7 @@
 #include "Score/Serialization/SonolusSerializer.h"
 #include "ApplicationConfiguration.h"
 #include <cassert>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 
@@ -48,8 +49,29 @@ int main()
 	add(123, 1, 0);
 	add(123, 10000, 0);
 	add(31, 2, 2);
-	const std::string file = "roundtrip-test.mchmmws";
-	const std::string susFile = "roundtrip-test.sus";
+	const auto dir = std::filesystem::path("roundtrip-" +
+	    std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+	if (!std::filesystem::create_directory(dir))
+		return 1;
+	const auto file = (dir / "chart.mchmmws").string();
+	const auto susFile = (dir / "chart.sus").string();
+	// An inaccessible path must never be reported as a successful save or load.
+	for (bool writing : { true, false })
+	{
+		bool failed = false;
+		try
+		{
+			if (writing)
+				native.serialize(score, dir.string());
+			else
+				native.deserialize(dir.string());
+		}
+		catch (const std::runtime_error&)
+		{
+			failed = true;
+		}
+		assert(failed);
+	}
 	for (int i = 0; i < 8; ++i)
 	{
 		score.hiSpeedChanges.rehash(17 + i * 20);
@@ -79,4 +101,5 @@ int main()
 	assert(sus.deserialize(susFile).notes.size() == 3);
 	std::filesystem::remove(file);
 	std::filesystem::remove(susFile);
+	std::filesystem::remove(dir);
 }
