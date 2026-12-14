@@ -94,16 +94,16 @@ namespace MikuMikuWorld
 
 		ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal);
 
-		float currentTm = accumulateDuration(context.currentTick, TICKS_PER_BEAT, context.score.tempoChanges);
+		const float currentTm = context.scorePreviewDrawData.timing.timeAt(context.currentTick);
 		
 
 		const auto& cache = context.scorePreviewDrawData.hsCache;
 		const int currentLayer = std::clamp(context.selectedLayer, 0, std::max(0, static_cast<int>(cache.size()) - 1));
-		const double currentScaledTm = cache.empty() ? currentTm : cache[currentLayer].getStm(context.currentTick);
+		const double currentScaledTm = cache.empty() ? currentTm : cache[currentLayer].scaledTimeAt(currentTm);
 		int currentMeasure = accumulateMeasures(context.currentTick, TICKS_PER_BEAT, context.score.timeSignatures);
 		const TimeSignature& ts = context.score.timeSignatures[findTimeSignature(currentMeasure, context.score.timeSignatures)];
 		const Tempo& tempo = getTempoAt(context.currentTick, context.score.tempoChanges);
-		const float speed = cache.empty() ? 1.0f : cache.front().nodeAt(context.currentTick).baseSpeed;
+		const float speed = cache.empty() ? 1.0f : cache.front().nodeAtTime(currentTm).baseSpeed;
 
 		char rhythmString[256];
 		snprintf(rhythmString, sizeof(rhythmString), "%02d:%02d:%02d|%.2fs|%d/%d|%g BPM|%.2fx",
@@ -147,7 +147,9 @@ namespace MikuMikuWorld
 		ImVec2 scrollMaxSize = ImGui::GetWindowContentRegionMax();
 		int maxTicks = std::max(context.scorePreviewDrawData.maxTicks, 1);
 
-		float scrollRatio = std::min((float)(Engine::getNoteDuration(config.pvNoteSpeed) / accumulateDuration(context.scorePreviewDrawData.maxTicks, TICKS_PER_BEAT, context.score.tempoChanges)), 1.f);
+		const auto& drawData = context.scorePreviewDrawData;
+		const float duration = drawData.timing.timeAt(drawData.maxTicks);
+		const float scrollRatio = duration > 0.0f ? std::min(Engine::getNoteDuration(config.pvNoteSpeed) / duration, 1.f) : 1.f;
 		
 		float progress = 1.f - std::min(float(context.currentTick) / maxTicks, 1.f);
 		float handleHeight = std::max(20.f, scrollContentSize.y * scrollRatio);

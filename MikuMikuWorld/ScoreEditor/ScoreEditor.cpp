@@ -1072,12 +1072,12 @@ namespace MikuMikuWorld
 		bool changed = false;
 		std::unordered_set<int> selected = context.selectedNotes;
 
+		const Engine::PreviewTempoMap timing(context.score.tempoChanges);
 		std::unordered_map<int, Engine::LayerHiSpeedCache> timingByLayer;
 		auto scaledTime = [&](int tick, int layer)
 		{
-			const auto& timing = timingByLayer.try_emplace(layer, context.score, layer).first->second;
-			const double time = accumulateDuration(tick, TICKS_PER_BEAT, context.score.tempoChanges);
-			return timing.getTargetStm(tick, time);
+			const auto& scroll = timingByLayer.try_emplace(layer, context.score, layer, timing).first->second;
+			return scroll.scaledTimeAt(timing.timeAt(tick));
 		};
 
 		int nextNoteID = 1;

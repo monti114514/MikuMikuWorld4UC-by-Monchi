@@ -60,7 +60,6 @@ namespace MikuMikuWorld
 
 	void ScorePreviewWindow::drawNotes(const ScoreContext& context, Renderer* renderer)
 	{
-		double current_tm = accumulateDuration(context.currentTick, TICKS_PER_BEAT, context.score.tempoChanges);
 		const auto& drawData = context.scorePreviewDrawData;
 
 		for (const auto& note : drawData.drawingNotes)
@@ -84,7 +83,7 @@ namespace MikuMikuWorld
 			if (noteData.friction)
 				drawTraceDiamond(renderer, noteData, l, r, (float)y);
 			if (noteData.isFlick())
-				drawFlickArrow(renderer, noteData, (float)y, current_tm);
+				drawFlickArrow(renderer, noteData, (float)y, drawData.currentTime);
 		}
 	}
 
@@ -238,10 +237,10 @@ namespace MikuMikuWorld
 
 	void ScorePreviewWindow::drawHoldCurves(const ScoreContext& context, Renderer* renderer)
 	{
-		const float total_tm = accumulateDuration(context.scorePreviewDrawData.maxTicks, TICKS_PER_BEAT, context.score.tempoChanges);
-		const double current_tm = accumulateDuration(context.currentTick, TICKS_PER_BEAT, context.score.tempoChanges);
-		const float mirror = config.pvMirrorScore ? -1 : 1;
 		const auto& drawData = context.scorePreviewDrawData;
+		const float total_tm = drawData.timing.timeAt(drawData.maxTicks);
+		const double current_tm = drawData.currentTime;
+		const float mirror = config.pvMirrorScore ? -1 : 1;
 
 		for (const auto& segment : drawData.drawingHoldSegments)
 		{

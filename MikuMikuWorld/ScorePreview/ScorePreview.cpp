@@ -93,7 +93,7 @@ namespace MikuMikuWorld
 		pProjection = DirectX::XMMatrixScaling(projectionScale, -projectionScale, 1.f) * pProjection;
 
 		shader->setMatrix4("projection", viewProjection);
-		float currentTime = context.getTimeAtCurrentTick();
+		const float currentTime = context.scorePreviewDrawData.currentTime;
 
 		if (previewBuffer.getWidth() != (unsigned int)size.x || previewBuffer.getHeight() != (unsigned int)size.y)
 			previewBuffer.resize((unsigned int)size.x, (unsigned int)size.y);

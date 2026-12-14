@@ -90,8 +90,10 @@ namespace MikuMikuWorld::Effect
 		return std::make_pair(left, right);
 	}
 
-	static std::pair<float, float> getHoldSegmentBound(const Note& note, const Score& score, int curTick)
+	static std::pair<float, float> getHoldSegmentBound(const Note& note, const ScoreContext& context)
 	{
+		const auto& score = context.score;
+		const int curTick = context.currentTick;
 		const HoldNote& holdNotes = score.holdNotes.at(note.ID);
 		auto curStepIt = std::lower_bound(holdNotes.steps.begin(), holdNotes.steps.end(), curTick, [&score](const HoldStep& step, int tick) { return score.notes.at(step.ID).tick < tick; });
 		auto startStepIt = std::find_if(std::make_reverse_iterator(curStepIt), holdNotes.steps.rend(), std::mem_fn(&HoldStep::canEase));
@@ -107,10 +109,8 @@ namespace MikuMikuWorld::Effect
 		auto [leftStop, rightStop] = getNoteBound(endNote, config.pvMirrorScore);
 		auto easeFunc = getEaseFunction(startHoldStep.ease);
 
-		float start_tm = accumulateDuration(startNote.tick, TICKS_PER_BEAT, score.tempoChanges);
-		float end_tm = accumulateDuration(endNote.tick, TICKS_PER_BEAT, score.tempoChanges);
-		float current_tm = accumulateDuration(curTick, TICKS_PER_BEAT, score.tempoChanges);
-		float progress = unlerp(start_tm, end_tm, current_tm);
+		const auto& data = context.scorePreviewDrawData;
+		const float progress = unlerp(data.timing.timeAt(startNote.tick), data.timing.timeAt(endNote.tick), data.currentTime);
 
 		return std::make_pair(
 			easeFunc(leftStart, leftStop, progress),
@@ -118,8 +118,9 @@ namespace MikuMikuWorld::Effect
 		);
 	}
 
-	static std::pair<float, float> getHoldStepBound(const Note& note, const Score& score)
+	static std::pair<float, float> getHoldStepBound(const Note& note, const ScoreContext& context)
 	{
+		const auto& score = context.score;
 		auto& holdNotes = score.holdNotes.at(note.parentID);
 		int curStepIdx = findHoldStep(holdNotes, note.ID);
 		if (holdNotes.steps[curStepIdx].canEase())
@@ -138,10 +139,8 @@ namespace MikuMikuWorld::Effect
 		const Note& endNote = score.notes.at(it == holdNotes.steps.end() ? holdNotes.end : it->ID);
 		auto [leftStop, rightStop] = getNoteBound(endNote, config.pvMirrorScore);
 
-		float start_tm = accumulateDuration(startNote.tick, TICKS_PER_BEAT, score.tempoChanges);
-		float end_tm = accumulateDuration(endNote.tick, TICKS_PER_BEAT, score.tempoChanges);
-		float current_tm = accumulateDuration(note.tick, TICKS_PER_BEAT, score.tempoChanges);
-		float progress = unlerp(start_tm, end_tm, current_tm);
+		const auto& timing = context.scorePreviewDrawData.timing;
+		const float progress = unlerp(timing.timeAt(startNote.tick), timing.timeAt(endNote.tick), timing.timeAt(note.tick));
 
 		return std::make_pair(
 			easeFunc(leftStart, leftStop, progress),
@@ -203,7 +202,8 @@ namespace MikuMikuWorld::Effect
 	void EffectView::update(const ScoreContext& context)
 	{
 		const float currentTick = context.currentTick;
-		const float currentTime = context.getTimeAtCurrentTick();
+		const auto& data = context.scorePreviewDrawData;
+		const float currentTime = data.currentTime;
 
 		for (auto it = context.score.notes.begin(); it != context.score.notes.end(); it++)
 		{
@@ -221,7 +221,7 @@ namespace MikuMikuWorld::Effect
 				isMidHold = !hold.isGuide() && isWithinRange(currentTick, note.tick, end.tick);
 			}
 
-			float noteTime = accumulateDuration(note.tick, TICKS_PER_BEAT, context.score.tempoChanges);
+			const float noteTime = data.timing.timeAt(note.tick);
 			if (isMidHold || isWithinRange(currentTime, noteTime - 0.02f, noteTime + 0.04f))
 			{
 				addNoteEffects(note, context, noteTime);
@@ -395,20 +395,20 @@ namespace MikuMikuWorld::Effect
 			const HoldStep& step = hold.steps[findHoldStep(hold, note.ID)];
 
 			float noteLeft{}, noteRight{};
-			std::tie(noteLeft, noteRight) = getHoldStepBound(note, context.score);
+			std::tie(noteLeft, noteRight) = getHoldStepBound(note, context);
 
 			xPos = noteLeft + (noteRight - noteLeft) / 2;
 		}
 		else if (effect == fx_note_critical_long_hold_gen || effect == fx_note_long_hold_gen)
 		{
 			const HoldNote& holdNote = context.score.holdNotes.at(note.ID);
-			start = accumulateDuration(note.tick, TICKS_PER_BEAT, context.score.tempoChanges);
-			end = accumulateDuration(context.score.notes.at(holdNote.end).tick, TICKS_PER_BEAT, context.score.tempoChanges);
+			start = context.scorePreviewDrawData.timing.timeAt(note.tick);
+			end = context.scorePreviewDrawData.timing.timeAt(context.score.notes.at(holdNote.end).tick);
 			if (abs(end - start) < 0.01f)
 				return;
 
 			float noteLeft{}, noteRight{};
-			std::tie(noteLeft, noteRight) = getHoldSegmentBound(note, context.score, context.currentTick);
+			std::tie(noteLeft, noteRight) = getHoldSegmentBound(note, context);
 
 			xPos = noteLeft + (noteRight - noteLeft) / 2;
 		}
@@ -423,13 +423,13 @@ namespace MikuMikuWorld::Effect
 		if (effect == fx_note_hold_aura || effect == fx_note_critical_long_hold_gen_aura)
 		{
 			const HoldNote& holdNote = context.score.holdNotes.at(note.ID);
-			float start = accumulateDuration(note.tick, TICKS_PER_BEAT, context.score.tempoChanges);
-			float end = accumulateDuration(context.score.notes.at(holdNote.end).tick, TICKS_PER_BEAT, context.score.tempoChanges);
+			const float start = context.scorePreviewDrawData.timing.timeAt(note.tick);
+			const float end = context.scorePreviewDrawData.timing.timeAt(context.score.notes.at(holdNote.end).tick);
 			if (abs(end - start) < 0.01f)
 				return;
 
 			float noteLeft{}, noteRight{};
-			std::tie(noteLeft, noteRight) = getHoldSegmentBound(note, context.score, context.currentTick);
+			std::tie(noteLeft, noteRight) = getHoldSegmentBound(note, context);
 
 			ParticleController& controller = effectPools[effect].getNext();
 			controller.worldOffset.position = DirectX::XMVectorSetX(controller.worldOffset.position, noteLeft + (noteRight - noteLeft) / 2);
@@ -503,7 +503,7 @@ namespace MikuMikuWorld::Effect
 
 				float noteLeft{}, noteRight{};
 				std::tie(noteLeft, noteRight) =
-				    getHoldSegmentBound(refNote, context.score, context.currentTick);
+				    getHoldSegmentBound(refNote, context);
 
 				if (static_cast<EffectType>(i) == fx_note_hold_aura ||
 					static_cast<EffectType>(i) == fx_note_critical_long_hold_gen_aura)

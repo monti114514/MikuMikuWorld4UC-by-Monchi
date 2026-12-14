@@ -63,31 +63,39 @@ namespace MikuMikuWorld::Engine
 		int endTick;
 	};
 
+	class PreviewTempoMap
+	{
+		struct Section
+		{
+			float beat, bpm;
+			double startTime;
+
+			double timeAtBeat(float targetBeat) const;
+		};
+		std::vector<Section> sections;
+
+	  public:
+		PreviewTempoMap() = default;
+		explicit PreviewTempoMap(const std::vector<Tempo>& tempos);
+		float timeAt(int tick) const;
+	};
+
 	struct HiSpeedCacheNode
 	{
-		int tick;
-		double time;
+		float time;
 		double stm;
-		double secondsPerTick;
-		double speed;
-		double speedSlope;
 		float baseSpeed;
+		double speedSlope;
 		bool hideNotes;
 
-		double scaledTimeAfter(double seconds) const;
-		double scaledTimeAt(int targetTick) const
-		{
-			return scaledTimeAfter((targetTick - tick) * secondsPerTick);
-		}
+		double scaledTimeAt(float songTime) const;
 	};
 
 	struct LayerHiSpeedCache
 	{
-		LayerHiSpeedCache(const Score& score, int layer);
-		const HiSpeedCacheNode& nodeAt(int tick) const;
-		double getStm(int tick) const;
-		// Note targets use the same accumulated song time as playback and hold endpoints.
-		double getTargetStm(int tick, double time) const;
+		LayerHiSpeedCache(const Score& score, int layer, const PreviewTempoMap& timing);
+		const HiSpeedCacheNode& nodeAtTime(float songTime) const;
+		double scaledTimeAt(float songTime) const;
 
 	  private:
 		std::vector<HiSpeedCacheNode> nodes;
@@ -110,6 +118,8 @@ namespace MikuMikuWorld::Engine
 		std::vector<DrawingHoldTick> drawingHoldTicks;
 		std::vector<DrawingHoldSegment> drawingHoldSegments;
 
+		PreviewTempoMap timing;
+		float currentTime{};
 		std::vector<LayerHiSpeedCache> hsCache;
 		std::vector<LayerDrawState> layerStates;
 

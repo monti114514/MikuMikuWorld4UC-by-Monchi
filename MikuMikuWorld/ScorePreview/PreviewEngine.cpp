@@ -36,14 +36,49 @@ namespace MikuMikuWorld
 namespace MikuMikuWorld::Engine
 {
 
-	double HiSpeedCacheNode::scaledTimeAfter(double seconds) const
+	// Match LevelData's seven-decimal beats and the Web player's f32 input.
+	static float previewBeat(int tick)
 	{
-		return stm + seconds * speed + 0.5 * speedSlope * seconds * seconds;
+		return static_cast<float>(roundOff(static_cast<double>(tick) / TICKS_PER_BEAT));
 	}
 
-	LayerHiSpeedCache::LayerHiSpeedCache(const Score& score, int layer)
+	double PreviewTempoMap::Section::timeAtBeat(float targetBeat) const
 	{
-		const auto& tempos = score.tempoChanges;
+		// BeatToTime subtracts beats in f32, then accumulates BPM sections in f64.
+		return startTime + static_cast<double>(targetBeat - beat) * 60.0 / bpm;
+	}
+
+	PreviewTempoMap::PreviewTempoMap(const std::vector<Tempo>& tempos)
+	{
+		sections.reserve(tempos.size());
+		for (const auto& tempo : tempos)
+		{
+			const float beat = previewBeat(tempo.tick);
+			const double time = sections.empty() ? 0.0 : sections.back().timeAtBeat(beat);
+			sections.push_back({ beat, tempo.bpm, time });
+		}
+	}
+
+	float PreviewTempoMap::timeAt(int tick) const
+	{
+		if (sections.empty()) return 0.0f;
+		const float beat = previewBeat(tick);
+		auto it = std::upper_bound(sections.begin(), sections.end(), beat,
+		                           [](float b, const Section& section) { return b < section.beat; });
+		const auto& section = it == sections.begin() ? sections.front() : *std::prev(it);
+		// The VM rounds each absolute timestamp before NextRUSH+ subtracts event times.
+		// A single ULP matters for short intervals with very high speed multipliers.
+		return static_cast<float>(section.timeAtBeat(beat));
+	}
+
+	double HiSpeedCacheNode::scaledTimeAt(float songTime) const
+	{
+		const double elapsed = static_cast<double>(songTime) - time;
+		return stm + elapsed * (baseSpeed + 0.5 * speedSlope * elapsed);
+	}
+
+	LayerHiSpeedCache::LayerHiSpeedCache(const Score& score, int layer, const PreviewTempoMap& timing)
+	{
 		std::vector<HiSpeedChange> changes;
 		for (const auto& [id, hs] : score.hiSpeedChanges)
 			if (hs.layer == layer)
@@ -53,77 +88,55 @@ namespace MikuMikuWorld::Engine
 		std::stable_sort(changes.begin(), changes.end(),
 		                 [](const auto& a, const auto& b) { return a.tick < b.tick; });
 
-		std::vector<int> boundaries{ 0 };
-		for (const auto& tempo : tempos) boundaries.push_back(tempo.tick);
-		for (const auto& hs : changes) boundaries.push_back(hs.tick);
-		std::sort(boundaries.begin(), boundaries.end());
-		boundaries.erase(std::unique(boundaries.begin(), boundaries.end()), boundaries.end());
+		// BPM changes are already included in song time. A linear ramp spans the
+		// entire interval between two speed changes, even across BPM boundaries.
+		nodes.reserve(changes.size() + 1);
+		if (changes.empty() || changes.front().tick > 0)
+			nodes.push_back({ 0.0f, 0.0, 1.0f, 0.0, false });
 
-		nodes.reserve(boundaries.size());
 		auto next = changes.begin();
-		bool hideNotes = false;
-		float baseSpeed = 1.0f;
-		double speed = 1.0, slope = 0.0;
-		for (int tick : boundaries)
+		while (next != changes.end())
 		{
-			const double time = accumulateDuration(tick, TICKS_PER_BEAT, tempos);
-			const double bpm = getTempoAt(tick, tempos).bpm;
-			double stm = 0.0;
-			if (!nodes.empty())
+			const int tick = next->tick;
+			const float time = timing.timeAt(tick);
+			double stm = nodes.empty() ? time : nodes.back().scaledTimeAt(time);
+			auto visibility = next;
+			while (next != changes.end() && next->tick == tick)
 			{
-				// A BPM boundary changes seconds per tick, but does not restart a linear ramp.
-				const double elapsed = time - nodes.back().time;
-				stm = nodes.back().scaledTimeAfter(elapsed);
-				speed += slope * elapsed;
+				if (next->ID > visibility->ID)
+					visibility = next;
+				if (next->skips != 0.0f)
+				{
+					const float bpm = getTempoAt(tick, score.tempoChanges).bpm;
+					if (bpm != 0.0f)
+						stm += next->skips * (60.0f / bpm);
+				}
+				++next;
 			}
 
-			if (next != changes.end() && next->tick == tick)
+			const auto& active = *std::prev(next);
+			const float speed = static_cast<float>(roundOff(active.speed));
+			double slope = 0.0;
+			if (active.ease == HiSpeedEaseType::Linear && next != changes.end())
 			{
-				auto visibility = next;
-				while (next != changes.end() && next->tick == tick)
-				{
-					if (next->ID > visibility->ID)
-						visibility = next;
-					if (next->skips != 0.0f && bpm != 0.0)
-						stm += next->skips * (60.0 / bpm);
-					++next;
-				}
-
-				// For visibility, the highest ID at the current tick wins.
-				hideNotes = visibility->hideNotes;
-				const auto& active = *std::prev(next);
-				baseSpeed = active.speed;
-				speed = baseSpeed;
-				slope = 0.0;
-				if (active.ease == HiSpeedEaseType::Linear && next != changes.end())
-				{
-					const double duration = accumulateDuration(next->tick, TICKS_PER_BEAT, tempos) - time;
-					if (duration > 1e-6)
-						slope = (next->speed - active.speed) / duration;
-				}
+				const float duration = timing.timeAt(next->tick) - time;
+				if (duration > 0.0f)
+					slope = (static_cast<float>(roundOff(next->speed)) - speed) / static_cast<double>(duration);
 			}
-
-			nodes.push_back({ tick, time, stm, (60.0 / bpm) / TICKS_PER_BEAT, speed, slope,
-			                  baseSpeed, hideNotes });
+			nodes.push_back({ time, stm, speed, slope, visibility->hideNotes });
 		}
 	}
 
-	const HiSpeedCacheNode& LayerHiSpeedCache::nodeAt(int tick) const
+	const HiSpeedCacheNode& LayerHiSpeedCache::nodeAtTime(float songTime) const
 	{
-		auto it = std::upper_bound(nodes.begin(), nodes.end(), tick,
-		                           [](int t, const HiSpeedCacheNode& node) { return t < node.tick; });
+		auto it = std::upper_bound(nodes.begin(), nodes.end(), songTime,
+		                           [](float t, const HiSpeedCacheNode& node) { return t < node.time; });
 		return it == nodes.begin() ? nodes.front() : *std::prev(it);
 	}
 
-	double LayerHiSpeedCache::getStm(int tick) const
+	double LayerHiSpeedCache::scaledTimeAt(float songTime) const
 	{
-		return nodeAt(tick).scaledTimeAt(tick);
-	}
-
-	double LayerHiSpeedCache::getTargetStm(int tick, double time) const
-	{
-		const auto& node = nodeAt(tick);
-		return node.scaledTimeAfter(time - node.time);
+		return nodeAtTime(songTime).scaledTimeAt(songTime);
 	}
 
 	std::array<DirectX::XMFLOAT4, 4> quadvPos(float left, float right, float top, float bottom)

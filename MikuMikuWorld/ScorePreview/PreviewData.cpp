@@ -2,19 +2,18 @@
 #include <stdexcept>
 #include "PreviewData.h"
 #include "PreviewEngine.h"
-#include "../Tempo.h"
 #include "../ApplicationConfiguration.h"
-#include "../Constants.h"
 #include <algorithm>
 
 namespace MikuMikuWorld::Engine
 {
 	void DrawData::updateLayerStates(int tick)
 	{
+		currentTime = timing.timeAt(tick);
 		for (size_t layer = 0; layer < layerStates.size(); ++layer)
 		{
-			const auto& node = hsCache[layer].nodeAt(tick);
-			layerStates[layer].currentStm = node.scaledTimeAt(tick);
+			const auto& node = hsCache[layer].nodeAtTime(currentTime);
+			layerStates[layer].currentStm = node.scaledTimeAt(currentTime);
 			layerStates[layer].hideNotes = node.hideNotes;
 		}
 	}
@@ -50,13 +49,14 @@ namespace MikuMikuWorld::Engine
 		try
 		{
 			noteSpeed = config.pvNoteSpeed;
+			timing = PreviewTempoMap(score.tempoChanges);
 			if (score.layers.empty()) return;
 
 			hsCache.reserve(score.layers.size());
 			layerStates.reserve(score.layers.size());
 			for (int layer = 0; layer < static_cast<int>(score.layers.size()); ++layer)
 			{
-				hsCache.emplace_back(score, layer);
+				hsCache.emplace_back(score, layer, timing);
 				const float forceSpeed = getLayerForceNoteSpeed(score, layer);
 				layerStates.push_back({ forceSpeed, getNoteDuration(forceSpeed > 0 ? forceSpeed : noteSpeed) });
 			}
@@ -77,8 +77,7 @@ namespace MikuMikuWorld::Engine
 					continue;
 
 				const int layer = std::clamp(note.layer, 0, static_cast<int>(hsCache.size()) - 1);
-				const double time = accumulateDuration(note.tick, TICKS_PER_BEAT, score.tempoChanges);
-				const double target = hsCache[layer].getTargetStm(note.tick, time);
+				const double target = hsCache[layer].scaledTimeAt(timing.timeAt(note.tick));
 				const Range visualTime{ target - layerStates[layer].noteDuration, target };
 				drawingNotes.push_back({ note.ID, visualTime, type, note.dummy, layer });
 
@@ -96,8 +95,11 @@ namespace MikuMikuWorld::Engine
 				const auto& [left, leftLayer] = *first;
 				const auto& [right, rightLayer] = *last;
 				if (left != right)
-					drawingLines.push_back({ tick, left, leftLayer, hsCache[leftLayer].getStm(tick),
-					                         right, rightLayer, hsCache[rightLayer].getStm(tick) });
+				{
+					const float time = timing.timeAt(tick);
+					drawingLines.push_back({ tick, left, leftLayer, hsCache[leftLayer].scaledTimeAt(time),
+					                         right, rightLayer, hsCache[rightLayer].scaledTimeAt(time) });
+				}
 			}
 
 			for (const auto& [id, holdNote] : score.holdNotes)
@@ -117,6 +119,8 @@ namespace MikuMikuWorld::Engine
 		drawingNotes.clear();
 		drawingHoldTicks.clear();
 		drawingHoldSegments.clear();
+		timing = {};
+		currentTime = 0.0f;
 		hsCache.clear();
 		layerStates.clear();
 
@@ -133,13 +137,13 @@ namespace MikuMikuWorld::Engine
 			return;
 
 		const int layer = std::clamp(startNote.layer, 0, static_cast<int>(drawData.hsCache.size()) - 1);
-		const auto& timing = drawData.hsCache[layer];
+		const auto& scroll = drawData.hsCache[layer];
 		const float noteDuration = drawData.layerStates[layer].noteDuration;
-		float activeTime = accumulateDuration(startNote.tick, TICKS_PER_BEAT, score.tempoChanges);
+		const float activeTime = drawData.timing.timeAt(startNote.tick);
 		float startTime = activeTime;
 		DrawingHoldStep head = {
 			startNote.tick,
-			timing.getTargetStm(startNote.tick, activeTime),
+			scroll.scaledTimeAt(activeTime),
 			Engine::laneToLeft(startNote.lane),
 			Engine::laneToLeft(startNote.lane) + startNote.width,
 			holdNote.start.ease,
@@ -153,10 +157,10 @@ namespace MikuMikuWorld::Engine
 			HoldStep tailStep = tailIdx == stepSz ? HoldStep{ holdNote.end, HoldStepType::Hidden } : holdNote.steps[tailIdx];
 			const Note& tailNote = score.notes.at(tailStep.ID);
 			auto easeFunction = getEaseFunction(head.ease);
-			const float endTime = accumulateDuration(tailNote.tick, TICKS_PER_BEAT, score.tempoChanges);
+			const float endTime = drawData.timing.timeAt(tailNote.tick);
 			DrawingHoldStep tail = {
 				tailNote.tick,
-				timing.getTargetStm(tailNote.tick, endTime),
+				scroll.scaledTimeAt(endTime),
 				Engine::laneToLeft(tailNote.lane),
 				Engine::laneToLeft(tailNote.lane) + tailNote.width,
 				tailStep.ease,
@@ -188,8 +192,7 @@ namespace MikuMikuWorld::Engine
 				const Note& skipNote = score.notes.at(skipStep.ID);
 				if (skipNote.tick > tail.tick)
 					break;
-				const double time = accumulateDuration(skipNote.tick, TICKS_PER_BEAT, score.tempoChanges);
-				const double tickTime = timing.getTargetStm(skipNote.tick, time);
+				const double tickTime = scroll.scaledTimeAt(drawData.timing.timeAt(skipNote.tick));
 				double tick_t = unlerpD(head.tick, tail.tick, skipNote.tick);
 				float skipLeft = easeFunction(head.left, tail.left, tick_t);
 				float skipRight = easeFunction(head.right, tail.right, tick_t);
