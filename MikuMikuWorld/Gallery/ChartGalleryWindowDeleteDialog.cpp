@@ -70,7 +70,20 @@ namespace MikuMikuWorld
 		ImGui::SetCursorPosX(ImGui::GetWindowWidth() - (btnWidth * 2 + spacing) - 10.0f);
 
 		if (ImGui::Button(getString("gallery_yes_y"), ImVec2(btnWidth, 0))) {
-			try { std::filesystem::remove(p); removeDeletedItemFromLists(itemToDelete); } catch (...) {}
+			try
+			{
+				if (std::filesystem::exists(p))
+				{
+					if (!std::filesystem::is_regular_file(p) || !std::filesystem::remove(p))
+						throw std::runtime_error("Could not delete the selected file.");
+				}
+				removeDeletedItemFromLists(itemToDelete);
+			}
+			catch (const std::exception& e)
+			{
+				IO::messageBox(getString("error"), itemToDelete + "\n" + e.what(),
+				               IO::MessageBoxButtons::Ok, IO::MessageBoxIcon::Error);
+			}
 			ImGui::CloseCurrentPopup();
 		}
 		ImGui::SameLine();
