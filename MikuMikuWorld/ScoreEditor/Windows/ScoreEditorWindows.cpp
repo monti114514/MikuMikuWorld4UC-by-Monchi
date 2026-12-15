@@ -384,9 +384,9 @@ namespace MikuMikuWorld
 			else if (settingIs(settingId, quickSettingAutoSaveEnabled))
 				UI::addCheckboxProperty(label, config.autoSaveEnabled);
 			else if (settingIs(settingId, quickSettingAutoSaveInterval))
-				UI::addIntProperty(label, config.autoSaveInterval);
+				UI::addIntProperty(label, config.autoSaveInterval, 1, INT_MAX);
 			else if (settingIs(settingId, quickSettingAutoSaveMaxCount))
-				UI::addIntProperty(label, config.autoSaveMaxCount);
+				UI::addIntProperty(label, config.autoSaveMaxCount, 1, INT_MAX);
 			else if (settingIs(settingId, quickSettingMasterVolume) ||
 			         settingIs(settingId, quickSettingBgmVolume) ||
 			         settingIs(settingId, quickSettingSeVolume))
@@ -843,9 +843,9 @@ namespace MikuMikuWorld
 						                         config.autoSaveEnabled);
 						addPinnedIntProperty(quickSettingAutoSaveInterval,
 						                     getString("auto_save_interval"),
-						                     config.autoSaveInterval);
+						                     config.autoSaveInterval, "%d", 1, INT_MAX);
 						addPinnedIntProperty(quickSettingAutoSaveMaxCount,
-						                     getString("auto_save_count"), config.autoSaveMaxCount);
+						                     getString("auto_save_count"), config.autoSaveMaxCount, "%d", 1, INT_MAX);
 						UI::endPropertyColumns();
 					}
 

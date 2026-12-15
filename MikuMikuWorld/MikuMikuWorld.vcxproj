@@ -309,6 +309,7 @@
     <ClInclude Include="ScorePreview\Effects\EffectView.h" />
     <ClInclude Include="Score\Serialization\NativeScoreFormat.h" />
     <ClInclude Include="Score\Serialization\NativeScoreSerializer.h" />
+    <ClInclude Include="Score\Serialization\AutoSave.h" />
     <ClInclude Include="Note.h" />
     <ClInclude Include="NoteTypes.h" />
     <ClInclude Include="NotesPreset.h" />

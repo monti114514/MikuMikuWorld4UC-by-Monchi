@@ -475,6 +475,9 @@
     <ClInclude Include="Score\Serialization\ScoreSerializeWindow.h">
       <Filter>Score\Serialization</Filter>
     </ClInclude>
+    <ClInclude Include="Score\Serialization\AutoSave.h">
+      <Filter>Score\Serialization</Filter>
+    </ClInclude>
     <ClInclude Include="Score\Serialization\NativeScoreSerializer.h">
       <Filter>Score\Serialization</Filter>
     </ClInclude>

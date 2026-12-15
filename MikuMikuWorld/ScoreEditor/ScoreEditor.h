@@ -35,7 +35,7 @@ namespace MikuMikuWorld
 		std::string autoSavePath;
 		bool showImGuiDemoWindow;
 
-		bool save(std::string filename);
+		bool save(std::string filename, const std::string& requestedPath);
 		void openRecentScore(const std::string& filename);
 
 		std::future<AppUpdate::Release> updateCheck;
@@ -55,7 +55,6 @@ namespace MikuMikuWorld
 		bool saveAs();
 		bool trySave(std::string);
 		void autoSave();
-		int deleteOldAutoSave(int count);
 
 		void drawMenubar();
 		void drawToolbar();

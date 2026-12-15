@@ -163,6 +163,8 @@ namespace MikuMikuWorld
 			    configJson["save"], "auto_save_interval", autoSaveInterval);
 			autoSaveMaxCount = jsonIO::tryGetValue<int>(
 			    configJson["save"], "auto_save_max_count", autoSaveMaxCount);
+			autoSaveInterval = std::max(1, autoSaveInterval);
+			autoSaveMaxCount = std::max(1, autoSaveMaxCount);
 		}
 
 		if (jsonIO::keyExists(configJson, "audio"))

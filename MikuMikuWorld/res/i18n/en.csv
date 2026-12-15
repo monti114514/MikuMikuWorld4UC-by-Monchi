@@ -57,6 +57,7 @@ export_as_file_format,Do you want to export it as...
 error,Error
 error_load_score_file,An error occurred while reading the score file
 error_save_score_file,An error occurred while saving the score file
+confirm_replace_file,Replace this existing file?
 error_load_music_file,Cannot open music file
 score_partially_missing,Some of part of the score the might be missing!
 cancel,Cancel

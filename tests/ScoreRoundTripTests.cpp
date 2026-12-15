@@ -1,6 +1,7 @@
 // Standalone CPU test. Link the native, SUS, USC and Sonolus serializers
 // with the score and IO sources. Run in a disposable working directory.
 #include "Score/Serialization/NativeScoreSerializer.h"
+#include "Score/Serialization/AutoSave.h"
 #include "Score/Serialization/SusSerializer.h"
 #include "Score/Serialization/UscSerializer.h"
 #include "Score/Serialization/SonolusSerializer.h"
@@ -88,6 +89,29 @@ static void checkNativeFields(const fs::path& dir)
 		}
 		fs::remove(path);
 	}
+}
+
+static void checkAutoSave(const fs::path& dir)
+{
+	const auto folder = dir / "recovery";
+	const auto score = makeNativeScore();
+	const auto first = AutoSave::create(score, folder, "2026-12-15-10-00-00");
+	const auto second = AutoSave::create(score, folder, "2026-12-15-10-00-00");
+	assert(first != second && fs::exists(first));
+	const auto newest = AutoSave::create(score, folder, "2026-12-15-10-00-01");
+	const auto manual = folder / "manual.mchmmws";
+	const auto invalid = folder / "auto_save_2026-12-15-10-00-02.mchmmws";
+	const auto subdir = folder / "auto_save_2026-12-15-10-00-03.unchmmws";
+	fs::copy_file(first, manual);
+	std::ofstream(invalid) << "unrelated file";
+	fs::create_directory(subdir);
+	AutoSave::prune(folder, -1, newest, first);
+	assert(fs::exists(first) && !fs::exists(second) && fs::exists(newest));
+	AutoSave::prune(folder, 0, newest, {});
+	assert(!fs::exists(first) && fs::exists(newest));
+	assert(fs::exists(manual) && fs::exists(invalid) && fs::is_directory(subdir));
+	for (const auto& path : { newest, manual, invalid, subdir, folder })
+		fs::remove(path);
 }
 
 static std::string readBytes(const fs::path& path)
@@ -252,6 +276,7 @@ int main()
 	if (!std::filesystem::create_directory(dir))
 		return 1;
 	checkNativeFields(dir);
+	checkAutoSave(dir);
 	const bool passed = checkIoFailures(dir);
 	assert(fs::is_empty(dir));
 	// Base MMWS v1 predates the address table and all extension sections.

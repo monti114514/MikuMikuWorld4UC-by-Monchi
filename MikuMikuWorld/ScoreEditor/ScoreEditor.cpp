@@ -9,6 +9,7 @@
 #include "../Rendering/Texture.h"
 #include "../Score/Serialization/SUS.h"
 #include "../Score/Serialization/NativeScoreSerializer.h"
+#include "../Score/Serialization/AutoSave.h"
 #include "../UI.h"
 #include "../Utilities.h"
 #include "PreviewEngine.h"
@@ -575,12 +576,10 @@ namespace MikuMikuWorld
 		if (filename.empty())
 			return saveAs();
 		else
-			return save(filename);
-
-		return false;
+			return save(filename, filename);
 	}
 
-	bool ScoreEditor::save(std::string filename)
+	bool ScoreEditor::save(std::string filename, const std::string& requestedPath)
 	{
 		try
 		{
@@ -604,9 +603,15 @@ namespace MikuMikuWorld
 				}
 			}
 
+			const bool exists = std::filesystem::exists(std::filesystem::u8path(filename));
+			if (exists && normalizedScorePath(filename) != normalizedScorePath(requestedPath) &&
+			    IO::messageBox(APP_NAME, std::string(getString("confirm_replace_file")) + "\n" + filename,
+			                   IO::MessageBoxButtons::YesNo, IO::MessageBoxIcon::Warning,
+			                   Application::windowState.windowHandle) != IO::MessageBoxResult::Yes)
+				return false;
+
 			context.score.metadata = context.workingData.toScoreMetadata();
-			NativeScoreSerializer(getNativeFormatForFilename(filename)).serialize(context.score,
-			                                                                      filename);
+			NativeScoreSerializer(getNativeFormatForFilename(filename)).save(context.score, filename, exists);
 
 			context.workingData.filename = filename;
 			updateRecentFilesList(filename);
@@ -639,7 +644,8 @@ namespace MikuMikuWorld
 
 		if (fileDialog.saveFile() == IO::FileDialogResult::OK)
 		{
-			return save(ensureNativeSaveExtension(fileDialog.outputFilename, fileDialog.filterIndex));
+			return save(ensureNativeSaveExtension(fileDialog.outputFilename, fileDialog.filterIndex),
+			            fileDialog.outputFilename);
 		}
 
 		return false;
@@ -806,11 +812,23 @@ namespace MikuMikuWorld
 				if (ImGui::MenuItem("Auto Save"))
 					autoSave();
 
+				int cleanup = 0;
 				if (ImGui::MenuItem("Delete Old Auto Save (1)"))
-					deleteOldAutoSave(1);
-
+					cleanup = 1;
 				if (ImGui::MenuItem("Delete Old Auto Save (Max)"))
-					deleteOldAutoSave(config.autoSaveMaxCount);
+					cleanup = config.autoSaveMaxCount;
+				if (cleanup > 0)
+				{
+					try
+					{
+						AutoSave::prune(std::filesystem::u8path(autoSavePath), 1, {},
+						                std::filesystem::u8path(context.workingData.filename), cleanup);
+					}
+					catch (const std::exception& error)
+					{
+						IO::messageBox(APP_NAME, error.what(), IO::MessageBoxButtons::Ok, IO::MessageBoxIcon::Error);
+					}
+				}
 
 				bool audioRunning = context.audio.isEngineStarted();
 				if (ImGui::MenuItem(audioRunning ? "Stop Audio" : "Start Audio",
@@ -1013,70 +1031,17 @@ namespace MikuMikuWorld
 
 	void ScoreEditor::autoSave() try
 	{
-		std::wstring wAutoSaveDir = IO::mbToWideStr(autoSavePath);
-
-		// create auto save directory if none exists
-		if (!std::filesystem::exists(wAutoSaveDir))
-			std::filesystem::create_directory(wAutoSaveDir);
-
+		const auto directory = std::filesystem::u8path(autoSavePath);
 		context.score.metadata = context.workingData.toScoreMetadata();
-		NativeScoreSerializer().serialize(context.score, autoSavePath + "\\auto_save_" +
-		                                                     Utilities::getCurrentDateTime() +
-		                                                     MCH_MMWS_EXTENSION);
-
-		// get mmws files
-		int mmwsCount = 0;
-		for (const auto& file : std::filesystem::directory_iterator(wAutoSaveDir))
-		{
-			std::string extension = file.path().extension().string();
-			std::transform(extension.begin(), extension.end(), extension.begin(), ::tolower);
-			mmwsCount += extension == MCH_MMWS_EXTENSION || extension == UC_MMWS_EXTENSION;
-		}
-
-		// delete older files
-		if (mmwsCount > config.autoSaveMaxCount)
-			deleteOldAutoSave(mmwsCount - config.autoSaveMaxCount);
+		const auto newest = AutoSave::create(context.score, directory, Utilities::getCurrentDateTime());
+		AutoSave::prune(directory, config.autoSaveMaxCount, newest,
+		                std::filesystem::u8path(context.workingData.filename));
 	}
 	catch (const std::exception& err)
 	{
 		IO::messageBox(APP_NAME,
 		               IO::formatString("%s\n%s", getString("error_save_score_file"), err.what()),
 		               IO::MessageBoxButtons::Ok, IO::MessageBoxIcon::Error);
-	}
-
-	int ScoreEditor::deleteOldAutoSave(int count)
-	{
-		std::wstring wAutoSaveDir = IO::mbToWideStr(autoSavePath);
-		if (!std::filesystem::exists(wAutoSaveDir))
-			return 0;
-
-		// get mmws files
-		using entry = std::filesystem::directory_entry;
-		std::vector<entry> deleteFiles;
-		for (const auto& file : std::filesystem::directory_iterator(wAutoSaveDir))
-		{
-			std::string extension = file.path().extension().string();
-			std::transform(extension.begin(), extension.end(), extension.begin(), ::tolower);
-			if (extension == MCH_MMWS_EXTENSION || extension == UC_MMWS_EXTENSION)
-				deleteFiles.push_back(file);
-		}
-
-		// sort files by modification date
-		std::sort(deleteFiles.begin(), deleteFiles.end(), [](const entry& f1, const entry& f2)
-		          { return f1.last_write_time() < f2.last_write_time(); });
-
-		int deleteCount = 0;
-		int remainingCount = count;
-		while (remainingCount && deleteFiles.size())
-		{
-			std::filesystem::remove(deleteFiles.begin()->path());
-			deleteFiles.erase(deleteFiles.begin());
-
-			--remainingCount;
-			++deleteCount;
-		}
-
-		return deleteCount;
 	}
 
 	void ScoreEditor::straightenHold3D()

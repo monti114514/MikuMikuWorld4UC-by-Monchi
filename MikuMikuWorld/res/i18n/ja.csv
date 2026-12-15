@@ -57,6 +57,7 @@ export_as_file_format, エクスポートするフォーマットを選択して
 error, エラー
 error_load_score_file, 譜面ファイルの読み込み中にエラーが発生しました
 error_save_score_file, 譜面ファイルの保存中にエラーが発生しました
+confirm_replace_file, 次のファイルは既に存在します。上書きしますか？
 error_load_music_file, 音楽ファイルの読み込みに失敗しました
 score_partially_missing, 譜面の一部が欠落している可能性があります
 cancel, キャンセル
