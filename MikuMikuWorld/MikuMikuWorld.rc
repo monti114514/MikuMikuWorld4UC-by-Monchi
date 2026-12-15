@@ -55,6 +55,9 @@ END
 // remains consistent on all systems.
 IDI_ICON1               ICON                    "mmw_icon.ico"
 
+IDR_LANGUAGE_EN         RCDATA                  "res\\i18n\\en.csv"
+IDR_LANGUAGE_JA         RCDATA                  "res\\i18n\\ja.csv"
+
 
 /////////////////////////////////////////////////////////////////////////////
 //

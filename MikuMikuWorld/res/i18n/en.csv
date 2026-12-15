@@ -213,6 +213,9 @@ level_data,Level Data
 zoom,Zoom
 show_step_outlines,Show Hold Mid Outlines
 draw_waveform,Show Waveform
+draw_hispeed_automation,Show Hi-Speed Graph
+hispeed_graph_limit,Hi-Speed Graph Maximum
+hispeed_graph_bg_opacity,Hi-Speed Graph Background Opacity
 edit_bpm,Edit Tempo
 tick,Tick
 remove,Remove
@@ -319,6 +322,7 @@ zoom_out,Zoom Out
 # プレビュー・キーコンフィグ関連
 preview,Preview
 score_preview,Score Preview
+fullscreen_preview,Full-Screen Preview
 notes_speed,Notes Speed
 mirror_score,Mirror Score
 preview_draw_toolbar,Draw Preview Toolbar

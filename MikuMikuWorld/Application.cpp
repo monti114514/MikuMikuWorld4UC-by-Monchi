@@ -37,6 +37,8 @@ namespace MikuMikuWorld
 		language = "";
 
 		config.read(appDir + APP_CONFIG_FILENAME);
+		if (config.language.empty())
+			config.language = "auto";
 		readSettings();
 
 		Result result = initOpenGL();

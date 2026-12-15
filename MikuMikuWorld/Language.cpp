@@ -1,14 +1,13 @@
 #include "Language.h"
 #include "IO.h"
-#include "File.h"
-#include <iostream>
+#include <filesystem>
+#include <fstream>
+#include <unordered_set>
 
 using namespace IO;
 
 namespace MikuMikuWorld
 {
-	static std::string empty;
-
 	Language::Language(const char* code, const std::string& filename)
 	{
 		this->code = code;
@@ -24,23 +23,28 @@ namespace MikuMikuWorld
 
 	void Language::read(const std::string& filename)
 	{
-		if (!File::exists(filename))
-			return;
+		std::ifstream input(std::filesystem::u8path(filename));
+		read(input);
+	}
 
-		File f(filename, FileMode::Read);
-		std::vector<std::string> lines = f.readAllLines();
-
-		f.close();
-		strings.reserve(lines.size());
-
-		for (auto& line : lines)
+	void Language::read(std::istream& input)
+	{
+		std::string line;
+		while (std::getline(input, line))
 		{
+			if (startsWith(line, "\xef\xbb\xbf"))
+				line.erase(0, 3);
+			if (!line.empty() && line.back() == '\r')
+				line.pop_back();
 			line = trim(line);
-			if (!line.size() || startsWith(line, "#") || startsWith(line, ","))
+			if (line.empty() || line.front() == '#' || line.find(',') == std::string::npos)
 				continue;
 
-			std::pair<std::string, std::string> values = split_first(line, ",");
-			strings[trim(values.first)] = trim(values.second);
+			auto [key, value] = split_first(line, ",");
+			key = trim(key);
+			value = trim(value);
+			if (!key.empty() && !value.empty())
+				strings[key] = std::move(value);
 		}
 	}
 
@@ -55,7 +59,11 @@ namespace MikuMikuWorld
 	{
 		const auto& it = strings.find(key);
 
-		// imgui dies if the window/header title is empty
-		return it != strings.end() ? it->second.c_str() : key.c_str();
+		if (it != strings.end())
+			return it->second.c_str();
+
+		// Callers keep multiple labels at once and may pass temporary strings.
+		static thread_local std::unordered_set<std::string> missing;
+		return missing.insert(key).first->c_str();
 	}
 }
