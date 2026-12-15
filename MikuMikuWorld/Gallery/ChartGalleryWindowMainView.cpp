@@ -21,8 +21,16 @@ void ChartGalleryWindow::drawMainContent()
 {
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(24.0f, 0.0f));
 
-	if (ImGui::BeginChild("MainContentChild", ImVec2(0, 0), false, ImGuiWindowFlags_AlwaysUseWindowPadding)) {
+	if (ImGui::BeginChild("MainContentChild", ImVec2(0, 0), false, ImGuiWindowFlags_AlwaysUseWindowPadding | ImGuiWindowFlags_HorizontalScrollbar)) {
 		pollFolderDialog();
+
+		const float scale = ImGui::GetTextLineHeight() / 16.0f;
+		const float spacing = ImGui::GetStyle().ItemSpacing.x;
+		const float rightEdge = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+		auto continueRow = [&](float width) {
+			if (ImGui::GetItemRectMax().x + spacing + width <= rightEdge)
+				ImGui::SameLine();
+		};
 
 		std::string filterFolder = "";
 		if (activeTab == 3) filterFolder = "Team Projects";
@@ -42,10 +50,10 @@ void ChartGalleryWindow::drawMainContent()
 			drawGrid(recentToDraw, "RecentGrid");
 
 			if (hasMore) {
-				ImGui::SameLine(0, 16.0f);
+				const float moreWidth = std::max(100 * scale, ImGui::CalcTextSize(getString("gallery_more")).x + 16 * scale);
+				const float moreHeight = ImGui::GetItemRectSize().y;
+				continueRow(moreWidth);
 				ImGui::BeginGroup();
-				float moreWidth = 100.0f;
-				float moreHeight = 165.0f;
 				ImVec2 pos = ImGui::GetCursorScreenPos();
 				ImDrawList* dl = ImGui::GetWindowDrawList();
 				dl->AddRectFilled(pos, ImVec2(pos.x + moreWidth, pos.y + moreHeight), IM_COL32(50, 50, 50, 255), 5.0f);
@@ -57,8 +65,8 @@ void ChartGalleryWindow::drawMainContent()
 				ImVec2 iconSize = ImGui::CalcTextSize(iconTxt);
 				ImVec2 textSize = ImGui::CalcTextSize(moreTxt);
 				float centerX = pos.x + (moreWidth / 2.0f);
-				dl->AddText(ImVec2(centerX - iconSize.x / 2.0f, pos.y + (moreHeight / 2.0f) - 15), IM_COL32(200, 200, 200, 255), iconTxt);
-				dl->AddText(ImVec2(centerX - textSize.x / 2.0f, pos.y + (moreHeight / 2.0f) + 5), IM_COL32(200, 200, 200, 255), moreTxt);
+				dl->AddText(ImVec2(centerX - iconSize.x / 2.0f, pos.y + (moreHeight / 2.0f) - iconSize.y - 3 * scale), IM_COL32(200, 200, 200, 255), iconTxt);
+				dl->AddText(ImVec2(centerX - textSize.x / 2.0f, pos.y + (moreHeight / 2.0f) + 3 * scale), IM_COL32(200, 200, 200, 255), moreTxt);
 				ImGui::EndGroup();
 			}
 		}
@@ -77,7 +85,7 @@ void ChartGalleryWindow::drawMainContent()
 				saveGalleryData();
 			}
 
-			ImGui::SameLine();
+			continueRow(ImGui::CalcTextSize(getString("gallery_rescan_paths")).x + 2 * ImGui::GetStyle().FramePadding.x);
 
 			ImVec4 accentColor = ImGui::GetStyle().Colors[ImGuiCol_SliderGrab];
 			ImVec4 accentHovered = accentColor; accentHovered.w = 0.8f; 
@@ -94,33 +102,36 @@ void ChartGalleryWindow::drawMainContent()
 			}
 			ImGui::PopStyleColor(3); 
 
+			const float searchWidth = 220 * scale;
+			const float sortModeWidth = 140 * scale;
+			const float sortTargetWidth = 130 * scale;
+			const float iconWidth = ImGui::CalcTextSize(ICON_FA_SEARCH).x;
+			const std::string sortDirectionLabel = std::string(sortAscending ? ICON_FA_SORT_AMOUNT_UP : ICON_FA_SORT_AMOUNT_DOWN) + " " + getString(sortAscending ? "sort_ascending" : "sort_descending");
+			const float sortDirectionWidth = ImGui::CalcTextSize(sortDirectionLabel.c_str()).x + 2 * ImGui::GetStyle().FramePadding.x;
+			const float totalWidth = searchWidth + sortModeWidth + sortTargetWidth + sortDirectionWidth + 3 * spacing;
+			if (ImGui::GetItemRectMax().x + spacing + totalWidth <= rightEdge)
+			{
+				ImGui::SameLine();
+				ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - totalWidth);
+			}
+
+			ImGui::AlignTextToFramePadding();
+			ImGui::TextDisabled(ICON_FA_SEARCH);
 			ImGui::SameLine();
-
-			float sortDirectionWidth = 110.0f;
-			float totalWidth = 250.0f + 170.0f + 150.0f + sortDirectionWidth + 42.0f; 
-			ImGui::SetCursorPosX(ImGui::GetWindowWidth() - totalWidth - 16.0f); 
-
-			ImGui::TextDisabled(ICON_FA_SEARCH); 
-			float iconWidth = ImGui::CalcTextSize(ICON_FA_SEARCH).x;
-			float searchBoxWidth = 250.0f;
-
-			ImGui::SetNextItemWidth(searchBoxWidth - iconWidth - 8.0f);
-			ImGui::SameLine(); 
+			ImGui::SetNextItemWidth(searchWidth - iconWidth - spacing);
 			ImGui::InputText("##SearchBox", searchQuery, sizeof(searchQuery));
 
-			ImGui::SameLine(); 
-
+			continueRow(sortModeWidth);
 			const char* sortModeOptions[] = {
 				getString("gallery_modified"),
 				getString("gallery_created"),
 				getString("gallery_name_sort"),
 				getString("gallery_combo")
 			};
-			ImGui::SetNextItemWidth(170.0f);
+			ImGui::SetNextItemWidth(sortModeWidth);
 			ImGui::Combo("##SortModeBox", &sortMode, sortModeOptions, 4);
 
-			ImGui::SameLine();
-
+			continueRow(sortTargetWidth);
 			const char* nameSortTargetOptions[] = {
 				getString("gallery_title"),
 				getString("gallery_file"),
@@ -130,13 +141,12 @@ void ChartGalleryWindow::drawMainContent()
 			ImGui::BeginDisabled(sortMode != 2);
 			ImGuiStyle& style = ImGui::GetStyle();
 			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(style.ItemSpacing.x, style.ItemSpacing.y + 4.0f));
-			ImGui::SetNextItemWidth(150.0f);
+			ImGui::SetNextItemWidth(sortTargetWidth);
 			ImGui::Combo("##NameSortTargetBox", &nameSortTarget, nameSortTargetOptions, 4);
 			ImGui::PopStyleVar();
 			ImGui::EndDisabled();
 
-			ImGui::SameLine();
-			std::string sortDirectionLabel = std::string(sortAscending ? ICON_FA_SORT_AMOUNT_UP : ICON_FA_SORT_AMOUNT_DOWN) + " " + getString(sortAscending ? "sort_ascending" : "sort_descending");
+			continueRow(sortDirectionWidth);
 			if (ImGui::Button(sortDirectionLabel.c_str(), ImVec2(sortDirectionWidth, 0.0f))) {
 				sortAscending = !sortAscending;
 			}
@@ -172,11 +182,12 @@ void ChartGalleryWindow::drawMainContent()
 				ImGui::Dummy(ImVec2(0.0f, 4.0f));
 
 				ImGui::Text("%s", getString("gallery_add_path"));
-				ImGui::SetNextItemWidth(400.0f);
+				ImGui::SetNextItemWidth(std::min(400 * scale, ImGui::GetContentRegionAvail().x));
 				bool addTypedPath = ImGui::InputTextWithHint("##NewPath", getString("gallery_path_input_hint"), newPathBuffer, sizeof(newPathBuffer), ImGuiInputTextFlags_EnterReturnsTrue);
-				ImGui::SameLine();
+				const std::string browseLabel = std::string(ICON_FA_FOLDER_OPEN) + " " + getString("gallery_browse_folder");
+				continueRow(ImGui::CalcTextSize(browseLabel.c_str()).x + 2 * ImGui::GetStyle().FramePadding.x);
 				ImGui::BeginDisabled(folderDialogInProgress);
-				if (ImGui::Button((std::string(ICON_FA_FOLDER_OPEN) + " " + getString("gallery_browse_folder")).c_str()))
+				if (ImGui::Button(browseLabel.c_str()))
 					startFolderDialog();
 				ImGui::EndDisabled();
 

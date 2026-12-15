@@ -2,6 +2,8 @@
 #include "../Application.h"
 #include "../File.h"
 #include "../UI.h"
+#include "../Localization.h"
+#include <algorithm>
 
 namespace MikuMikuWorld
 {
@@ -36,7 +38,12 @@ namespace MikuMikuWorld
 			if (openDeletePopup) { ImGui::OpenPopup(MODAL_TITLE("gallery_delete_file")); openDeletePopup = false; }
 			
 			if (ImGui::BeginTable("GalleryLayout", 2, ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV)) {
-				ImGui::TableSetupColumn("Sidebar", ImGuiTableColumnFlags_WidthFixed, 200.0f);
+				const float scale = ImGui::GetTextLineHeight() / 16.0f;
+				const float buttonWidth = ImGui::CalcTextSize(getString("gallery_create_new_chart")).x + 112 * scale;
+				const float returnWidth = ImGui::CalcTextSize(getString("gallery_return_to_editor")).x + 76 * scale;
+				const float sidebarWidth = std::max({ 200 * scale, buttonWidth, returnWidth });
+				ImGui::TableSetupColumn("Sidebar", ImGuiTableColumnFlags_WidthFixed,
+				                        std::min(sidebarWidth, viewport->WorkSize.x * 0.38f));
 				ImGui::TableSetupColumn("Main", ImGuiTableColumnFlags_WidthStretch);
 				ImGui::TableNextRow();
 	

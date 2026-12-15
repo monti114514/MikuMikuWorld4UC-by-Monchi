@@ -1,4 +1,5 @@
 #include "ChartGalleryWindow.h"
+#include <algorithm>
 #include "../IconsFontAwesome5.h"
 #include "../Localization.h"
 #include <cstring>
@@ -7,6 +8,8 @@ namespace MikuMikuWorld
 {
 	void ChartGalleryWindow::drawSidebar()
 	{
+		const float scale = ImGui::GetTextLineHeight() / 16.0f;
+		const float rowHeight = std::max(30 * scale, ImGui::GetFrameHeight());
 		if (ImGui::BeginChild("SidebarChild", ImVec2(0, 0), false)) {
 			ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 8);
 	
@@ -14,8 +17,8 @@ namespace MikuMikuWorld
 
 		auto drawLargeSidebarButton = [&](const char* id, const char* text, Texture* iconTex, const char* leftIconStr, const char* rightIconStr) -> bool {
 			ImVec2 btnPos = ImGui::GetCursorScreenPos();
-			float btnWidth = ImGui::GetContentRegionAvail().x - 8.0f;
-			float btnHeight = 60.0f;
+			float btnWidth = std::max(1.0f, ImGui::GetContentRegionAvail().x - 8 * scale);
+			float btnHeight = 60 * scale;
 
 			ImGui::InvisibleButton(id, ImVec2(btnWidth, btnHeight));
 			bool clicked = ImGui::IsItemClicked();
@@ -27,27 +30,36 @@ namespace MikuMikuWorld
 			ImU32 bgColor = active ? IM_COL32(50, 50, 50, 255) : (hovered ? IM_COL32(85, 85, 85, 255) : IM_COL32(65, 65, 65, 255));
 			drawList->AddRectFilled(btnPos, ImVec2(btnPos.x + btnWidth, btnPos.y + btnHeight), bgColor, 4.0f);
 
-			float iconSizeVal = 32.0f;
-			float textStartX = btnPos.x + 12.0f;
+			float iconSizeVal = 32 * scale;
+			float textStartX = btnPos.x + 12 * scale;
 
 			if (iconTex) {
-				ImVec2 iconPos = ImVec2(btnPos.x + 10.0f, btnPos.y + (btnHeight - iconSizeVal) * 0.5f);
+				ImVec2 iconPos = ImVec2(btnPos.x + 10 * scale, btnPos.y + (btnHeight - iconSizeVal) * 0.5f);
 				drawList->AddImage((void*)(intptr_t)iconTex->getID(), iconPos, ImVec2(iconPos.x + iconSizeVal, iconPos.y + iconSizeVal));
-				textStartX = iconPos.x + iconSizeVal + 12.0f;
+				textStartX = iconPos.x + iconSizeVal + 12 * scale;
 			} else if (leftIconStr) {
 				ImVec2 leftIconSize = ImGui::CalcTextSize(leftIconStr);
-				ImVec2 iconPos = ImVec2(btnPos.x + 16.0f, btnPos.y + (btnHeight - leftIconSize.y) * 0.5f);
+				ImVec2 iconPos = ImVec2(btnPos.x + 16 * scale, btnPos.y + (btnHeight - leftIconSize.y) * 0.5f);
 				drawList->AddText(iconPos, IM_COL32(200, 200, 200, 255), leftIconStr);
-				textStartX = iconPos.x + leftIconSize.x + 16.0f;
+				textStartX = iconPos.x + leftIconSize.x + 16 * scale;
 			}
 
 			ImVec2 textSize = ImGui::CalcTextSize(text);
 			float textY = btnPos.y + (btnHeight - textSize.y) * 0.5f;
-			drawList->AddText(ImVec2(textStartX, textY), IM_COL32(240, 240, 240, 255), text);
+			const float rightWidth = rightIconStr ? ImGui::CalcTextSize(rightIconStr).x + 20 * scale : 8 * scale;
+			const float textEndX = btnPos.x + btnWidth - rightWidth;
+			if (textEndX > textStartX)
+			{
+				drawList->PushClipRect(ImVec2(textStartX, btnPos.y), ImVec2(textEndX, btnPos.y + btnHeight), true);
+				drawList->AddText(ImVec2(textStartX, textY), IM_COL32(240, 240, 240, 255), text);
+				drawList->PopClipRect();
+			}
+			if (hovered && textStartX + textSize.x > textEndX)
+				ImGui::SetTooltip("%s", text);
 
 			if (rightIconStr) {
 				ImVec2 rightIconSize = ImGui::CalcTextSize(rightIconStr);
-				float rightIconX = btnPos.x + btnWidth - rightIconSize.x - 12.0f;
+				float rightIconX = btnPos.x + btnWidth - rightIconSize.x - 12 * scale;
 				float rightIconY = btnPos.y + (btnHeight - rightIconSize.y) * 0.5f;
 				drawList->AddText(ImVec2(rightIconX, rightIconY), IM_COL32(180, 180, 180, 255), rightIconStr);
 			}
@@ -72,15 +84,15 @@ namespace MikuMikuWorld
 			ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(1.0f, 1.0f, 1.0f, 0.1f));
 			ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(1.0f, 1.0f, 1.0f, 0.2f));
 	
-			if (ImGui::Button(ICON_FA_PLUS, ImVec2(30, 30))) {
+			if (ImGui::Button(ICON_FA_PLUS, ImVec2(rowHeight, rowHeight))) {
 				isCreatingNewFolder = true;
 				memset(folderEditBuffer, 0, sizeof(folderEditBuffer));
 			}
 			ImGui::SameLine();
 	
-			if (ImGui::Button(ICON_FA_TRASH, ImVec2(30, 30))) { if (activeTab >= 5) deleteFolder(activeTab); }
+			if (ImGui::Button(ICON_FA_TRASH, ImVec2(rowHeight, rowHeight))) { if (activeTab >= 5) deleteFolder(activeTab); }
 			ImGui::SameLine();
-			if (ImGui::Button(ICON_FA_PEN, ImVec2(30, 30))) {
+			if (ImGui::Button(ICON_FA_PEN, ImVec2(rowHeight, rowHeight))) {
 				if (activeTab >= 5) {
 					editingFolderIndex = activeTab;
 					std::string currentName = customFolders[activeTab - 5];
@@ -113,8 +125,8 @@ namespace MikuMikuWorld
 					if (ImGui::IsItemDeactivated() && !ImGui::IsItemDeactivatedAfterEdit()) editingFolderIndex = -1;
 				} else {
 					ImVec2 pos = ImGui::GetCursorScreenPos();
-					float width = ImGui::GetContentRegionAvail().x - 8.0f;
-					float height = 30.0f;
+					float width = std::max(1.0f, ImGui::GetContentRegionAvail().x - 8 * scale);
+					float height = rowHeight;
 	
 					ImGui::InvisibleButton(label, ImVec2(width, height));
 					if (ImGui::IsItemClicked()) activeTab = index;
@@ -143,17 +155,17 @@ namespace MikuMikuWorld
 					ImVec2 textSize = ImGui::CalcTextSize(label);
 					float textY = pos.y + (height - textSize.y) * 0.5f; 
 	
-					float arrowIconStartX = pos.x + width - 24.0f; 
-					ImVec2 textClipMin = ImVec2(pos.x + 12.0f, pos.y);
-					ImVec2 textClipMax = ImVec2(arrowIconStartX - 8.0f, pos.y + height);
+					float arrowIconStartX = pos.x + width - 24 * scale;
+					ImVec2 textClipMin = ImVec2(pos.x + 12 * scale, pos.y);
+					ImVec2 textClipMax = ImVec2(arrowIconStartX - 8 * scale, pos.y + height);
 	
 					drawList->PushClipRect(textClipMin, textClipMax, true);
-					drawList->AddText(ImVec2(pos.x + 12.0f, textY), IM_COL32(230, 230, 230, 255), label);
+					drawList->AddText(ImVec2(pos.x + 12 * scale, textY), IM_COL32(230, 230, 230, 255), label);
 					drawList->PopClipRect();
 	
 					const char* arrowIcon = ICON_FA_CHEVRON_RIGHT;
 					ImVec2 arrowSize = ImGui::CalcTextSize(arrowIcon);
-					float arrowX = pos.x + width - arrowSize.x - 12.0f;
+					float arrowX = pos.x + width - arrowSize.x - 12 * scale;
 					float arrowY = pos.y + (height - arrowSize.y) * 0.5f;
 					drawList->AddText(ImVec2(arrowX, arrowY), IM_COL32(180, 180, 180, 255), arrowIcon);
 	
