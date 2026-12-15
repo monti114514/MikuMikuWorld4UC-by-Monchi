@@ -61,6 +61,7 @@ namespace MikuMikuWorld
 				}
 			}
 			UI::endPropertyColumns();
+			context.commitProperties(ImGui::GetActiveID());
 		}
 
 		if (ImGui::CollapsingHeader(
@@ -72,22 +73,8 @@ namespace MikuMikuWorld
 			UI::addDragFloatProperty(getString("music_offset"), offset, "%.3fms");
 			if (offset != context.workingData.musicOffset)
 			{
-				const float oldOffset = context.workingData.musicOffset;
 				context.workingData.musicOffset = offset;
-				context.score.metadata.musicOffset = offset;
-				if (!context.score.audioTrack.clips.empty())
-				{
-					if (context.score.audioTrack.clips.size() == 1)
-					{
-						context.score.audioTrack.clips.front().timelineStartMs = offset;
-					}
-					else
-					{
-						const float delta = offset - oldOffset;
-						for (AudioClip& clip : context.score.audioTrack.clips)
-							clip.timelineStartMs += delta;
-					}
-				}
+				context.commitProperties(ImGui::GetActiveID());
 				Result refreshResult = AudioTrackUtils::refreshPlaybackAudio(context);
 				if (!refreshResult.isOk())
 					IO::messageBox(APP_NAME, refreshResult.getMessage(), IO::MessageBoxButtons::Ok,
@@ -96,7 +83,7 @@ namespace MikuMikuWorld
 
 			if (UI::addIntProperty(getString("life_point"), context.workingData.baseLifePoint, 10,
 			                       999999))
-				context.score.metadata.baseLifePoint = context.workingData.baseLifePoint;
+				context.commitProperties(ImGui::GetActiveID());
 			UI::endPropertyColumns();
 		}
 

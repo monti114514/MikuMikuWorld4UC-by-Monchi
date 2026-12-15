@@ -133,10 +133,11 @@ namespace MikuMikuWorld
 		if (!scoreFile.empty())
 		{
 			windowState.resetting = true;
+			windowState.shouldPickScore = false;
 			pendingLoadScoreFile = scoreFile;
+			pendingMusicFile = musicFile;
 		}
-
-		if (!musicFile.empty())
+		else if (!musicFile.empty())
 			editor->loadMusic(musicFile);
 
 		pendingOpenFiles.clear();
@@ -249,6 +250,7 @@ namespace MikuMikuWorld
 				windowState.resetting = false;
 				windowState.shouldPickScore = false;
 				pendingLoadScoreFile.clear();
+				pendingMusicFile.clear();
 			}
 
 			if (proceed)
@@ -260,8 +262,9 @@ namespace MikuMikuWorld
 				}
 				else if (pendingLoadScoreFile.size())
 				{
-					editor->loadScore(pendingLoadScoreFile);
+					editor->loadScore(pendingLoadScoreFile, pendingMusicFile);
 					pendingLoadScoreFile.clear();
+					pendingMusicFile.clear();
 				}
 				else
 				{

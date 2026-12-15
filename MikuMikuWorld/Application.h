@@ -49,6 +49,7 @@ namespace MikuMikuWorld
 		std::string language;
 
 		std::vector<std::string> pendingOpenFiles;
+		std::string pendingMusicFile;
 
 		static std::string version;
 		static std::string appDir;

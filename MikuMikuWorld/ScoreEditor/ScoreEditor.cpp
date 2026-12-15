@@ -42,19 +42,24 @@ namespace MikuMikuWorld
 
 	constexpr const char* toolbarStepNames[] = { "normal", "hidden", "skip" };
 
-	void restoreScoreHistory(ScoreContext& context, bool undo)
+	void ScoreEditor::restoreScoreHistory(bool undo)
 	{
 		if (undo ? !context.history.hasUndo() : !context.history.hasRedo())
 			return;
 
 		const AudioTrack previousTrack = context.score.audioTrack;
+		const auto previousFile = context.workingData.musicFilename;
+		const float previousOffset = context.workingData.musicOffset;
 		const bool wasEdited = AudioTrackUtils::hasAudioTrackEdits(context.score);
 		if (undo)
 			context.undo();
 		else
 			context.redo();
 
-		if (!AudioTrackUtils::samePlaybackAudio(previousTrack, context.score.audioTrack) ||
+		if (previousFile != context.workingData.musicFilename)
+			loadMusic(context.workingData.musicFilename);
+		else if (previousOffset != context.workingData.musicOffset ||
+		    !AudioTrackUtils::samePlaybackAudio(previousTrack, context.score.audioTrack) ||
 		    wasEdited != AudioTrackUtils::hasAudioTrackEdits(context.score))
 		{
 			Result result = AudioTrackUtils::refreshPlaybackAudio(context);
@@ -204,6 +209,7 @@ namespace MikuMikuWorld
 
 	void ScoreEditor::update()
 	{
+		context.history.finishInactiveEdit(ImGui::GetActiveID());
 
 		galleryWindow.update(config.recentFiles);
 
@@ -273,9 +279,9 @@ namespace MikuMikuWorld
 			if (ImGui::IsAnyPressed(config.input.flip))
 				context.flipSelection();
 			if (ImGui::IsAnyPressed(config.input.undo))
-				restoreScoreHistory(context, true);
+				restoreScoreHistory(true);
 			if (ImGui::IsAnyPressed(config.input.redo))
-				restoreScoreHistory(context, false);
+				restoreScoreHistory(false);
 			if (ImGui::IsAnyPressed(config.input.zoomOut, true))
 				timeline.setZoom(timeline.getZoom() - 0.25f);
 			if (ImGui::IsAnyPressed(config.input.zoomIn, true))
@@ -496,28 +502,30 @@ namespace MikuMikuWorld
 		context.sourceWaveformL.clear();
 		context.sourceWaveformR.clear();
 		context.clearSelection();
-		context.upToDate = true;  // New score; nothing to save
 
 		UI::setWindowTitle(windowUntitled);
 	}
 
-	void ScoreEditor::loadScore(std::string filename)
+	void ScoreEditor::loadScore(std::string filename, const std::string& music)
 	{
 		if (!IO::File::exists(filename))
 			return;
 
 		timeline.setPlaying(context, false);
-		serializeWindow.deserialize(filename);
+		serializeWindow.deserialize(filename, music);
 	}
 
 	void ScoreEditor::loadMusic(std::string filename)
 	{
 		const bool changingSource = filename != context.workingData.musicFilename;
+		std::unique_ptr<Score> previous;
 		Result result = context.audio.loadMusic(filename);
 		if (result.isOk() || filename.empty())
 		{
 			if (changingSource)
 			{
+				previous = std::make_unique<Score>(context.score);
+				context.score.metadata.musicFile = filename;
 				context.score.audioTrack = AudioTrack{};
 				context.workingData.musicOffset = 0.0f;
 				context.score.metadata.musicOffset = 0.0f;
@@ -532,6 +540,11 @@ namespace MikuMikuWorld
 
 			IO::messageBox(APP_NAME, errorMessage, IO::MessageBoxButtons::Ok,
 			               IO::MessageBoxIcon::Error);
+			if (changingSource)
+			{
+				AudioTrackUtils::refreshPlaybackAudio(context);
+				return;
+			}
 		}
 
 		context.sourceWaveformL.generateMipChainsFromSampleBuffer(context.audio.musicBuffer, 0);
@@ -543,8 +556,14 @@ namespace MikuMikuWorld
 		           context.audio.musicBuffer.sampleRate) *
 		              1000.0f
 		        : 0.0f;
-		AudioTrackUtils::ensureDefaultAudioTrack(context.score, filename,
-		                                         context.workingData.musicOffset, sourceLengthMs);
+		if (!filename.empty())
+			AudioTrackUtils::ensureDefaultAudioTrack(context.score, filename,
+			                                         context.workingData.musicOffset, sourceLengthMs);
+		if (previous)
+		{
+			context.clearSelection();
+			context.pushHistory("Change music", *previous, context.score);
+		}
 
 		Result refreshResult = AudioTrackUtils::refreshPlaybackAudio(context);
 		if (!refreshResult.isOk())
@@ -617,7 +636,7 @@ namespace MikuMikuWorld
 			updateRecentFilesList(filename);
 			galleryWindow.invalidateRecentItems();
 			UI::setWindowTitle(IO::File::getFilename(filename));
-			context.upToDate = true;
+			context.history.markSaved();
 		}
 		catch (const std::exception& err)
 		{
@@ -742,11 +761,11 @@ namespace MikuMikuWorld
 		{
 			if (ImGui::MenuItem(getString("undo"), ToShortcutString(config.input.undo), false,
 			                    context.history.hasUndo()))
-				restoreScoreHistory(context, true);
+				restoreScoreHistory(true);
 
 			if (ImGui::MenuItem(getString("redo"), ToShortcutString(config.input.redo), false,
 			                    context.history.hasRedo()))
-				restoreScoreHistory(context, false);
+				restoreScoreHistory(false);
 
 			ImGui::Separator();
 			if (ImGui::MenuItem(getString("delete"), ToShortcutString(config.input.deleteSelection),
@@ -942,11 +961,11 @@ namespace MikuMikuWorld
 
 		if (UI::toolbarButton(ICON_FA_UNDO, getString("undo"), ToShortcutString(config.input.undo),
 		                      context.history.hasUndo()))
-			restoreScoreHistory(context, true);
+			restoreScoreHistory(true);
 
 		if (UI::toolbarButton(ICON_FA_REDO, getString("redo"), ToShortcutString(config.input.redo),
 		                      context.history.hasRedo()))
-			restoreScoreHistory(context, false);
+			restoreScoreHistory(false);
 
 		UI::toolbarSeparator();
 

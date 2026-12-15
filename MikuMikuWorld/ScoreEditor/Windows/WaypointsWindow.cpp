@@ -81,14 +81,16 @@ namespace MikuMikuWorld
 
 			if (UI::transparentButton(ICON_FA_PLUS, ImVec2(waypointButtonHeight, waypointButtonHeight), false))
 			{
-				Waypoint newWp{ getString("new_waypoint"), context.currentTick };
+				const Score prev = context.score;
+				Waypoint newWp{ getString("new_waypoint"), context.currentTick, getNextWaypointRuntimeID() };
 				context.score.waypoints.push_back(newWp);
 				
 				std::sort(context.score.waypoints.begin(), context.score.waypoints.end(),
 				          [](const Waypoint& a, const Waypoint& b) { return a.tick < b.tick; });
 
 				auto it = std::find_if(context.score.waypoints.begin(), context.score.waypoints.end(),
-					[&](const Waypoint& w) { return w.tick == newWp.tick && w.name == newWp.name; });
+					[&](const Waypoint& w) { return w.runtimeId == newWp.runtimeId; });
+				context.pushHistory("Add waypoint", prev, context.score);
 				
 				if (it != context.score.waypoints.end()) {
 					renameIndex = std::distance(context.score.waypoints.begin(), it);
@@ -105,7 +107,10 @@ namespace MikuMikuWorld
 			{
 				if (canDelete)
 				{
+					const Score prev = context.score;
 					context.score.waypoints.erase(context.score.waypoints.begin() + selectedWaypointIndex);
+					context.clearSelection();
+					context.pushHistory("Remove waypoint", prev, context.score);
 					if (renameIndex == selectedWaypointIndex)
 						renameIndex = -1;
 					else if (renameIndex > selectedWaypointIndex)
@@ -180,15 +185,17 @@ namespace MikuMikuWorld
 								focusRenameInput = false;
 							}
 							
-							if (ImGui::InputText((std::string("##wprename_") + std::to_string(index)).c_str(), &waypointName, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll))
+							const bool submitted = ImGui::InputText(("##wprename_" + std::to_string(index)).c_str(),
+							    &waypointName, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
+							if (submitted || ImGui::IsItemDeactivated())
 							{
-								context.score.waypoints[index].name = waypointName;
 								renameIndex = -1;
-							}
-							else if (ImGui::IsItemDeactivated())
-							{
-								if (ImGui::IsKeyPressed(ImGuiKey_Escape)) renameIndex = -1;
-								else { context.score.waypoints[index].name = waypointName; renameIndex = -1; }
+								if (!ImGui::IsKeyPressed(ImGuiKey_Escape) && waypoint.name != waypointName)
+								{
+									const Score prev = context.score;
+									context.score.waypoints[index].name = waypointName;
+									context.pushHistory("Rename waypoint", prev, context.score);
+								}
 							}
 						}
 						else

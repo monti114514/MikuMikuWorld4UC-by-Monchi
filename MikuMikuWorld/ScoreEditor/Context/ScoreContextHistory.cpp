@@ -10,53 +10,74 @@ namespace MikuMikuWorld
 {
 	void ScoreContext::undo()
 	{
-		if (history.hasUndo())
-		{
-			score = history.undo();
-			assignMissingMetaEventRuntimeIds();
-			clearSelection();
-
-			UI::setWindowTitle((workingData.filename.size()
-			                        ? IO::File::getFilename(workingData.filename)
-			                        : windowUntitled) +
-			                   "*");
-			upToDate = false;
-
-			scoreStats.calculateStats(score);
-			scorePreviewDrawData.calculateDrawData(score);
-		}
+		if (!history.hasUndo())
+			return;
+		score = history.undo();
+		refreshAfterEdit(true);
 	}
 
 	void ScoreContext::redo()
 	{
-		if (history.hasRedo())
-		{
-			score = history.redo();
-			assignMissingMetaEventRuntimeIds();
-			clearSelection();
-
-			UI::setWindowTitle((workingData.filename.size()
-			                        ? IO::File::getFilename(workingData.filename)
-			                        : windowUntitled) +
-			                   "*");
-			upToDate = false;
-
-			scoreStats.calculateStats(score);
-			scorePreviewDrawData.calculateDrawData(score);
-		}
+		if (!history.hasRedo())
+			return;
+		score = history.redo();
+		refreshAfterEdit(true);
 	}
 
 	void ScoreContext::pushHistory(std::string description, const Score& prev, const Score& curr)
 	{
 		history.pushHistory(description, prev, curr);
+		refreshAfterEdit(false);
+	}
 
-		UI::setWindowTitle((workingData.filename.size() ? IO::File::getFilename(workingData.filename)
-		                                                : windowUntitled) +
-		                   "*");
+	void ScoreContext::refreshAfterEdit(bool restoring)
+	{
+		if (restoring)
+		{
+			assignMissingMetaEventRuntimeIds();
+			clearSelection();
+			if (selectedLayer < 0 || selectedLayer >= static_cast<int>(score.layers.size()))
+				selectedLayer = 0;
+			const auto& m = score.metadata;
+			workingData.title = m.title;
+			workingData.designer = m.author;
+			workingData.artist = m.artist;
+			workingData.musicFilename = m.musicFile;
+			workingData.musicOffset = m.musicOffset;
+			workingData.laneExtension = m.laneExtension;
+			workingData.baseLifePoint = m.baseLifePoint;
+			if (workingData.jacket.getFilename() != m.jacketFile)
+				workingData.jacket.load(m.jacketFile);
+		}
+		UI::setWindowTitle((workingData.filename.empty() ? windowUntitled
+		                                                 : IO::File::getFilename(workingData.filename)) +
+		                   (history.isSaved() ? "" : "*"));
 		scoreStats.calculateStats(score);
 		scorePreviewDrawData.calculateDrawData(score);
+	}
 
-		upToDate = false;
+	void ScoreContext::commitProperties(unsigned editID)
+	{
+		const auto& old = score.metadata;
+		if (old.title == workingData.title && old.author == workingData.designer &&
+		    old.artist == workingData.artist && old.jacketFile == workingData.jacket.getFilename() &&
+		    old.musicOffset == workingData.musicOffset && old.baseLifePoint == workingData.baseLifePoint &&
+		    old.laneExtension == workingData.laneExtension)
+			return;
+
+		const auto prev = score;
+		if (old.musicOffset != workingData.musicOffset)
+		{
+			const float delta = workingData.musicOffset - old.musicOffset;
+			auto& clips = score.audioTrack.clips;
+			for (auto& clip : clips)
+				clip.timelineStartMs = clips.size() == 1 ? workingData.musicOffset
+				                                         : clip.timelineStartMs + delta;
+		}
+		score.metadata = workingData.toScoreMetadata();
+		history.pushHistory("Change score properties", prev, score, editID);
+		UI::setWindowTitle((workingData.filename.empty() ? windowUntitled
+		                                                 : IO::File::getFilename(workingData.filename)) + "*");
 	}
 
 	bool ScoreContext::selectionHasEase() const

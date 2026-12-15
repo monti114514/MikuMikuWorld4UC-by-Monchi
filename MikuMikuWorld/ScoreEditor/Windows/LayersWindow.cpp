@@ -48,6 +48,7 @@ namespace MikuMikuWorld
 
 			if (UI::transparentButton(ICON_FA_PLUS, ImVec2(layersButtonHeight, layersButtonHeight), false))
 			{
+				const Score prev = context.score;
 				Layer newLayer;
 				newLayer.name = getString("new_layer");
 				newLayer.isFolder = false;
@@ -55,6 +56,7 @@ namespace MikuMikuWorld
 				
 				id_t id = getNextHiSpeedID();
 				context.score.hiSpeedChanges[id] = { id, 0, 1, static_cast<int>(context.score.layers.size()) - 1 };
+				context.pushHistory("Add layer", prev, context.score);
 				
 				renameIndex = context.score.layers.size() - 1;
 				layerName = newLayer.name;
@@ -66,10 +68,12 @@ namespace MikuMikuWorld
 
 			if (UI::transparentButton(ICON_FA_FOLDER_PLUS, ImVec2(layersButtonHeight, layersButtonHeight), false))
 			{
+				const Score prev = context.score;
 				Layer newLayer;
 				newLayer.name = getString("new_folder");
 				newLayer.isFolder = true;
 				context.score.layers.push_back(newLayer);
+				context.pushHistory("Add folder", prev, context.score);
 				
 				renameIndex = context.score.layers.size() - 1;
 				layerName = newLayer.name;
@@ -269,25 +273,16 @@ namespace MikuMikuWorld
 							focusRenameInput = false;
 						}
 						
-						if (ImGui::InputText((std::string("##rename_") + std::to_string(index)).c_str(), &layerName, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll))
+						const bool submitted = ImGui::InputText(("##rename_" + std::to_string(index)).c_str(),
+						    &layerName, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
+						if (submitted || ImGui::IsItemDeactivated())
 						{
-							Score prev = context.score;
-							context.score.layers[index].name = layerName;
 							renameIndex = -1;
-							context.pushHistory("Rename Layer", prev, context.score);
-						}
-						else if (ImGui::IsItemDeactivated())
-						{
-							if (ImGui::IsKeyPressed(ImGuiKey_Escape))
+							if (!ImGui::IsKeyPressed(ImGuiKey_Escape) && layer.name != layerName)
 							{
-								renameIndex = -1;
-							}
-							else
-							{
-								Score prev = context.score;
+								const Score prev = context.score;
 								context.score.layers[index].name = layerName;
-								renameIndex = -1;
-								context.pushHistory("Rename Layer", prev, context.score);
+								context.pushHistory("Rename layer", prev, context.score);
 							}
 						}
 					}

@@ -594,9 +594,10 @@ namespace MikuMikuWorld
 			UI::setWindowTitle((context.workingData.filename.size()
 			                        ? IO::File::getFilename(context.workingData.filename)
 			                        : windowUntitled));
-			context.upToDate = true;
 			if (!controller->getFilename().empty())
 				editor.updateRecentFilesList(controller->getFilename());
+			if (!droppedMusic.empty() && droppedMusic != context.workingData.musicFilename)
+				editor.loadMusic(droppedMusic);
 
 			controller.reset();
 			break;
@@ -628,8 +629,9 @@ namespace MikuMikuWorld
 		controller = std::make_unique<DefaultScoreSerializeController>(std::move(score), filename);
 	}
 
-	void ScoreSerializeWindow::deserialize(const std::string& filename)
+	void ScoreSerializeWindow::deserialize(const std::string& filename, const std::string& music)
 	{
+		droppedMusic = music;
 		controller.reset();
 		controller = std::make_unique<DefaultScoreDeserializeController>(filename);
 	}

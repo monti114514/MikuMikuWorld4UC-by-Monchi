@@ -527,7 +527,7 @@ namespace MikuMikuWorld
 			UI::beginPropertyColumns();
 			if (UI::addIntProperty(getString("lane_extension"), context.workingData.laneExtension,
 			                       0, 100))
-				context.score.metadata.laneExtension = context.workingData.laneExtension;
+				context.commitProperties(ImGui::GetActiveID());
 
 			bool audioLocked = context.score.audioTrack.locked;
 			if (UI::addCheckboxProperty(getString("audio_lock"), audioLocked))

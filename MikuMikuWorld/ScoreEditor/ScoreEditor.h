@@ -37,6 +37,7 @@ namespace MikuMikuWorld
 
 		bool save(std::string filename, const std::string& requestedPath);
 		void openRecentScore(const std::string& filename);
+		void restoreScoreHistory(bool undo);
 
 		std::future<AppUpdate::Release> updateCheck;
 		bool updateRequested{};
@@ -48,7 +49,7 @@ namespace MikuMikuWorld
 
 		void create();
 		void open();
-		void loadScore(std::string filename);
+		void loadScore(std::string filename, const std::string& music = {});
 		void loadMusic(std::string filename);
 		size_t updateRecentFilesList(const std::string& entry);
 		void exportScore();
@@ -70,6 +71,6 @@ namespace MikuMikuWorld
 		void launchPendingUpdate();
 		void uninitialize();
 		inline std::string_view getWorkingFilename() const { return context.workingData.filename; }
-		constexpr inline bool isUpToDate() const { return context.upToDate; }
+		bool isUpToDate() const { return context.history.isSaved(); }
 	};
 }

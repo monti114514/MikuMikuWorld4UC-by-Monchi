@@ -51,9 +51,10 @@ namespace MikuMikuWorld
 		void update(ScoreEditor& editor, ScoreContext& context, ScoreEditorTimeline& timeline);
 		void serialize(const ScoreContext& context);
 		void serialize(const ScoreContext& context, const std::string& filename);
-		void deserialize(const std::string& filename);
+		void deserialize(const std::string& filename, const std::string& music = {});
 
 	  private:
 		std::unique_ptr<ScoreSerializeController> controller{};
+		std::string droppedMusic;
 	};
 }

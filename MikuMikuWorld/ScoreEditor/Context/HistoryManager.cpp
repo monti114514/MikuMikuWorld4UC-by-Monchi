@@ -5,6 +5,7 @@ namespace MikuMikuWorld
 {
 	Score HistoryManager::undo()
 	{
+		activeEdit = 0;
 		redoHistory.push(std::move(undoHistory.top()));
 		undoHistory.pop();
 
@@ -13,6 +14,7 @@ namespace MikuMikuWorld
 
 	Score HistoryManager::redo()
 	{
+		activeEdit = 0;
 		undoHistory.push(std::move(redoHistory.top()));
 		redoHistory.pop();
 
@@ -20,9 +22,16 @@ namespace MikuMikuWorld
 	}
 
 	void HistoryManager::pushHistory(const std::string& description, const Score& prev,
-	                                 const Score& curr)
+	                                 const Score& curr, unsigned edit)
 	{
-		undoHistory.push({ description, prev, curr });
+		if (edit && edit == activeEdit && !undoHistory.empty())
+		{
+			undoHistory.top().curr = curr;
+			undoHistory.top().revision = ++lastRevision;
+		}
+		else
+			undoHistory.push({ description, prev, curr, ++lastRevision });
+		activeEdit = edit;
 
 		while (!redoHistory.empty())
 			redoHistory.pop();
@@ -30,6 +39,8 @@ namespace MikuMikuWorld
 
 	void HistoryManager::clear()
 	{
+		activeEdit = 0;
+		lastRevision = savedRevision = 0;
 		while (!undoHistory.empty())
 			undoHistory.pop();
 

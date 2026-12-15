@@ -138,7 +138,6 @@ namespace MikuMikuWorld
 		Audio::WaveformMipChain sourceWaveformL, sourceWaveformR;
 
 		int currentTick{};
-		bool upToDate{ true };
 
 		int selectedLayer = 0;
 		bool showAllLayers = false;
@@ -257,5 +256,7 @@ namespace MikuMikuWorld
 		void undo();
 		void redo();
 		void pushHistory(std::string description, const Score& prev, const Score& current);
+		void commitProperties(unsigned editID);
+		void refreshAfterEdit(bool restoring);
 	};
 }

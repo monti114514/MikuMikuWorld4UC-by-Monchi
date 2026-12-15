@@ -16,11 +16,15 @@ int main()
 	third.audioTrack.clips.front().gain = 0.5f;
 
 	HistoryManager history;
+	assert(history.isSaved());
 	history.pushHistory("note", first, second);
+	assert(!history.isSaved());
+	history.markSaved();
 	history.pushHistory("gain", second, third);
 	for (int i = 0; i < 20; ++i)
 	{
 		auto result = history.undo();
+		assert(history.isSaved());
 		assert(result.notes.size() == 1);
 		assert(!AudioTrackUtils::samePlaybackAudio(result.audioTrack, third.audioTrack));
 		assert(AudioTrackUtils::samePlaybackAudio(result.audioTrack, first.audioTrack));
@@ -28,10 +32,26 @@ int main()
 		assert(history.undo().notes.empty());
 		assert(history.redo().notes.size() == 1);
 		assert(history.redo().audioTrack.clips.front().gain == 0.5f);
+		assert(!history.isSaved());
 	}
+	history.markSaved();
 	history.undo();
 	history.pushHistory("branch", second, first);
+	assert(!history.isSaved());
 	assert(history.peekUndo() == "branch" && !history.hasRedo());
+	history.clear();
+	assert(history.isSaved());
+	history.pushHistory("input", first, second, 42);
+	history.pushHistory("input", second, third, 42);
+	assert(history.undoCount() == 1);
+	history.markSaved();
+	history.pushHistory("input", third, first, 42);
+	assert(history.undoCount() == 2 && !history.isSaved());
+	assert(history.undo().audioTrack.clips.front().gain == 0.5f && history.isSaved());
+	history.pushHistory("input", third, second, 42);
+	history.finishInactiveEdit(0);
+	history.pushHistory("input", second, first, 42);
+	assert(history.undoCount() == 3);
 
 	auto track = first.audioTrack;
 	track.clips.front().locked = true;
