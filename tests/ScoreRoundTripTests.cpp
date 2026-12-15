@@ -9,6 +9,9 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
+#include <iterator>
+#include <string_view>
 
 namespace MikuMikuWorld
 {
@@ -33,8 +36,174 @@ static void checkChanges(const Score& score)
 	assert(findHighSpeedChange(123, score.hiSpeedChanges, 0) == changes[1].ID);
 }
 
-int main()
+namespace fs = std::filesystem;
+
+static Score makeNativeScore()
 {
+	Score score;
+	score.metadata = { u8"譜面", "artist", "author", "music.wav", "cover.png", -125.5f, 2, 950 };
+	score.layers.front().forceNoteSpeed = 10.5f;
+	score.waypoints.push_back({ u8"目印", 123456 });
+	return score;
+}
+
+static void checkNativeFields(const fs::path& dir)
+{
+	NativeScoreSerializer native;
+	for (bool monchi : { true, false })
+	{
+		auto score = makeNativeScore();
+		assert(!native.hasMonchiNativeOnlyData(score));
+		if (monchi)
+		{
+			score.layers.insert(score.layers.begin(), { "folder", 0, false, true, false, true });
+			score.layers.back().inFolder = true;
+			score.layers.back().hidden = true;
+			score.hiSpeedChanges.begin()->second.layer = 1;
+			score.audioTrack.explicitEditorTrack = true;
+			score.audioTrack.clips.push_back({ 42, "clip.wav", 10, 1200, -75, 50, 100, 0.5f, true, false });
+			assert(native.hasMonchiNativeOnlyData(score));
+		}
+		const auto path = dir / (monchi ? "fields.mchmmws" : "fields.unchmmws");
+		native.serialize(score, path.string());
+		const auto saved = native.deserialize(path.string());
+		assert(saved.metadata.title == score.metadata.title && saved.metadata.artist == "artist");
+		assert(saved.metadata.author == "author" && saved.metadata.jacketFile == "cover.png");
+		assert(saved.metadata.musicFile == "music.wav" && saved.metadata.musicOffset == -125.5f);
+		assert(saved.metadata.laneExtension == 2 && saved.metadata.baseLifePoint == 950);
+		assert(saved.waypoints.size() == 1 && saved.waypoints.front().name == u8"目印");
+		assert(saved.waypoints.front().tick == 123456);
+		assert(saved.layers.size() == score.layers.size() && saved.layers.back().forceNoteSpeed == 10.5f);
+		if (monchi)
+		{
+			assert(saved.layers.front().isFolder && saved.layers.front().isCollapsed);
+			assert(saved.layers.back().inFolder && saved.layers.back().hidden);
+			assert(saved.audioTrack.explicitEditorTrack && saved.audioTrack.clips.size() == 1);
+			const auto& clip = saved.audioTrack.clips.front();
+			assert(clip.ID == 42 && clip.sourceFile == "clip.wav");
+			assert(clip.sourceStartMs == 10 && clip.sourceEndMs == 1200 && clip.timelineStartMs == -75);
+			assert(clip.fadeInMs == 50 && clip.fadeOutMs == 100 && clip.gain == 0.5f);
+			assert(clip.locked && !clip.visible);
+		}
+		fs::remove(path);
+	}
+}
+
+static std::string readBytes(const fs::path& path)
+{
+	std::ifstream file(path, std::ios::binary);
+	file.exceptions(std::ios::badbit | std::ios::failbit);
+	return { std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>() };
+}
+
+// Opt-in until Phase 1. Check the desired guarantees, never assert that a bug persists.
+static bool checkIoFailures(const fs::path& dir)
+{
+	bool passed = true;
+	auto check = [&](bool ok, const char* operation, const fs::path& path) {
+		std::cout << (ok ? "PASS " : "FAIL ") << operation << " " << path.filename().string() << '\n';
+		passed &= ok;
+	};
+	auto rejected = [](auto operation) {
+		try
+		{
+			operation();
+			return false;
+		}
+		catch (const std::exception&)
+		{
+			return true;
+		}
+	};
+
+	NativeScoreSerializer native;
+	for (const auto* name : { "original.mchmmws", "original.unchmmws" })
+	{
+		const auto path = dir / name;
+		auto score = makeNativeScore();
+		native.serialize(score, path.string());
+		// The last four bytes are the waypoint tick.
+		fs::resize_file(path, fs::file_size(path) - sizeof(uint32_t));
+		const bool truncatedRejected = rejected([&] {
+			const auto partial = native.deserialize(path.string());
+			if (!partial.waypoints.empty())
+				std::cout << "Loaded incomplete waypoint at tick " << partial.waypoints.back().tick << '\n';
+		});
+		check(truncatedRejected, "reject truncated input", path);
+
+		native.serialize(score, path.string());
+		const auto before = readBytes(path);
+		// Inject a missing hold head to exercise an exception during serialization.
+		score.holdNotes[1].start.ID = 1;
+		const bool failed = rejected([&] { native.serialize(score, path.string()); });
+		const bool preserved = fs::exists(path) && readBytes(path) == before;
+		if (!failed || !preserved)
+			std::cout << "Save rejected=" << failed << ", original intact=" << preserved << '\n';
+		check(failed && preserved, "preserve failed overwrite", path);
+		fs::remove(path);
+	}
+
+	const auto blocker = dir / "regular-file";
+	std::ofstream(blocker) << "not a directory";
+	assert(fs::is_regular_file(blocker));
+	auto checkExternal = [&](ScoreSerializer& serializer, const char* name) {
+		const auto control = dir / name;
+		const Score score;
+		serializer.serialize(score, control.string());
+		assert(fs::file_size(control) > 0);
+		fs::remove(control);
+		const auto path = blocker / name;
+		check(rejected([&] { serializer.serialize(score, path.string()); }), "reject failed export", path);
+		check(rejected([&] { serializer.deserialize(path.string()); }), "reject missing input", path);
+	};
+	SusSerializer sus;
+	UscSerializer usc;
+	SonolusSerializer sonolus(std::make_unique<PySekaiEngine>());
+	checkExternal(sus, "chart.sus");
+	checkExternal(usc, "chart.usc");
+	checkExternal(sonolus, "chart.json.gz");
+	fs::remove(blocker);
+
+	// SUS supplies 36 channels. The controller can only display std::exception errors.
+	Score dense;
+	const auto densePath = dir / "overlap.sus";
+	for (int i = 0; i < 37; ++i)
+	{
+		Note head(NoteType::Hold, 480 + i, 2, 1);
+		Note tail(NoteType::HoldEnd, 960 + i, 2, 1);
+		head.ID = tail.parentID = Note::getNextID();
+		tail.ID = Note::getNextID();
+		dense.notes[head.ID] = head;
+		dense.notes[tail.ID] = tail;
+		auto& hold = dense.holdNotes[head.ID];
+		hold.start.ID = head.ID;
+		hold.end = tail.ID;
+		if (i == 35)
+		{
+			sus.serialize(dense, densePath.string());
+			assert(fs::file_size(densePath) > 0);
+			fs::remove(densePath);
+		}
+	}
+	bool reported = false;
+	try
+	{
+		reported = rejected([&] { sus.serialize(dense, densePath.string()); });
+	}
+	catch (const char* message)
+	{
+		std::cout << "Unhandled by controller: " << message << '\n';
+	}
+	check(reported, "report exhausted SUS channels", densePath);
+	fs::remove(densePath);
+	return passed;
+}
+
+int main(int argc, char** argv)
+{
+	const bool checkIo = argc == 2 && std::string_view(argv[1]) == "--check-io";
+	if (argc != 1 && !checkIo)
+		return 2;
 	NativeScoreSerializer native;
 	SusSerializer sus;
 	PySekaiEngine engine;
@@ -53,6 +222,8 @@ int main()
 	    std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
 	if (!std::filesystem::create_directory(dir))
 		return 1;
+	checkNativeFields(dir);
+	const bool passed = !checkIo || checkIoFailures(dir);
 	const auto file = (dir / "chart.mchmmws").string();
 	const auto susFile = (dir / "chart.sus").string();
 	// An inaccessible path must never be reported as a successful save or load.
@@ -102,4 +273,5 @@ int main()
 	std::filesystem::remove(file);
 	std::filesystem::remove(susFile);
 	std::filesystem::remove(dir);
+	return passed ? 0 : 1;
 }
