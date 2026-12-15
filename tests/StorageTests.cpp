@@ -1,0 +1,112 @@
+#include "ApplicationConfiguration.h"
+#include "NotesPreset.h"
+#include <cassert>
+#include <chrono>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+
+ImU32 ImGui::ColorConvertFloat4ToU32(const ImVec4&) { return 0; }
+// The persistence tests must never poll a real keyboard or interact with the editor.
+ImGuiIO& ImGui::GetIO() { std::abort(); }
+bool ImGui::IsKeyDown(ImGuiKey) { std::abort(); }
+bool ImGui::IsKeyPressed(ImGuiKey, bool) { std::abort(); }
+void MikuMikuWorld::ScoreContext::doPasteData(const nlohmann::json&, bool) { std::abort(); }
+
+using namespace MikuMikuWorld;
+namespace fs = std::filesystem;
+
+static std::string contents(const fs::path& path)
+{
+	std::ifstream in(path, std::ios::binary);
+	assert(in);
+	return { std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() };
+}
+
+static void checkConfig(const fs::path& dir)
+{
+	const auto path = dir / L"設定.json";
+	const auto file = path.u8string();
+	config.language = "ja";
+	config.recentFiles = { u8"曲.mchmmws" };
+	config.write(file);
+	config.read(file);
+	assert(config.language == "ja" && config.recentFiles.at(0) == u8"曲.mchmmws");
+
+	for (const std::string bad : { "{\"language\":", "{\"language\":\"ja\",\"recent_files\":[5]}" })
+	{
+		std::ofstream(path) << bad;
+		bool rejected = false;
+		try { config.read(file); }
+		catch (const std::exception&) { rejected = true; }
+		assert(rejected && config.language == "auto" && config.recentFiles.empty());
+		assert(contents(path) == bad);
+		config.write(file);
+		config.read(file);
+	}
+	const auto backup = fs::u8path(file + ".invalid");
+	const auto second = fs::u8path(file + ".invalid-1");
+	assert(contents(backup) == "{\"language\":");
+	assert(contents(second) == "{\"language\":\"ja\",\"recent_files\":[5]}");
+	assert(fs::remove(backup) && fs::remove(second) && fs::remove(path));
+
+	// No writable backup possible. Shutdown must not overwrite the original.
+	assert(fs::create_directory(path));
+	try { config.read(file); assert(false); }
+	catch (const std::exception&) {}
+	config.write(file);
+	assert(fs::is_directory(path) && fs::remove(path));
+}
+
+static void checkPresets(const fs::path& dir)
+{
+	Score score;
+	auto speed = score.hiSpeedChanges.begin()->first;
+	score.hiSpeedChanges.at(speed).tick = 50;
+	Note tap(NoteType::Tap);
+	tap.ID = 12;
+	tap.tick = 120;
+	score.notes[tap.ID] = tap;
+	PresetManager manager;
+	manager.createPreset(score, {}, {}, "empty", "");
+	manager.createPreset(score, {}, { speed }, u8"速度", "first");
+	manager.createPreset(score, { tap.ID }, { speed }, u8"速度", "second");
+	manager.createPreset(score, { tap.ID }, {}, "tap", "");
+	assert(manager.presets.size() == 3);
+	manager.savePresets(dir.u8string());
+	manager.savePresets(dir.u8string());
+
+	NotesPreset preset;
+	const auto first = dir / L"速度.json";
+	const auto second = dir / L"速度(1).json";
+	const auto third = dir / "tap.json";
+	assert(preset.read(first.u8string()).isOk() && preset.description == "first");
+	assert(preset.data.at("hiSpeedChanges").at(0).at("tick") == 0);
+	assert(preset.read(second.u8string()).isOk() && preset.description == "second");
+	assert(preset.data.at("notes").at(0).at("tick") == 70);
+	assert(preset.read(third.u8string()).isOk());
+	assert(preset.data.at("notes").at(0).at("tick") == 0);
+
+	std::ofstream(third) << "{";
+	assert(preset.read(third.u8string()).getStatus() == ResultStatus::Error);
+	assert(preset.read(first.u8string()).isOk());
+	manager.removePreset(0);
+	manager.createPreset(score, { tap.ID }, {}, "broken", "");
+	manager.presets.at(3).description = "\xff";
+	try { manager.savePresets(dir.u8string()); assert(false); }
+	catch (const std::exception&) {}
+	assert(fs::exists(first) && !fs::exists(dir / "broken.json"));
+	manager.removePreset(3);
+	manager.savePresets(dir.u8string());
+	assert(!fs::exists(first) && fs::remove(second) && fs::remove(third));
+}
+
+int main()
+{
+	const fs::path dir = "storage-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+	assert(fs::create_directory(dir));
+	checkConfig(dir);
+	checkPresets(dir);
+	assert(fs::is_empty(dir) && fs::remove(dir));
+}

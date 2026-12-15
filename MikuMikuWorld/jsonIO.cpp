@@ -37,7 +37,7 @@ namespace jsonIO
 		return note;
 	}
 
-	static json noteToJson(const mmw::Note& note)
+	json noteToJson(const mmw::Note& note)
 	{
 		json data;
 		data["tick"] = note.tick;
@@ -58,6 +58,17 @@ namespace jsonIO
 		data["dummy"] = note.dummy;
 
 		return data;
+	}
+
+	int firstSelectedTick(const mmw::Score& score, const std::unordered_set<mmw::id_t>& notes,
+	                      const std::unordered_set<mmw::id_t>& speeds)
+	{
+		int tick = INT_MAX;
+		for (auto id : notes)
+			tick = std::min(tick, score.notes.at(id).tick);
+		for (auto id : speeds)
+			tick = std::min(tick, score.hiSpeedChanges.at(id).tick);
+		return tick;
 	}
 
 	json noteSelectionToJson(const mmw::Score& score,

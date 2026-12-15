@@ -75,6 +75,9 @@ namespace jsonIO
 
 	nlohmann::json noteToJson(const mmw::Note& note);
 
+	int firstSelectedTick(const mmw::Score& score, const std::unordered_set<mmw::id_t>& notes,
+	                      const std::unordered_set<mmw::id_t>& speeds);
+
 	nlohmann::json noteSelectionToJson(const mmw::Score& score,
 	                                   const std::unordered_set<mmw::id_t>& selection,
 	                                   const std::unordered_set<mmw::id_t>& hiSpeedSelection,

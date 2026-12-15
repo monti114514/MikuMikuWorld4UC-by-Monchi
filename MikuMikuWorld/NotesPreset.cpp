@@ -16,16 +16,13 @@ namespace MikuMikuWorld
 
 	NotesPreset::NotesPreset() : ID{ static_cast<id_t>(-1) }, name{ "" }, description{ "" } {}
 
-	Result NotesPreset::read(const std::string& filepath)
+	Result NotesPreset::read(const std::string& filepath) try
 	{
-		std::wstring wFilename = IO::mbToWideStr(filepath);
-		if (!std::filesystem::exists(wFilename))
-			return Result(ResultStatus::Error, "The preset file " + filepath + " does not exist.");
-
-		std::ifstream file(wFilename);
-
-		file >> data;
-		file.close();
+		std::ifstream file(std::filesystem::u8path(filepath));
+		if (!file)
+			return Result(ResultStatus::Error, "Cannot open preset " + filepath);
+		file.exceptions(std::ios::badbit);
+		data = json::parse(file);
 
 		filename = IO::File::getFilenameWithoutExtension(filepath);
 		if (data.find("name") != data.end())
@@ -34,12 +31,16 @@ namespace MikuMikuWorld
 		if (data.find("description") != data.end())
 			description = data["description"];
 
-		if (data.find("notes") == data.end() && data.find("holds") == data.end() &&
-		    data.find("damages") == data.end())
+		if (!jsonIO::arrayHasData(data, "notes") && !jsonIO::arrayHasData(data, "holds") &&
+		    !jsonIO::arrayHasData(data, "damages") && !jsonIO::arrayHasData(data, "hiSpeedChanges"))
 			return Result(ResultStatus::Warning,
 			              "The preset " + name + " does not contain any notes data. Skipping...");
 
 		return Result::Ok();
+	}
+	catch (const std::exception& e)
+	{
+		return Result(ResultStatus::Error, filepath + ": " + e.what());
 	}
 
 	void NotesPreset::write(std::string filepath, bool overwrite)
@@ -59,11 +60,9 @@ namespace MikuMikuWorld
 		data["name"] = name;
 		data["description"] = description;
 
-		std::ofstream file(wFilename);
-
-		file << std::setw(2) << data;
-		file.flush();
-		file.close();
+		IO::writeFile(wFilename, [&](std::ostream& out) { out << std::setw(2) << data; },
+		              false, overwrite);
+		filename = std::filesystem::path(wFilename).stem().u8string();
 	}
 
 	void PresetManager::loadPresets(const std::string& path)
@@ -77,7 +76,8 @@ namespace MikuMikuWorld
 		{
 			// look only for json files and ignore any dot files present
 			std::wstring wFilename = file.path().filename().wstring();
-			if (file.path().extension().wstring() == L".json" && wFilename[0] != L'.')
+			if (file.path().extension() == L".json" && wFilename[0] != L'.' &&
+			    file.is_regular_file())
 				filenames.push_back(IO::wideStringToMb(file.path().wstring()));
 		}
 
@@ -130,33 +130,28 @@ namespace MikuMikuWorld
 	{
 		namespace fs = std::filesystem;
 
-		std::wstring wPath = IO::mbToWideStr(path);
-		fs::path libPath{ wPath };
-		if (!std::filesystem::exists(wPath))
-			std::filesystem::create_directory(wPath);
+		const auto libPath = fs::u8path(path);
+		fs::create_directories(libPath);
 
-		for (const std::string& filename : deletePresets)
+		// Reserve names in order and keep deletions pending until all additions succeed.
+		for (int id : createPresets)
 		{
-			std::wstring wFullPath = IO::mbToWideStr((libPath / filename).string()) + L".json";
-			if (std::filesystem::exists(wFullPath))
-				std::filesystem::remove(wFullPath);
+			auto it = presets.find(id);
+			if (it == presets.end() || !it->second.getFilename().empty())
+				continue;
+			auto& preset = it->second;
+			const auto filename = libPath / fs::u8path(fixFilename(preset.name));
+			preset.write(filename.u8string(), false);
 		}
+		createPresets.clear();
 
-		std::for_each(std::execution::par, createPresets.begin(), createPresets.end(),
-		              [this, &libPath](int id)
-		              {
-			              if (presets.find(id) != presets.end())
-			              {
-				              NotesPreset& preset = presets.at(id);
-
-				              // filename without extension
-				              // we will add the extension later after determining what the final
-				              // filename should be
-				              std::string filename =
-				                  (libPath / fixFilename(preset.getName())).u8string();
-				              preset.write(filename, false);
-			              }
-		              });
+		for (const auto& filename : deletePresets)
+		{
+			const auto file = libPath / fs::u8path(filename + ".json");
+			if (fs::is_regular_file(file))
+				fs::remove(file);
+		}
+		deletePresets.clear();
 	}
 
 	void PresetManager::createPreset(const Score& score,
@@ -171,12 +166,7 @@ namespace MikuMikuWorld
 		preset.name = name;
 		preset.description = desc;
 
-		int baseTick =
-		    score.notes
-		        .at(*std::min_element(
-		            selectedNotes.begin(), selectedNotes.end(), [&score](int id1, int id2)
-		            { return score.notes.at(id1).tick < score.notes.at(id2).tick; }))
-		        .tick;
+		const int baseTick = jsonIO::firstSelectedTick(score, selectedNotes, selectedHiSpeedChanges);
 		preset.data =
 		    jsonIO::noteSelectionToJson(score, selectedNotes, selectedHiSpeedChanges, baseTick);
 
@@ -206,6 +196,8 @@ namespace MikuMikuWorld
 			std::replace(result.begin(), result.end(), c, '_');
 		}
 
+		if (!result.empty() && result.front() == '.')
+			result.front() = '_';
 		return result;
 	}
 

@@ -1,5 +1,6 @@
 #include "ApplicationConfiguration.h"
 #include "IO.h"
+#include "File.h"
 #include "JsonIO.h"
 #include <algorithm>
 #include <filesystem>
@@ -18,9 +19,10 @@ namespace MikuMikuWorld
 		restoreDefault();
 	}
 
-	void ApplicationConfiguration::read(const std::string& filename)
+	void ApplicationConfiguration::read(const std::string& filename) try
 	{
 		restoreDefault();
+		preserveConfigFile = false;
 		recentFiles.clear();
 
 		std::wstring wFilename = IO::mbToWideStr(filename);
@@ -28,8 +30,12 @@ namespace MikuMikuWorld
 			return;
 
 		std::ifstream configFile(wFilename);
-		json configJson;
-		configFile >> configJson;
+		if (!configFile)
+			throw std::runtime_error("Cannot open configuration file.");
+		configFile.exceptions(std::ios::badbit);
+		json configJson = json::parse(configFile);
+		if (!configJson.is_object())
+			throw std::runtime_error("Expected a configuration object.");
 		configFile.close();
 
 		version = jsonIO::tryGetValue<std::string>(configJson, "version", version);
@@ -264,8 +270,28 @@ namespace MikuMikuWorld
 		}
 	}
 
+	catch (const std::exception& e)
+	{
+		*this = ApplicationConfiguration{};
+		preserveConfigFile = true;
+		const auto path = std::filesystem::u8path(filename);
+		auto backup = path;
+		backup += L".invalid";
+		for (int i = 1; std::filesystem::exists(backup); ++i)
+			backup = path.wstring() + L".invalid-" + std::to_wstring(i);
+		std::error_code ec;
+		if (std::filesystem::copy_file(path, backup, ec))
+			preserveConfigFile = false;
+		const std::string status = preserveConfigFile
+		    ? "Configuration saving disabled to preserve the original file."
+		    : "Original configuration backed up to " + backup.u8string();
+		throw std::runtime_error(std::string(e.what()) + "\n" + status);
+	}
+
 	void ApplicationConfiguration::write(const std::string& filename)
 	{
+		if (preserveConfigFile)
+			return;
 		json config;
 
 		// update to latest version
@@ -369,11 +395,9 @@ namespace MikuMikuWorld
 
 		config["recent_files"] = recentFiles;
 
-		std::wstring wFilename = IO::mbToWideStr(filename);
-		std::ofstream configFile(wFilename);
-		configFile << std::setw(4) << config;
-		configFile.flush();
-		configFile.close();
+		IO::writeFile(std::filesystem::u8path(filename), [&](std::ostream& out) {
+			out << std::setw(4) << config;
+		});
 	}
 
 	void ApplicationConfiguration::restoreDefault()

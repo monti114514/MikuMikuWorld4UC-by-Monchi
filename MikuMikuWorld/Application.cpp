@@ -36,7 +36,15 @@ namespace MikuMikuWorld
 		version = getVersion();
 		language = "";
 
-		config.read(appDir + APP_CONFIG_FILENAME);
+		try
+		{
+			config.read(appDir + APP_CONFIG_FILENAME);
+		}
+		catch (const std::exception& e)
+		{
+			IO::messageBox(APP_NAME, std::string("Using default settings.\n") + e.what(),
+			               IO::MessageBoxButtons::Ok, IO::MessageBoxIcon::Warning);
+		}
 		if (config.language.empty())
 			config.language = "auto";
 		readSettings();
@@ -57,7 +65,15 @@ namespace MikuMikuWorld
 		loadResources();
 
 		editor = std::make_unique<ScoreEditor>();
-		editor->loadPresets(appDir + "library");
+		try
+		{
+			editor->loadPresets(appDir + "library");
+		}
+		catch (const std::exception& e)
+		{
+			IO::messageBox(APP_NAME, std::string("Cannot load presets.\n") + e.what(),
+			               IO::MessageBoxButtons::Ok, IO::MessageBoxIcon::Warning);
+		}
 
 		initialized = true;
 		return Result::Ok();
@@ -369,8 +385,24 @@ namespace MikuMikuWorld
 			update();
 		}
 
-		editor->savePresets(appDir + "library");
-		writeSettings();
+		try
+		{
+			editor->savePresets(appDir + "library");
+		}
+		catch (const std::exception& e)
+		{
+			IO::messageBox(APP_NAME, std::string("Cannot save presets.\n") + e.what(),
+			               IO::MessageBoxButtons::Ok, IO::MessageBoxIcon::Error);
+		}
+		try
+		{
+			writeSettings();
+		}
+		catch (const std::exception& e)
+		{
+			IO::messageBox(APP_NAME, std::string("Cannot save settings.\n") + e.what(),
+			               IO::MessageBoxButtons::Ok, IO::MessageBoxIcon::Error);
+		}
 		editor->launchPendingUpdate();
 	}
 }

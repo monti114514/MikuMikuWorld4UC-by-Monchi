@@ -1,6 +1,7 @@
 #include "ChartGalleryWindow.h"
 #include "../Application.h"
 #include "../Constants.h"
+#include "../IO.h"
 namespace MikuMikuWorld
 {
 	void ChartGalleryWindow::loadGalleryData()
@@ -17,6 +18,14 @@ namespace MikuMikuWorld
 		config.gallery.folders = customFolders;
 		config.gallery.searchPaths = searchPaths;
 		config.gallery.isSearchPathsOpen = isSearchPathsOpen;
-		config.write(Application::getAppDir() + APP_CONFIG_FILENAME);
+		try
+		{
+			config.write(Application::getAppDir() + APP_CONFIG_FILENAME);
+		}
+		catch (const std::exception& e)
+		{
+			IO::messageBox(APP_NAME, std::string("Cannot save settings.\n") + e.what(),
+			               IO::MessageBoxButtons::Ok, IO::MessageBoxIcon::Error);
+		}
 	}
 }

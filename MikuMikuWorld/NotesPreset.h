@@ -38,7 +38,7 @@ namespace MikuMikuWorld
 	class PresetManager
 	{
 	  private:
-		std::atomic<int> nextPresetID;
+		std::atomic<int> nextPresetID{ 0 };
 		std::vector<int> createPresets;
 		std::vector<std::string> deletePresets;
 
