@@ -73,6 +73,8 @@ namespace MikuMikuWorld
 
 	struct PasteData
 	{
+		static PasteData fromJson(const nlohmann::json& data, bool flip, int layer, float extend);
+
 		std::unordered_map<id_t, Note> notes;
 		std::unordered_map<id_t, HoldNote> holds;
 		std::unordered_map<id_t, Note> damages;
@@ -121,6 +123,8 @@ namespace MikuMikuWorld
 
 	class ScoreContext
 	{
+		nlohmann::json selectionToJson();
+
 	  public:
 		Score score;
 		EditorScoreData workingData;
@@ -229,7 +233,7 @@ namespace MikuMikuWorld
 		void deleteSelection();
 		void flipSelection();
 		void cutSelection();
-		void copySelection();
+		bool copySelection();
 		void paste(bool flip);
 		void duplicateSelection(bool flip);
 		void doPasteData(const nlohmann::json& data, bool flip);

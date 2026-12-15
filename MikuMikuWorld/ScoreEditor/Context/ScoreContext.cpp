@@ -506,46 +506,51 @@ using namespace IO;
 
 	void ScoreContext::cutSelection()
 	{
-		copySelection();
-		deleteSelection();
+		if (copySelection())
+			deleteSelection();
 	}
 
-	void ScoreContext::copySelection()
+	bool ScoreContext::copySelection() try
+	{
+		const auto data = selectionToJson();
+		if (data.is_null())
+			return false;
+
+		// ImGui's setter has no return value. Only allow a cut after read-back succeeds.
+		const std::string clipboard = clipboardSignature + data.dump();
+		ImGui::SetClipboardText(clipboard.c_str());
+		const char* actual = ImGui::GetClipboardText();
+		if (actual && clipboard == actual)
+			return true;
+
+		IO::messageBox(getString("error"), getString("copy_failed"),
+		               IO::MessageBoxButtons::Ok, IO::MessageBoxIcon::Error);
+		return false;
+	}
+	catch (const std::exception& e)
+	{
+		IO::messageBox(getString("error"), std::string(getString("copy_failed")) + "\n" + e.what(),
+		               IO::MessageBoxButtons::Ok, IO::MessageBoxIcon::Error);
+		return false;
+	}
+
+	json ScoreContext::selectionToJson()
 	{
 		if (selectedNotes.empty() && selectedHiSpeedChanges.empty() && selectedMetaEvents.empty())
-			return;
+			return nullptr;
 
 		assignMissingMetaEventRuntimeIds();
 
-		int minTick = INT_MAX;
-		if (!selectedNotes.empty())
-		{
-			minTick = score.notes
-			              .at(*std::min_element(
-			                  selectedNotes.begin(), selectedNotes.end(), [this](int id1, int id2)
-			                  { return score.notes.at(id1).tick < score.notes.at(id2).tick; }))
-			              .tick;
-		}
-		if (!selectedHiSpeedChanges.empty())
-		{
-			minTick = std::min(
-			    minTick, score.hiSpeedChanges
-			                 .at(*std::min_element(selectedHiSpeedChanges.begin(),
-			                                       selectedHiSpeedChanges.end(),
-			                                       [this](int id1, int id2) {
-				                                       return score.hiSpeedChanges.at(id1).tick <
-				                                              score.hiSpeedChanges.at(id2).tick;
-			                                       }))
-			                 .tick);
-		}
+		int minTick = jsonIO::firstSelectedTick(score, selectedNotes, selectedHiSpeedChanges);
 		for (const SelectedMetaEvent& event : selectedMetaEvents)
 		{
-			int tick = getMetaEventTick(event);
-			if (tick >= 0)
-				minTick = std::min(minTick, tick);
+			const int tick = getMetaEventTick(event);
+			if (tick < 0)
+				return nullptr;
+			minTick = std::min(minTick, tick);
 		}
 		if (minTick == INT_MAX)
-			return;
+			return nullptr;
 
 		json data =
 		    jsonIO::noteSelectionToJson(score, selectedNotes, selectedHiSpeedChanges, minTick);
@@ -625,295 +630,22 @@ using namespace IO;
 			};
 		}
 
-		std::string clipboard{ clipboardSignature };
-		clipboard.append(data.dump());
-
-		ImGui::SetClipboardText(clipboard.c_str());
+		if (copiedFever && !data.contains("fever"))
+			return nullptr;
+		return data;
 	}
 
 	void ScoreContext::cancelPaste() { pasteData.pasting = false; }
 
-	void ScoreContext::doPasteData(const json& data, bool flip)
+	void ScoreContext::doPasteData(const json& data, bool flip) try
 	{
-		int baseId = 0;
-		pasteData.notes.clear();
-		pasteData.damages.clear();
-		pasteData.holds.clear();
-		pasteData.hiSpeedChanges.clear();
-		pasteData.waypoints.clear();
-		pasteData.tempoChanges.clear();
-		pasteData.timeSignatures.clear();
-		pasteData.skills.clear();
-		pasteData.hasFever = false;
-		pasteData.fever = { -1, -1 };
-
-		if (jsonIO::arrayHasData(data, "notes"))
-		{
-			for (const auto& entry : data["notes"])
-			{
-				Note note = jsonIO::jsonToNote(entry, NoteType::Tap);
-				note.ID = baseId++;
-				note.layer = selectedLayer;
-
-				pasteData.notes[note.ID] = note;
-			}
-		}
-
-		if (jsonIO::arrayHasData(data, "damages"))
-		{
-			for (const auto& entry : data["damages"])
-			{
-				Note note = jsonIO::jsonToNote(entry, NoteType::Damage);
-				note.ID = baseId++;
-				note.layer = selectedLayer;
-
-				pasteData.damages[note.ID] = note;
-			}
-		}
-
-		if (jsonIO::arrayHasData(data, "holds"))
-		{
-			for (const auto& entry : data["holds"])
-			{
-				if (!jsonIO::keyExists(entry, "start") || !jsonIO::keyExists(entry, "end"))
-					continue;
-
-				Note start = jsonIO::jsonToNote(entry["start"], NoteType::Hold);
-				start.ID = baseId++;
-				start.layer = selectedLayer;
-				pasteData.notes[start.ID] = start;
-
-				Note end = jsonIO::jsonToNote(entry["end"], NoteType::HoldEnd);
-				end.ID = baseId++;
-				end.parentID = start.ID;
-				end.critical = start.critical || ((end.isFlick() || end.friction) && end.critical);
-				end.layer = selectedLayer;
-				pasteData.notes[end.ID] = end;
-
-				std::string startEase =
-				    jsonIO::tryGetValue<std::string>(entry["start"], "ease", "linear");
-
-				HoldNote hold;
-				hold.start = { start.ID, HoldStepType::Normal,
-					           (EaseType)findArrayItem(startEase.c_str(), easeTypes,
-					                                   arrayLength(easeTypes)) };
-				hold.end = end.ID;
-				for (int i = 0; i < arrayLength(fadeTypes); ++i)
-				{
-					if (entry["fade"] == fadeTypes[i])
-					{
-						hold.fadeType = (FadeType)i;
-						break;
-					}
-				}
-				for (int i = 0; i < arrayLength(guideColors); ++i)
-				{
-					if (entry["guide"] == guideColors[i])
-					{
-						hold.guideColor = (GuideColor)i;
-						break;
-					}
-				}
-				if (jsonIO::keyExists(entry, "steps"))
-				{
-					hold.steps.reserve(entry["steps"].size());
-					for (const auto& step : entry["steps"])
-					{
-						Note mid = jsonIO::jsonToNote(step, NoteType::HoldMid);
-						mid.critical = start.critical;
-						mid.ID = baseId++;
-						mid.parentID = start.ID;
-						mid.layer = selectedLayer;
-						pasteData.notes[mid.ID] = mid;
-
-						std::string midType =
-						    jsonIO::tryGetValue<std::string>(step, "type", "normal");
-						std::string midEase =
-						    jsonIO::tryGetValue<std::string>(step, "ease", "linear");
-						int stepTypeIndex =
-						    findArrayItem(midType.c_str(), stepTypes, arrayLength(stepTypes));
-						int easeTypeIndex =
-						    findArrayItem(midEase.c_str(), easeTypes, arrayLength(easeTypes));
-
-						// Maintain compatibility with old step type names
-						if (stepTypeIndex == -1)
-						{
-							stepTypeIndex = 0;
-							if (midType == "invisible")
-								stepTypeIndex = 1;
-							if (midType == "ignored")
-								stepTypeIndex = 2;
-						}
-
-						// Maintain compatibility with old ease type names
-						if (easeTypeIndex == -1)
-						{
-							easeTypeIndex = 0;
-							if (midEase == "in")
-								easeTypeIndex = 1;
-							if (midEase == "out")
-								easeTypeIndex = 2;
-						}
-
-						hold.steps.push_back(
-						    { mid.ID, (HoldStepType)stepTypeIndex, (EaseType)easeTypeIndex });
-					}
-				}
-
-				std::string startType =
-				    jsonIO::tryGetValue<std::string>(entry["start"], "type", "normal");
-				std::string endType =
-				    jsonIO::tryGetValue<std::string>(entry["end"], "type", "normal");
-
-				if (startType == "guide" || endType == "guide")
-				{
-					hold.startType = hold.endType = HoldNoteType::Guide;
-					start.friction = end.friction = false;
-					end.flick = FlickType::None;
-				}
-				else
-				{
-					if (startType == "hidden")
-					{
-						hold.startType = HoldNoteType::Hidden;
-						start.friction = false;
-					}
-
-					if (endType == "hidden")
-					{
-						hold.endType = HoldNoteType::Hidden;
-						end.friction = false;
-						end.flick = FlickType::None;
-					}
-				}
-
-				hold.dummy = jsonIO::tryGetValue<bool>(entry, "dummy", false);
-
-				pasteData.holds[hold.start.ID] = hold;
-			}
-		}
-
-		int baseHiSpeedID = 0;
-
-		if (jsonIO::arrayHasData(data, "hiSpeedChanges"))
-		{
-			for (const auto& entry : data["hiSpeedChanges"])
-			{
-				HiSpeedChange hs;
-				hs.ID = baseHiSpeedID++;
-				hs.tick = entry["tick"];
-				hs.speed = entry["speed"];
-				hs.skips = jsonIO::tryGetValue(entry, "skip", 0.0f);
-				hs.ease = jsonIO::tryGetValue(entry, "ease", HiSpeedEaseType::None);
-				hs.hideNotes = jsonIO::tryGetValue(entry, "hideNotes", false);
-
-				pasteData.hiSpeedChanges[hs.ID] = hs;
-			}
-		}
-
-		if (jsonIO::arrayHasData(data, "waypoints"))
-		{
-			for (const auto& entry : data["waypoints"])
-			{
-				Waypoint waypoint;
-				waypoint.name = jsonIO::tryGetValue<std::string>(entry, "name", "");
-				waypoint.tick = jsonIO::tryGetValue<int>(entry, "tick", 0);
-				pasteData.waypoints.push_back(waypoint);
-			}
-		}
-
-		if (jsonIO::arrayHasData(data, "tempoChanges"))
-		{
-			for (const auto& entry : data["tempoChanges"])
-			{
-				Tempo tempo;
-				tempo.tick = jsonIO::tryGetValue<int>(entry, "tick", 0);
-				tempo.bpm = std::clamp(jsonIO::tryGetValue<float>(entry, "bpm", 160.0f),
-				                       static_cast<float>(MIN_BPM), static_cast<float>(MAX_BPM));
-				pasteData.tempoChanges.push_back(tempo);
-			}
-		}
-
-		if (jsonIO::arrayHasData(data, "timeSignatures"))
-		{
-			for (const auto& entry : data["timeSignatures"])
-			{
-				TimeSignature timeSignature;
-				timeSignature.measure = jsonIO::tryGetValue<int>(entry, "measure", 0);
-				timeSignature.numerator =
-				    std::clamp(abs(jsonIO::tryGetValue<int>(entry, "numerator", 4)),
-				               MIN_TIME_SIGNATURE, MAX_TIME_SIGNATURE_NUMERATOR);
-				timeSignature.denominator =
-				    std::clamp(abs(jsonIO::tryGetValue<int>(entry, "denominator", 4)),
-				               MIN_TIME_SIGNATURE, MAX_TIME_SIGNATURE_DENOMINATOR);
-				pasteData.timeSignatures.push_back(timeSignature);
-			}
-		}
-
-		if (jsonIO::arrayHasData(data, "skills"))
-		{
-			for (const auto& entry : data["skills"])
-			{
-				SkillTrigger skill;
-				skill.ID = baseId++;
-				skill.tick = jsonIO::tryGetValue<int>(entry, "tick", 0);
-				const int effect = std::clamp(jsonIO::tryGetValue<int>(entry, "effect", 0), 0,
-				                              static_cast<int>(SkillEffect::EffectCount) - 1);
-				skill.effect = static_cast<SkillEffect>(effect);
-				skill.level = static_cast<uint8_t>(std::clamp(jsonIO::tryGetValue<int>(entry, "level", 1), 1, 4));
-				pasteData.skills.push_back(skill);
-			}
-		}
-
-		if (jsonIO::keyExists(data, "fever"))
-		{
-			pasteData.hasFever = true;
-			pasteData.fever.startTick = jsonIO::tryGetValue<int>(data["fever"], "startTick", -1);
-			pasteData.fever.endTick = jsonIO::tryGetValue<int>(data["fever"], "endTick", -1);
-		}
-
-		if (flip)
-		{
-			for (auto& [_, note] : pasteData.notes)
-			{
-				note.lane = MAX_LANE - note.lane - note.width + 1;
-
-				if (note.flick == FlickType::Left)
-					note.flick = FlickType::Right;
-				else if (note.flick == FlickType::Right)
-					note.flick = FlickType::Left;
-			}
-			for (auto& [_, note] : pasteData.damages)
-			{
-				note.lane = MAX_LANE - note.lane - note.width + 1;
-			}
-		}
-
-		pasteData.pasting = !(pasteData.notes.empty() && pasteData.damages.empty() &&
-		                      pasteData.holds.empty() && pasteData.hiSpeedChanges.empty() &&
-		                      pasteData.waypoints.empty() && pasteData.tempoChanges.empty() &&
-		                      pasteData.timeSignatures.empty() && pasteData.skills.empty() &&
-		                      !pasteData.hasFever);
-		if (pasteData.pasting)
-		{
-			// find the lane in which the cursor is in the middle of pasted notes
-			float extend = workingData.laneExtension;
-			float left = MAX_LANE + extend;
-			float right = MIN_LANE - extend;
-			float leftmostLane = MAX_LANE + extend;
-			float rightmostLane = MIN_LANE - extend;
-			for (const auto& [_, note] : pasteData.notes)
-			{
-				leftmostLane = std::min((float)leftmostLane, note.lane);
-				rightmostLane = std::max((float)rightmostLane, note.lane + note.width - 1);
-				left = std::min((float)left, note.lane + note.width);
-				right = std::max((float)right, note.lane);
-			}
-
-			pasteData.minLaneOffset = MIN_LANE - extend - leftmostLane;
-			pasteData.maxLaneOffset = MAX_LANE + extend - rightmostLane;
-			pasteData.midLane = (left + right) / 2;
-		}
+		pasteData = PasteData::fromJson(data, flip, selectedLayer, workingData.laneExtension);
+	}
+	catch (const std::exception& e)
+	{
+		cancelPaste();
+		IO::messageBox(getString("error"), std::string(getString("paste_failed")) + "\n" + e.what(),
+		               IO::MessageBoxButtons::Ok, IO::MessageBoxIcon::Error);
 	}
 
 	void ScoreContext::confirmPaste()
@@ -1073,13 +805,20 @@ using namespace IO;
 		if (!startsWith(clipboardData, clipboardSignature))
 			return;
 
-		doPasteData(json::parse(clipboardData.substr(strlen(clipboardSignature))), flip);
+		doPasteData(json::parse(clipboardData.substr(strlen(clipboardSignature)), nullptr, false), flip);
 	}
 
-	void ScoreContext::duplicateSelection(bool flip)
+	void ScoreContext::duplicateSelection(bool flip) try
 	{
-		copySelection();
-		paste(flip);
+		const auto data = selectionToJson();
+		if (!data.is_null())
+			doPasteData(data, flip);
+	}
+	catch (const std::exception& e)
+	{
+		cancelPaste();
+		IO::messageBox(getString("error"), std::string(getString("copy_failed")) + "\n" + e.what(),
+		               IO::MessageBoxButtons::Ok, IO::MessageBoxIcon::Error);
 	}
 
 	void ScoreContext::shrinkSelection(Direction direction)

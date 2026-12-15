@@ -147,6 +147,8 @@ delete,Delete
 copy,Copy
 cut,Cut
 paste,Paste
+copy_failed,Could not copy the selection. The original data is unchanged.
+paste_failed,Could not read the data to paste.
 flip_paste,Flip Paste
 duplicate,Duplicate
 flip_duplicate,Flip Duplicate

@@ -195,6 +195,7 @@
     <ClCompile Include="Gallery\ChartGalleryWindowSidebar.cpp" />
     <ClCompile Include="File.cpp" />
     <ClCompile Include="ScoreEditor\Context\HistoryManager.cpp" />
+    <ClCompile Include="ScoreEditor\Context\PasteData.cpp" />
     <ClCompile Include="ImGuiManager.cpp" />
     <ClCompile Include="ImGui\imgui.cpp" />
     <ClCompile Include="ImGui\imgui_demo.cpp" />

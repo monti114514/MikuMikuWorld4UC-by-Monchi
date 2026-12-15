@@ -83,8 +83,13 @@ static void checkPresets(const fs::path& dir)
 	const auto third = dir / "tap.json";
 	assert(preset.read(first.u8string()).isOk() && preset.description == "first");
 	assert(preset.data.at("hiSpeedChanges").at(0).at("tick") == 0);
+	const auto speedOnly = PasteData::fromJson(preset.data, false, 0, 0);
+	assert(speedOnly.pasting && speedOnly.notes.empty() && speedOnly.hiSpeedChanges.size() == 1);
 	assert(preset.read(second.u8string()).isOk() && preset.description == "second");
 	assert(preset.data.at("notes").at(0).at("tick") == 70);
+	const auto mixed = PasteData::fromJson(preset.data, false, 2, 0);
+	assert(mixed.notes.at(0).layer == 2 && mixed.notes.at(0).tick == 70);
+	assert(mixed.hiSpeedChanges.at(0).tick == 0);
 	assert(preset.read(third.u8string()).isOk());
 	assert(preset.data.at("notes").at(0).at("tick") == 0);
 
@@ -102,11 +107,30 @@ static void checkPresets(const fs::path& dir)
 	assert(!fs::exists(first) && fs::remove(second) && fs::remove(third));
 }
 
+static void checkPaste()
+{
+	using nlohmann::json;
+	const auto legacy = json::parse(R"({"holds":[{"start":{"tick":0,"lane":0},"end":{"tick":240,"lane":3}}]})");
+	const auto pasted = PasteData::fromJson(legacy, true, 0, 0);
+	assert(pasted.holds.size() == 1 && pasted.notes.size() == 2);
+	assert(pasted.notes.at(0).lane == 9 && pasted.notes.at(1).lane == 6);
+	for (const char* bad : { "{", "[]", R"({"notes":[null]})", R"({"holds":[{"start":{}}]})",
+	                         R"({"hiSpeedChanges":[{"tick":1}]})",
+	                         R"({"notes":[{"tick":0,"lane":0},{"tick":1,"lane":"bad"}]})" })
+	{
+		bool rejected = false;
+		try { PasteData::fromJson(json::parse(bad, nullptr, false), false, 0, 0); }
+		catch (const std::exception&) { rejected = true; }
+		assert(rejected);
+	}
+}
+
 int main()
 {
 	const fs::path dir = "storage-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
 	assert(fs::create_directory(dir));
 	checkConfig(dir);
 	checkPresets(dir);
+	checkPaste();
 	assert(fs::is_empty(dir) && fs::remove(dir));
 }

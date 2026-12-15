@@ -1,4 +1,6 @@
 #include "JsonIO.h"
+#include <cmath>
+#include <stdexcept>
 
 using namespace nlohmann;
 
@@ -8,9 +10,12 @@ namespace jsonIO
 	{
 		mmw::Note note(type);
 
-		note.tick = tryGetValue<int>(data, "tick", 0);
-		note.lane = tryGetValue<float>(data, "lane", 0);
+		note.tick = data.at("tick");
+		note.lane = data.at("lane");
 		note.width = tryGetValue<float>(data, "width", 3);
+		if (!std::isfinite(note.lane) || !std::isfinite(note.width) || note.width <= 0 ||
+		    std::abs(note.lane) > INT_MAX / 4 || note.width > INT_MAX / 4)
+			throw std::invalid_argument("Invalid note position or width.");
 
 		if (note.getType() != mmw::NoteType::HoldMid)
 		{
