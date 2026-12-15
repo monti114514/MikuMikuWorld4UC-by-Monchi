@@ -36,17 +36,22 @@ namespace Audio
 	struct SoundBuffer
 	{
 		std::string name;
-		std::unique_ptr<int16_t[]> samples;
+		using Samples = std::unique_ptr<int16_t[], void (*)(int16_t*)>;
+		static Samples allocate(size_t count)
+		{
+			return { new int16_t[count]{}, [](int16_t* p) { delete[] p; } };
+		}
+		Samples samples{ nullptr, nullptr };
 		ma_format sampleFormat{ ma_format_unknown };
 		ma_uint32 sampleRate{};
 		ma_uint32 channelCount{};
 		ma_uint64 frameCount{};
-		ma_audio_buffer buffer;
+		ma_audio_buffer buffer{};
 
-		ma_uint32 effectiveSampleRate;
+		ma_uint32 effectiveSampleRate{};
 
-		void initialize(const std::string& name, ma_uint32 sampleRate, ma_uint32 channelCount,
-		                ma_uint64 frameCount, int16_t* samples);
+		MikuMikuWorld::Result initialize(const std::string& name, ma_uint32 sampleRate,
+		                                ma_uint32 channelCount, ma_uint64 frameCount, Samples samples);
 		void dispose();
 
 		bool isValid() const

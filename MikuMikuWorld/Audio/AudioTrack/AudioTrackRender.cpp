@@ -44,10 +44,9 @@ namespace MikuMikuWorld::AudioTrackUtils
 			const ma_uint32 sampleRate = 44100;
 			const ma_uint32 channelCount = 2;
 			const ma_uint64 frameCount = 1;
-			int16_t* samples = new int16_t[channelCount * frameCount]{};
-			output.buffer.initialize("silence", sampleRate, channelCount, frameCount, samples);
 			output.timelineStartMs = score.metadata.musicOffset;
-			return Result::Ok();
+			return output.buffer.initialize("silence", sampleRate, channelCount, frameCount,
+			                                Audio::SoundBuffer::allocate(channelCount * frameCount));
 		}
 
 		struct DecodedClip
@@ -67,13 +66,13 @@ namespace MikuMikuWorld::AudioTrackUtils
 		{
 			const std::string sourceFile = resolveSourceFile(clip, fallbackSourceFile);
 			if (sourceFile.empty())
-				continue;
+				return Result(ResultStatus::Error, "Missing source for audio clip");
 
 			DecodedClip decoded;
 			decoded.clip = clip;
 			Result result = Audio::decodeAudioFile(sourceFile, decoded.source);
 			if (!result.isOk())
-				return result;
+				return Result(ResultStatus::Error, sourceFile + "\n" + result.getMessage());
 
 			if (sampleRate == 0)
 			{
@@ -104,7 +103,7 @@ namespace MikuMikuWorld::AudioTrackUtils
 		const uint64_t outputFrames =
 		    static_cast<uint64_t>(std::ceil(((renderEndMs - renderStartMs) / 1000.0f) * sampleRate));
 		const uint64_t outputSamples = outputFrames * channelCount;
-		int16_t* samples = new int16_t[static_cast<size_t>(outputSamples)]{};
+		auto samples = Audio::SoundBuffer::allocate(static_cast<size_t>(outputSamples));
 
 		for (const DecodedClip& decoded : decodedClips)
 		{
@@ -150,8 +149,8 @@ namespace MikuMikuWorld::AudioTrackUtils
 			}
 		}
 
-		output.buffer.initialize("edited_bgm", sampleRate, channelCount, outputFrames, samples);
 		output.timelineStartMs = renderStartMs;
-		return Result::Ok();
+		return output.buffer.initialize("edited_bgm", sampleRate, channelCount, outputFrames,
+		                                std::move(samples));
 	}
 }

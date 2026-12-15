@@ -11,9 +11,9 @@ namespace MikuMikuWorld::AudioTrackUtils
 			const ma_uint32 sampleRate = 44100;
 			const ma_uint32 channelCount = 2;
 			const ma_uint64 frameCount = 1;
-			int16_t* samples = new int16_t[channelCount * frameCount]{};
-			Result result =
-			    context.audio.loadMusicFromSamples("silence", sampleRate, channelCount, frameCount, samples);
+			Result result = context.audio.loadMusicFromSamples(
+			    "silence", sampleRate, channelCount, frameCount,
+			    Audio::SoundBuffer::allocate(channelCount * frameCount));
 			if (!result.isOk())
 				return result;
 			context.audio.setMusicOffset(0.0f, timelineStartMs);
@@ -36,17 +36,21 @@ namespace MikuMikuWorld::AudioTrackUtils
 				Result renderResult =
 				    renderToBuffer(context.score, context.workingData.musicFilename, rendered);
 				if (!renderResult.isOk())
-					return loadSilence(context, context.workingData.musicOffset);
+				{
+					// Discard stale playback, but preserve the reason rendering failed.
+					loadSilence(context, context.workingData.musicOffset);
+					return renderResult;
+				}
 
-				int16_t* samples = rendered.buffer.samples.release();
+				auto samples = std::move(rendered.buffer.samples);
 				const std::string name = rendered.buffer.name;
 				const ma_uint32 sampleRate = rendered.buffer.sampleRate;
 				const ma_uint32 channelCount = rendered.buffer.channelCount;
 				const ma_uint64 frameCount = rendered.buffer.frameCount;
 				rendered.buffer.dispose();
 
-				Result loadResult =
-				    context.audio.loadMusicFromSamples(name, sampleRate, channelCount, frameCount, samples);
+				Result loadResult = context.audio.loadMusicFromSamples(
+				    name, sampleRate, channelCount, frameCount, std::move(samples));
 				if (!loadResult.isOk())
 					return loadResult;
 

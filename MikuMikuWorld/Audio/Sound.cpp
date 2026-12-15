@@ -6,32 +6,40 @@
 #define MINIAUDIO_IMPLEMENTATION
 #include "Sound.h"
 #include <algorithm>
+#include <cstdlib>
+#include <climits>
 
 namespace Audio
 {
 	namespace mmw = MikuMikuWorld;
 
-	void SoundBuffer::initialize(const std::string& name, ma_uint32 sampleRate,
-	                             ma_uint32 channelCount, ma_uint64 frameCount, int16_t* samples)
+	mmw::Result SoundBuffer::initialize(const std::string& name, ma_uint32 sampleRate,
+	                                    ma_uint32 channelCount, ma_uint64 frameCount, Samples samples)
 	{
+		if (!samples || !sampleRate || !channelCount || !frameCount)
+			return mmw::Result(mmw::ResultStatus::Error, "Invalid or empty audio buffer");
+		if (isValid())
+			dispose();
+		auto config = ma_audio_buffer_config_init(ma_format_s16, channelCount, frameCount,
+		                                         samples.get(), nullptr);
+		config.sampleRate = sampleRate;
+		if (ma_audio_buffer_init(&config, &buffer) != MA_SUCCESS)
+			return mmw::Result(mmw::ResultStatus::Error, "Cannot initialize audio buffer");
 		this->name = name;
 		this->sampleFormat = ma_format_s16;
 		this->channelCount = channelCount;
 		this->frameCount = frameCount;
 		this->sampleRate = sampleRate;
-		this->samples = std::unique_ptr<int16_t[]>(samples);
+		this->samples = std::move(samples);
 		this->effectiveSampleRate = sampleRate;
-
-		ma_audio_buffer_config bufferConfig = ma_audio_buffer_config_init(
-		    this->sampleFormat, channelCount, frameCount, this->samples.get(), nullptr);
-		bufferConfig.sampleRate = sampleRate;
-		ma_audio_buffer_init(&bufferConfig, &buffer);
+		return mmw::Result::Ok();
 	}
 
 	void SoundBuffer::dispose()
 	{
 		name.clear();
-		ma_audio_buffer_uninit(&buffer);
+		if (sampleFormat != ma_format_unknown)
+			ma_audio_buffer_uninit(&buffer);
 		samples.reset();
 
 		sampleFormat = ma_format_unknown;
@@ -54,7 +62,6 @@ namespace Audio
 			return mmw::Result(mmw::ResultStatus::Error, "Unsupported file format");
 
 		std::string nameWithoutExtension = IO::File::getFilenameWithoutExtension(filename);
-		std::wstring wFilename = IO::mbToWideStr(filename);
 
 		std::vector<uint8_t> bytes;
 		try
@@ -79,9 +86,8 @@ namespace Audio
 			if (samples == nullptr)
 				return mmw::Result(mmw::ResultStatus::Error, "Failed to decode mp3");
 
-			sound.initialize(nameWithoutExtension, mp3Config.sampleRate, mp3Config.channels,
-			                 frameCount, samples);
-			return mmw::Result::Ok();
+			return sound.initialize(nameWithoutExtension, mp3Config.sampleRate, mp3Config.channels,
+			                        frameCount, { samples, [](int16_t* p) { ma_dr_mp3_free(p, nullptr); } });
 		}
 		else if (fileExtension == ".wav")
 		{
@@ -93,8 +99,8 @@ namespace Audio
 			if (samples == nullptr)
 				return mmw::Result(mmw::ResultStatus::Error, "Failed to decode wav");
 
-			sound.initialize(nameWithoutExtension, sampleRate, channels, frameCount, samples);
-			return mmw::Result::Ok();
+			return sound.initialize(nameWithoutExtension, sampleRate, channels, frameCount,
+			                        { samples, [](int16_t* p) { ma_dr_wav_free(p, nullptr); } });
 		}
 		else if (fileExtension == ".flac")
 		{
@@ -106,21 +112,24 @@ namespace Audio
 			if (samples == nullptr)
 				return mmw::Result(mmw::ResultStatus::Error, "Failed to decode flac");
 
-			sound.initialize(nameWithoutExtension, sampleRate, channels, frameCount, samples);
-			return mmw::Result::Ok();
+			return sound.initialize(nameWithoutExtension, sampleRate, channels, frameCount,
+			                        { samples, [](int16_t* p) { ma_dr_flac_free(p, nullptr); } });
 		}
 		else if (fileExtension == ".ogg")
 		{
 			int32_t channels{};
 			int32_t sampleRate{};
-			int16_t* samples;
+			if (bytes.size() > INT_MAX)
+				return mmw::Result(mmw::ResultStatus::Error, "Ogg file too large");
+			int16_t* samples = nullptr;
 			int32_t frameCount = stb_vorbis_decode_memory(bytes.data(), bytes.size(), &channels,
 			                                              &sampleRate, &samples);
-			if (samples == nullptr)
+			Audio::SoundBuffer::Samples decoded{ samples, [](int16_t* p) { std::free(p); } };
+			if (!decoded || frameCount <= 0 || channels <= 0 || sampleRate <= 0)
 				return mmw::Result(mmw::ResultStatus::Error, "Failed to decode ogg vorbis");
 
-			sound.initialize(nameWithoutExtension, sampleRate, channels, frameCount, samples);
-			return mmw::Result::Ok();
+			return sound.initialize(nameWithoutExtension, sampleRate, channels, frameCount,
+			                        std::move(decoded));
 		}
 
 		// Getting here should mean an unsupported file format

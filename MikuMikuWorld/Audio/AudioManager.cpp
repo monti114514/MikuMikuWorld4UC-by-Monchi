@@ -138,31 +138,28 @@ namespace Audio
 	{
 		disposeMusic();
 		mmw::Result result = decodeAudioFile(filename, musicBuffer);
-		if (result.isOk())
-		{
-			// We want to always enable pitch here for miniaudio's resampler to work with playback
-			// speed
-			ma_sound_init_from_data_source(&engine, &musicBuffer.buffer,
-			                               MA_SOUND_FLAG_NO_SPATIALIZATION, &musicGroup, &music);
-
-			// Sync
-			setPlaybackSpeed(playbackSpeed, 0);
-		}
-
-		return result;
+		return result.isOk() ? bindMusicBuffer() : result;
 	}
 
 	mmw::Result AudioManager::loadMusicFromSamples(const std::string& name, ma_uint32 sampleRate,
 	                                               ma_uint32 channelCount, ma_uint64 frameCount,
-	                                               int16_t* samples)
+	                                               SoundBuffer::Samples samples)
 	{
 		disposeMusic();
-		if (samples == nullptr || sampleRate == 0 || channelCount == 0 || frameCount == 0)
-			return mmw::Result(mmw::ResultStatus::Error, "Invalid rendered audio buffer");
+		auto result = musicBuffer.initialize(name, sampleRate, channelCount, frameCount,
+		                                     std::move(samples));
+		return result.isOk() ? bindMusicBuffer() : result;
+	}
 
-		musicBuffer.initialize(name, sampleRate, channelCount, frameCount, samples);
-		ma_sound_init_from_data_source(&engine, &musicBuffer.buffer, MA_SOUND_FLAG_NO_SPATIALIZATION,
-		                               &musicGroup, &music);
+	mmw::Result AudioManager::bindMusicBuffer()
+	{
+		// Leave pitch enabled for the playback speed resampler.
+		if (ma_sound_init_from_data_source(&engine, &musicBuffer.buffer, MA_SOUND_FLAG_NO_SPATIALIZATION,
+		                                   &musicGroup, &music) != MA_SUCCESS)
+		{
+			musicBuffer.dispose();
+			return mmw::Result(mmw::ResultStatus::Error, "Cannot initialize music playback");
+		}
 		setPlaybackSpeed(playbackSpeed, 0);
 		return mmw::Result::Ok();
 	}

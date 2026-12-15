@@ -10,6 +10,7 @@ namespace Audio
 	class AudioManager
 	{
 	  private:
+		MikuMikuWorld::Result bindMusicBuffer();
 		ma_engine engine;
 		ma_sound music;
 		ma_sound_group musicGroup;
@@ -48,7 +49,7 @@ namespace Audio
 		MikuMikuWorld::Result loadMusic(const std::string& filename);
 		MikuMikuWorld::Result loadMusicFromSamples(const std::string& name, ma_uint32 sampleRate,
 		                                           ma_uint32 channelCount, ma_uint64 frameCount,
-		                                           int16_t* samples);
+		                                           SoundBuffer::Samples samples);
 
 		void setMasterVolume(float volume);
 		float getMasterVolume() const;
