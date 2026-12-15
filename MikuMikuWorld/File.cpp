@@ -13,6 +13,51 @@
 
 namespace IO
 {
+	namespace fs = std::filesystem;
+
+	StagedFile::StagedFile(const fs::path& destination) : target(fs::absolute(destination))
+	{
+		GUID id{};
+		wchar_t name[40]{};
+		if (FAILED(CoCreateGuid(&id)) || !StringFromGUID2(id, name, 40))
+			throw std::runtime_error("Cannot create temporary filename.");
+		temporary = target.parent_path() / (std::wstring(L".mmw-") + name + L".tmp");
+		HANDLE handle = CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
+		                            FILE_ATTRIBUTE_NORMAL, nullptr);
+		if (handle == INVALID_HANDLE_VALUE)
+			throw fs::filesystem_error("Cannot create temporary file", target,
+			                           std::error_code(GetLastError(), std::system_category()));
+		CloseHandle(handle);
+	}
+
+	StagedFile::~StagedFile()
+	{
+		if (!temporary.empty())
+			DeleteFileW(temporary.c_str());
+	}
+
+	void StagedFile::commit(bool overwrite)
+	{
+		const DWORD flags = MOVEFILE_WRITE_THROUGH | (overwrite ? MOVEFILE_REPLACE_EXISTING : 0);
+		if (!MoveFileExW(temporary.c_str(), target.c_str(), flags))
+			throw fs::filesystem_error("Cannot install completed file", target,
+			                           std::error_code(GetLastError(), std::system_category()));
+		temporary.clear();
+	}
+
+	void writeFile(const fs::path& path, const std::function<void(std::ostream&)>& write,
+	               bool binary, bool overwrite)
+	{
+		StagedFile file(path);
+		std::ofstream stream;
+		stream.exceptions(std::ios::badbit | std::ios::failbit);
+		stream.open(file.path(), binary ? std::ios::binary : std::ios::out);
+		write(stream);
+		stream.flush();
+		stream.close();
+		file.commit(overwrite);
+	}
+
 	FileDialogFilter mmwsFilter{ "Any MikuMikuWorld Score", "*.mchmmws;*.unchmmws;*.ccmmws;*.mmws" };
 	FileDialogFilter mchMmwsFilter{ "Monchi MikuMikuWorld Score", "*.mchmmws" };
 	FileDialogFilter ucMmwsFilter{ "UntitledCharts MikuMikuWorld Score", "*.unchmmws" };
@@ -50,12 +95,8 @@ namespace IO
 		{
 		case FileMode::Read:
 			return std::fstream::in;
-		case FileMode::Write:
-			return std::fstream::out;
 		case FileMode::ReadBinary:
 			return std::fstream::in | std::fstream::binary;
-		case FileMode::WriteBinary:
-			return std::fstream::out | std::fstream::binary;
 		default:
 			return 0;
 		}
@@ -80,9 +121,11 @@ namespace IO
 		stream->close();
 	}
 
-	void File::flush()
+	void File::requireOpen() const
 	{
-		stream->flush();
+		if (!stream->is_open())
+			throw std::runtime_error("Cannot open file for reading.");
+		stream->exceptions(std::ios::badbit);
 	}
 
 	std::vector<uint8_t> File::readAllBytes()
@@ -91,12 +134,15 @@ namespace IO
 			return {};
 
 		stream->seekg(0, std::ios_base::end);
-		size_t length = stream->tellg();
+		const std::streamoff length = stream->tellg();
+		if (length < 0)
+			throw std::runtime_error("Cannot determine file size.");
 		stream->seekg(0, std::ios_base::beg);
 
 		std::vector<uint8_t> bytes;
 		bytes.resize(length);
-		stream->read((char*)bytes.data(), length);
+		if (length && !stream->read(reinterpret_cast<char*>(bytes.data()), length))
+			throw std::runtime_error("Incomplete file read.");
 
 		return bytes;
 	}
@@ -117,8 +163,10 @@ namespace IO
 			return {};
 
 		std::vector<std::string> lines;
-		while (!stream->eof())
-			lines.push_back(readLine());
+		for (std::string line; std::getline(*stream, line);)
+			lines.push_back(std::move(line));
+		if (!stream->eof() || stream->bad())
+			throw std::runtime_error("Failed to read file.");
 
 		return lines;
 	}
@@ -128,41 +176,18 @@ namespace IO
 		if (!stream->is_open())
 			return {};
 
-		std::stringstream buffer;
-		buffer << stream->rdbuf();
-		return buffer.str();
+		std::string text;
+		char buffer[8192];
+		while (stream->read(buffer, sizeof(buffer)) || stream->gcount())
+			text.append(buffer, static_cast<size_t>(stream->gcount()));
+		if (!stream->eof() || stream->bad())
+			throw std::runtime_error("Failed to read file.");
+		return text;
 	}
 
 	bool File::isEndofFile() const
 	{
 		return stream->is_open() ? stream->eof() : true;
-	}
-
-	void File::write(const std::string& str)
-	{
-		if (stream->is_open())
-		{
-			stream->write(str.c_str(), str.length());
-		}
-	}
-
-	void File::writeLine(const std::string line) { write(line + "\n"); }
-
-	void File::writeAllLines(const std::vector<std::string>& lines)
-	{
-		if (stream->is_open())
-		{
-			for (const auto& line : lines)
-				writeLine(line);
-		}
-	}
-
-	void File::writeAllBytes(const std::vector<uint8_t>& bytes)
-	{
-		if (stream->is_open())
-		{
-			stream->write((char*)bytes.data(), bytes.size());
-		}
 	}
 
 	std::string File::getFilename(const std::string& filename)

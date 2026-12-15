@@ -370,7 +370,7 @@ namespace MikuMikuWorld
 	                                            const ScoreVersion& version)
 	{
 		// time signature
-		int timeSignatureCount = reader.readUInt32();
+		int timeSignatureCount = reader.readCount(12);
 		if (timeSignatureCount)
 			score.timeSignatures.clear();
 
@@ -379,11 +379,13 @@ namespace MikuMikuWorld
 			int measure = reader.readUInt32();
 			int numerator = reader.readUInt32();
 			int denominator = reader.readUInt32();
+			if (numerator <= 0 || denominator <= 0)
+				throw std::runtime_error("Invalid time signature.");
 			score.timeSignatures[measure] = { measure, numerator, denominator };
 		}
 
 		// bpm
-		int tempoCount = reader.readUInt32();
+		int tempoCount = reader.readCount(8);
 		if (tempoCount)
 			score.tempoChanges.clear();
 
@@ -391,13 +393,15 @@ namespace MikuMikuWorld
 		{
 			int tick = reader.readUInt32();
 			float bpm = reader.readSingle();
+			if (bpm <= 0)
+				throw std::runtime_error("Invalid tempo.");
 			score.tempoChanges.push_back({ tick, bpm });
 		}
 
 		// hi-speed
 		if (version.supportHispeed())
 		{
-			int hiSpeedCount = reader.readUInt32();
+			int hiSpeedCount = reader.readCount(8);
 			score.hiSpeedChanges.clear();
 
 			for (int i = 0; i < hiSpeedCount; ++i)
@@ -418,7 +422,7 @@ namespace MikuMikuWorld
 		// skills and fever
 		if (version.supportSkillFever())
 		{
-			int skillCount = reader.readUInt32();
+			int skillCount = reader.readCount(version.supportExtendedSkill() ? 12 : 4);
 			for (int i = 0; i < skillCount; ++i)
 			{
 				int tick = reader.readUInt32();
@@ -502,8 +506,9 @@ namespace MikuMikuWorld
 		}
 		else if (signature == CC_MMWS_SIGNATURE)
 		{
-			version = ScoreVersion(0, std::max((int)reader.readUInt16(), 1),
-			                       (int)reader.readUInt16());
+			// Legacy layout stores the base version first, then the Cyanvas version.
+			const int base = reader.readUInt16();
+			version = ScoreVersion(0, std::max((int)reader.readUInt16(), 1), base);
 		}
 		else
 		{
@@ -534,20 +539,20 @@ namespace MikuMikuWorld
 			if (version.supportWaypoints())
 				waypointsAddress = reader.readUInt32();
 
-			reader.seek(metadataAddress);
+			reader.beginSection(metadataAddress, eventsAddress);
 		}
 
 		score.metadata = readMetadata(reader, version);
 
 		if (version.supportAddress())
-			reader.seek(eventsAddress);
+			reader.beginSection(eventsAddress, tapsAddress);
 
 		readScoreEvents(score, reader, version);
 
 		if (version.supportAddress())
-			reader.seek(tapsAddress);
+			reader.beginSection(tapsAddress, holdsAddress);
 
-		int noteCount = reader.readUInt32();
+		int noteCount = reader.readCount(16);
 		score.notes.reserve(noteCount);
 		for (int i = 0; i < noteCount; ++i)
 		{
@@ -557,9 +562,9 @@ namespace MikuMikuWorld
 		}
 
 		if (version.supportAddress())
-			reader.seek(holdsAddress);
+			reader.beginSection(holdsAddress, version.supportDamageNote() ? damagesAddress : reader.getFileSize());
 
-		int holdCount = reader.readUInt32();
+		int holdCount = reader.readCount(40);
 		score.holdNotes.reserve(holdCount);
 		for (int i = 0; i < holdCount; ++i)
 		{
@@ -610,7 +615,7 @@ namespace MikuMikuWorld
 				hold.start.layer = readHoldStepLayer(reader.readUInt32());
 			score.notes[start.ID] = start;
 
-			int stepCount = reader.readUInt32();
+			int stepCount = reader.readCount(24);
 			hold.steps.reserve(stepCount);
 			for (int i = 0; i < stepCount; ++i)
 			{
@@ -652,7 +657,7 @@ namespace MikuMikuWorld
 
 			if (version.supportExtendedNote())
 			{
-				int separatorCount = reader.readUInt32();
+				int separatorCount = reader.readCount(16);
 				for (int separatorIndex = 0; separatorIndex < separatorCount; ++separatorIndex)
 				{
 					int stepIndex = reader.readUInt32();
@@ -672,9 +677,9 @@ namespace MikuMikuWorld
 
 		if (version.supportDamageNote())
 		{
-			reader.seek(damagesAddress);
+			reader.beginSection(damagesAddress, version.supportLayers() ? layersAddress : reader.getFileSize());
 
-			int damageCount = reader.readUInt32();
+			int damageCount = reader.readCount(16);
 			score.notes.reserve(damageCount);
 			for (int i = 0; i < damageCount; ++i)
 			{
@@ -687,9 +692,9 @@ namespace MikuMikuWorld
 		if (version.supportLayers())
 		{
 			score.layers.clear();
-			reader.seek(layersAddress);
+			reader.beginSection(layersAddress, version.supportWaypoints() ? waypointsAddress : reader.getFileSize());
 
-			int layerCount = reader.readUInt32();
+			int layerCount = reader.readCount(version.supportForceNoteSpeed() ? 5 : 1);
 			score.layers.reserve(layerCount);
 			for (int i = 0; i < layerCount; ++i)
 			{
@@ -708,11 +713,8 @@ namespace MikuMikuWorld
 					int extensionVersion = reader.readUInt32();
 					if (extensionVersion <= MCH_LAYER_EXTENSION_VERSION)
 					{
-						int extensionLayerCount = reader.readUInt32();
-						for (int i = 0; i < extensionLayerCount &&
-						                reader.getStreamPosition() + sizeof(uint32_t) <=
-						                    waypointsAddress;
-						     ++i)
+						int extensionLayerCount = reader.readCount(4);
+						for (int i = 0; i < extensionLayerCount; ++i)
 						{
 							unsigned int flags = reader.readUInt32();
 							if (i < score.layers.size())
@@ -728,10 +730,9 @@ namespace MikuMikuWorld
 						score.audioTrack = AudioTrack{};
 						applyAudioTrackFlags(score.audioTrack, reader.readUInt32());
 						score.audioTrack.name = reader.readString();
-						int clipCount = reader.readUInt32();
+						int clipCount = reader.readCount(33);
 						score.audioTrack.clips.reserve(clipCount);
-						for (int i = 0; i < clipCount && reader.getStreamPosition() < waypointsAddress;
-						     ++i)
+						for (int i = 0; i < clipCount; ++i)
 						{
 							AudioClip clip;
 							clip.ID = reader.readInt32();
@@ -757,9 +758,9 @@ namespace MikuMikuWorld
 		if (version.supportWaypoints())
 		{
 			score.waypoints.clear();
-			reader.seek(waypointsAddress);
+			reader.beginSection(waypointsAddress, reader.getFileSize());
 
-			int waypointCount = reader.readUInt32();
+			int waypointCount = reader.readCount(5);
 			score.waypoints.reserve(waypointCount);
 			for (int i = 0; i < waypointCount; ++i)
 			{
@@ -769,6 +770,16 @@ namespace MikuMikuWorld
 			}
 		}
 
+		if (score.layers.empty())
+			throw std::runtime_error("Score has no layers.");
+		auto checkLayer = [&](int layer) {
+			if (layer < 0 || static_cast<size_t>(layer) >= score.layers.size())
+				throw std::runtime_error("Invalid score layer reference.");
+		};
+		for (const auto& [id, note] : score.notes)
+			checkLayer(note.layer);
+		for (const auto& [id, change] : score.hiSpeedChanges)
+			checkLayer(change.layer);
 		reader.close();
 		return score;
 	}
@@ -930,7 +941,6 @@ namespace MikuMikuWorld
 		writer.writeInt32(layersAddress);
 		writer.writeInt32(waypointsAddress);
 
-		writer.flush();
 		writer.close();
 	}
 
@@ -1042,11 +1052,15 @@ namespace MikuMikuWorld
 		writer.writeInt32(layersAddress);
 		writer.writeInt32(waypointsAddress);
 
-		writer.flush();
 		writer.close();
 	}
 
 	void NativeScoreSerializer::serialize(const Score& score, std::string filename)
+	{
+		save(score, filename, true);
+	}
+
+	void NativeScoreSerializer::save(const Score& score, const std::string& filename, bool overwrite)
 	{
 		NativeScoreFormat format = targetFormat;
 		if (format == NativeScoreFormat::Auto)
@@ -1054,10 +1068,12 @@ namespace MikuMikuWorld
 			             ? NativeScoreFormat::UntitledCharts
 			             : NativeScoreFormat::Monchi;
 
+		IO::StagedFile output(std::filesystem::u8path(filename));
 		if (format == NativeScoreFormat::UntitledCharts)
-			serializeUntitledCharts(score, filename);
+			serializeUntitledCharts(score, output.path().u8string());
 		else
-			serializeMonchi(score, filename);
+			serializeMonchi(score, output.path().u8string());
+		output.commit(overwrite);
 	}
 
 	bool NativeScoreSerializer::canSerialize(const Score& score) { return true; }

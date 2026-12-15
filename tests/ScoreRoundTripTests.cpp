@@ -5,6 +5,7 @@
 #include "Score/Serialization/UscSerializer.h"
 #include "Score/Serialization/SonolusSerializer.h"
 #include "ApplicationConfiguration.h"
+#include "IO.h"
 #include <cassert>
 #include <chrono>
 #include <filesystem>
@@ -96,7 +97,6 @@ static std::string readBytes(const fs::path& path)
 	return { std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>() };
 }
 
-// Opt-in until Phase 1. Check the desired guarantees, never assert that a bug persists.
 static bool checkIoFailures(const fs::path& dir)
 {
 	bool passed = true;
@@ -122,6 +122,25 @@ static bool checkIoFailures(const fs::path& dir)
 		const auto path = dir / name;
 		auto score = makeNativeScore();
 		native.serialize(score, path.string());
+		const auto bytes = readBytes(path);
+		const auto header = bytes.find('\0') + 1 + sizeof(uint32_t);
+		for (size_t length : { size_t(1), header, header + 28, bytes.size() - 1 })
+		{
+			std::ofstream(path, std::ios::binary).write(bytes.data(), length);
+			assert(rejected([&] { native.deserialize(path.string()); }));
+		}
+		// Reject an out-of-file address and an impossible count before allocating.
+		auto corrupt = bytes;
+		corrupt.replace(header, 4, 4, '\xff');
+		std::ofstream(path, std::ios::binary) << corrupt;
+		assert(rejected([&] { native.deserialize(path.string()); }));
+		corrupt = bytes;
+		uint32_t taps{};
+		std::memcpy(&taps, bytes.data() + header + 8, sizeof(taps));
+		corrupt.replace(taps, 4, 4, '\xff');
+		std::ofstream(path, std::ios::binary) << corrupt;
+		assert(rejected([&] { native.deserialize(path.string()); }));
+		std::ofstream(path, std::ios::binary) << bytes;
 		// The last four bytes are the waypoint tick.
 		fs::resize_file(path, fs::file_size(path) - sizeof(uint32_t));
 		const bool truncatedRejected = rejected([&] {
@@ -133,6 +152,15 @@ static bool checkIoFailures(const fs::path& dir)
 
 		native.serialize(score, path.string());
 		const auto before = readBytes(path);
+		auto changed = score;
+		changed.metadata.title = "Changed";
+		assert(rejected([&] { native.save(changed, path.string(), false); }));
+		{
+			std::ifstream lock(path, std::ios::binary);
+			assert(lock);
+			assert(rejected([&] { native.serialize(changed, path.string()); }));
+		}
+		assert(readBytes(path) == before);
 		// Inject a missing hold head to exercise an exception during serialization.
 		score.holdNotes[1].start.ID = 1;
 		const bool failed = rejected([&] { native.serialize(score, path.string()); });
@@ -199,11 +227,12 @@ static bool checkIoFailures(const fs::path& dir)
 	return passed;
 }
 
-int main(int argc, char** argv)
+int main()
 {
-	const bool checkIo = argc == 2 && std::string_view(argv[1]) == "--check-io";
-	if (argc != 1 && !checkIo)
-		return 2;
+	assert(!IO::startsWith("", "prefix") && !IO::endsWith("a", "ba"));
+	assert(ScoreSerializeController::toSerializeFormat("chart.MCHMMWS") == SerializeFormat::MonchiNativeFormat);
+	assert(ScoreSerializeController::toSerializeFormat("chart.JSON.Gz") == SerializeFormat::LvlDataFormat);
+	assert(ScoreSerializeController::toSerializeFormat("s") == SerializeFormat::FormatCount);
 	NativeScoreSerializer native;
 	SusSerializer sus;
 	PySekaiEngine engine;
@@ -223,7 +252,14 @@ int main(int argc, char** argv)
 	if (!std::filesystem::create_directory(dir))
 		return 1;
 	checkNativeFields(dir);
-	const bool passed = !checkIo || checkIoFailures(dir);
+	const bool passed = checkIoFailures(dir);
+	assert(fs::is_empty(dir));
+	// Base MMWS v1 predates the address table and all extension sections.
+	const auto legacy = dir / "legacy.mmws";
+	std::ofstream(legacy, std::ios::binary) << std::string("MMWS\0\1\0\0\0", 9)
+	                                       << std::string(24, '\0');
+	assert(native.deserialize(legacy.string()).layers.size() == 1);
+	fs::remove(legacy);
 	const auto file = (dir / "chart.mchmmws").string();
 	const auto susFile = (dir / "chart.sus").string();
 	// An inaccessible path must never be reported as a successful save or load.

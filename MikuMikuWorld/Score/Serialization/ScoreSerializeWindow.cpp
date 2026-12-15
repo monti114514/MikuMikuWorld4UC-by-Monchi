@@ -125,7 +125,7 @@ namespace MikuMikuWorld
 		this->score = std::move(score);
 
 		for (size_t i = 0; i < FORMAT_COUNT; i++)
-			serializable.push_back(isSerializable(static_cast<SerializeFormat>(i), score));
+			serializable.push_back(isSerializable(static_cast<SerializeFormat>(i), this->score));
 	}
 
 	DefaultScoreSerializeController::DefaultScoreSerializeController(Score score,

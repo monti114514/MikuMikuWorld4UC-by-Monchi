@@ -56,9 +56,19 @@ namespace Audio
 		std::string nameWithoutExtension = IO::File::getFilenameWithoutExtension(filename);
 		std::wstring wFilename = IO::mbToWideStr(filename);
 
-		IO::File f(filename, IO::FileMode::ReadBinary);
-		std::vector<uint8_t> bytes = f.readAllBytes();
-		f.close();
+		std::vector<uint8_t> bytes;
+		try
+		{
+			IO::File f(filename, IO::FileMode::ReadBinary);
+			f.requireOpen();
+			bytes = f.readAllBytes();
+		}
+		catch (const std::exception& err)
+		{
+			return mmw::Result(mmw::ResultStatus::Error, err.what());
+		}
+		if (bytes.empty())
+			return mmw::Result(mmw::ResultStatus::Error, "Empty audio file");
 
 		if (fileExtension == ".mp3")
 		{

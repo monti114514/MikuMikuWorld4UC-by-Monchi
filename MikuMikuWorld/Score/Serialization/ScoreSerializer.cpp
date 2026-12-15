@@ -5,35 +5,38 @@
 #include "../../File.h"
 #include <array>
 #include <algorithm>
+#include <cctype>
 
 namespace MikuMikuWorld
 {
 	SerializeFormat
 	ScoreSerializeController::toSerializeFormat(const std::string_view& filename)
 	{
-		const auto hasExtension = IO::endsWith;
-		if (hasExtension(filename, MCH_MMWS_EXTENSION))
+		std::string lower(filename);
+		std::transform(lower.begin(), lower.end(), lower.begin(),
+		               [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+		const auto hasExtension = [&](std::string_view extension) { return IO::endsWith(lower, extension); };
+		if (hasExtension(MCH_MMWS_EXTENSION))
 		{
 			return SerializeFormat::MonchiNativeFormat;
 		}
-		else if (hasExtension(filename, UC_MMWS_EXTENSION))
+		else if (hasExtension(UC_MMWS_EXTENSION))
 		{
 			return SerializeFormat::UntitledChartsNativeFormat;
 		}
-		else if (hasExtension(filename, MMWS_EXTENSION) || hasExtension(filename, CC_MMWS_EXTENSION))
+		else if (hasExtension(MMWS_EXTENSION) || hasExtension(CC_MMWS_EXTENSION))
 		{
 			return SerializeFormat::NativeFormat;
 		}
-		else if (hasExtension(filename, SUS_EXTENSION))
+		else if (hasExtension(SUS_EXTENSION))
 		{
 			return SerializeFormat::SusFormat;
 		}
-		else if (hasExtension(filename, USC_EXTENSION))
+		else if (hasExtension(USC_EXTENSION))
 		{
 			return SerializeFormat::UscFormat;
 		}
-		else if (hasExtension(filename, JSON_EXTENSION) ||
-		         hasExtension(filename, GZ_JSON_EXTENSION))
+		else if (hasExtension(JSON_EXTENSION) || hasExtension(GZ_JSON_EXTENSION))
 		{
 			return SerializeFormat::LvlDataFormat;
 		}

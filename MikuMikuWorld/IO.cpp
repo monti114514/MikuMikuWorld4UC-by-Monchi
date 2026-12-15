@@ -121,12 +121,12 @@ namespace IO
 
 	bool startsWith(const std::string_view& line, const std::string_view& key)
 	{
-		return std::equal(key.begin(), key.end(), line.begin());
+		return line.size() >= key.size() && line.substr(0, key.size()) == key;
 	}
 
 	bool endsWith(const std::string_view& line, const std::string_view& key)
 	{
-		return std::equal(key.rbegin(), key.rend(), line.rbegin());
+		return line.size() >= key.size() && line.substr(line.size() - key.size()) == key;
 	}
 
 	bool isDigit(const std::string_view& str)
@@ -227,6 +227,8 @@ namespace IO
 
 		} while (result == Z_OK);
 
+		if (result != Z_STREAM_END)
+			dest.clear();
 		return dest;
 	}
 

@@ -11,15 +11,15 @@ namespace MikuMikuWorld
 	void UscSerializer::serialize(const Score& score, std::string filename)
 	{
 		json usc = scoreToUsc(score);
-		IO::File uscfile(filename, IO::FileMode::Write);
-		uscfile.write(usc.dump(minify ? -1 : 4));
-		uscfile.flush();
-		uscfile.close();
+		IO::writeFile(std::filesystem::u8path(filename), [&](std::ostream& out) {
+			out << usc.dump(minify ? -1 : 4);
+		});
 	}
 
 	Score UscSerializer::deserialize(std::string filename)
 	{
 		IO::File uscFile(filename, IO::FileMode::Read);
+		uscFile.requireOpen();
 		json usc = json::parse(uscFile.readAllText());
 		uscFile.close();
 		return uscToScore(usc);

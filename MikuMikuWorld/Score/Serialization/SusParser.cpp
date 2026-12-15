@@ -143,6 +143,7 @@ namespace MikuMikuWorld
 	SUS SusParser::parse(const std::string& filename)
 	{
 		File susFile(filename, FileMode::Read);
+		susFile.requireOpen();
 		auto lines = susFile.readAllLines();
 		susFile.close();
 

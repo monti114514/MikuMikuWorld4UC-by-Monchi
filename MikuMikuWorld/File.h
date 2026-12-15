@@ -3,16 +3,34 @@
 #include <string>
 #include <vector>
 #include <fstream>
+#include <filesystem>
+#include <functional>
 #include <numeric>
 
 namespace IO
 {
+	// The destination stays untouched until commit. An abandoned stage is discarded.
+	class StagedFile
+	{
+	public:
+		explicit StagedFile(const std::filesystem::path& destination);
+		~StagedFile();
+		StagedFile(const StagedFile&) = delete;
+		StagedFile& operator=(const StagedFile&) = delete;
+		const std::filesystem::path& path() const { return temporary; }
+		void commit(bool overwrite = true);
+
+	private:
+		std::filesystem::path target, temporary;
+	};
+
+	void writeFile(const std::filesystem::path& path, const std::function<void(std::ostream&)>& write,
+	               bool binary = false, bool overwrite = true);
+
 	enum class FileMode : uint8_t
 	{
 		Read,
-		Write,
-		ReadBinary,
-		WriteBinary
+		ReadBinary
 	};
 
 	class File
@@ -29,16 +47,12 @@ namespace IO
 		void open(const std::string& filename, FileMode mode);
 		void open(const std::wstring& filename, FileMode mode);
 		void close();
-		void flush();
+		void requireOpen() const;
 
 		std::vector<uint8_t> readAllBytes();
 		std::string readLine();
 		std::vector<std::string> readAllLines();
 		std::string readAllText();
-		void write(const std::string& str);
-		void writeLine(const std::string line);
-		void writeAllLines(const std::vector<std::string>& lines);
-		void writeAllBytes(const std::vector<uint8_t>& bytes);
 		bool isEndofFile() const;
 
 		std::string_view getOpenFilename() const { return openFilename; }

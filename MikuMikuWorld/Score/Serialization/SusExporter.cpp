@@ -23,7 +23,7 @@ namespace MikuMikuWorld
 			}
 		}
 
-		throw("No more channels available");
+		throw std::runtime_error("SUS supports at most 36 overlapping slides or guides per type.");
 	}
 
 	void ChannelProvider::clear()
@@ -415,10 +415,9 @@ namespace MikuMikuWorld
 		std::vector<std::string> guideLines = getNoteLines(baseMeasure);
 		lines.insert(lines.end(), guideLines.begin(), guideLines.end());
 
-		File susfile(filename, FileMode::Write);
-
-		susfile.writeAllLines(lines);
-		susfile.flush();
-		susfile.close();
+		IO::writeFile(std::filesystem::u8path(filename), [&](std::ostream& out) {
+			for (const auto& line : lines)
+				out << line << '\n';
+		});
 	}
 }

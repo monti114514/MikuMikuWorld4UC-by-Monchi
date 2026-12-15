@@ -10,18 +10,23 @@ namespace IO
 		std::wstring wFilename = mbToWideStr(filename);
 		stream = _wfopen(wFilename.c_str(), L"wb");
 	}
+	BinaryWriter::~BinaryWriter()
+	{
+		if (stream)
+			fclose(stream);
+	}
 
-	BinaryWriter::~BinaryWriter() { close(); }
-
-	bool BinaryWriter::isStreamValid() { return stream; }
+	bool BinaryWriter::isStreamValid() { return stream != nullptr; }
 
 	void BinaryWriter::close()
 	{
-		if (stream)
-		{
-			fclose(stream);
-			stream = nullptr;
-		}
+		if (!stream)
+			return;
+		flush();
+		auto* file = stream;
+		stream = nullptr;
+		if (fclose(file) != 0)
+			throw std::runtime_error("Failed to close score file.");
 	}
 
 	void BinaryWriter::flush()
@@ -30,64 +35,43 @@ namespace IO
 			throw std::runtime_error("Failed to write score data.");
 	}
 
-	size_t BinaryWriter::getFileSize()
+	uint32_t BinaryWriter::getStreamPosition()
 	{
-		size_t pos = ftell(stream);
-		fseek(stream, 0, SEEK_END);
-
-		size_t size = ftell(stream);
-		fseek(stream, pos, SEEK_SET);
-
-		return size;
+		auto pos = stream ? _ftelli64(stream) : -1;
+		if (pos < 0 || pos > UINT32_MAX)
+			throw std::runtime_error("Invalid score file position.");
+		return static_cast<uint32_t>(pos);
 	}
-
-	size_t BinaryWriter::getStreamPosition() { return ftell(stream); }
 
 	void BinaryWriter::seek(size_t pos)
 	{
-		if (!stream || fseek(stream, pos, SEEK_SET) != 0)
+		if (!stream || _fseeki64(stream, pos, SEEK_SET) != 0)
 			throw std::runtime_error("Failed to seek in score file.");
 	}
 
-	void BinaryWriter::writeInt16(uint16_t data)
+	void BinaryWriter::write(const void* data, size_t length)
 	{
-		if (stream)
-			fwrite(&data, sizeof(uint16_t), 1, stream);
+		if (!stream || fwrite(data, 1, length, stream) != length)
+			throw std::runtime_error("Failed to write score data.");
 	}
 
-	void BinaryWriter::writeInt32(uint32_t data)
-	{
-		if (stream)
-			fwrite(&data, sizeof(uint32_t), 1, stream);
-	}
-
-	void BinaryWriter::writeSingle(float data)
-	{
-		if (stream)
-			fwrite(&data, sizeof(float), 1, stream);
-	}
+	void BinaryWriter::writeInt16(uint16_t data) { write(&data, sizeof(data)); }
+	void BinaryWriter::writeInt32(uint32_t data) { write(&data, sizeof(data)); }
+	void BinaryWriter::writeSingle(float data) { write(&data, sizeof(data)); }
 
 	void BinaryWriter::writeNull(size_t length)
 	{
-		uint8_t zero = 0;
-		if (stream)
-			fwrite(&zero, sizeof(uint8_t), length, stream);
+		constexpr uint8_t zeros[32]{};
+		while (length)
+		{
+			const size_t count = length < sizeof(zeros) ? length : sizeof(zeros);
+			write(zeros, count);
+			length -= count;
+		}
 	}
 
-	void BinaryWriter::writeString(std::string data)
+	void BinaryWriter::writeString(const std::string& data)
 	{
-		if (stream)
-		{
-			size_t length = data.size();
-			if (length)
-			{
-				fwrite(data.c_str(), sizeof(char), length, stream);
-				writeNull(1);
-			}
-			else
-			{
-				writeNull(1);
-			}
-		}
+		write(data.c_str(), data.size() + 1);
 	}
 }

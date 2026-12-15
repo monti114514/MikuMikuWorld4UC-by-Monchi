@@ -36,17 +36,17 @@ namespace MikuMikuWorld
 		if (compressData)
 			serializedBytes = IO::deflateGzip(serializedBytes);
 
-		IO::File levelFile(filename, IO::FileMode::WriteBinary);
-		levelFile.writeAllBytes(serializedBytes);
-		levelFile.flush();
-		levelFile.close();
+		if (serializedBytes.empty())
+			throw std::runtime_error("Failed to encode LevelData.");
+		IO::writeFile(std::filesystem::u8path(filename), [&](std::ostream& out) {
+			out.write(reinterpret_cast<const char*>(serializedBytes.data()), serializedBytes.size());
+		}, true);
 	}
 
 	Score SonolusSerializer::deserialize(std::string filename)
 	{
-		if (!IO::File::exists(filename.c_str()))
-			return {};
 		IO::File levelFile(filename, IO::FileMode::ReadBinary);
+		levelFile.requireOpen();
 		std::vector<uint8_t> bytes = levelFile.readAllBytes();
 		levelFile.close();
 		if (IO::isGzipCompressed(bytes))

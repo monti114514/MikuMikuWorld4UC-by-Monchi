@@ -34,6 +34,7 @@ namespace MikuMikuWorld
 	  public:
 		explicit NativeScoreSerializer(NativeScoreFormat targetFormat = NativeScoreFormat::Auto);
 		void serialize(const Score& score, std::string filename) override;
+		void save(const Score& score, const std::string& filename, bool overwrite);
 		Score deserialize(std::string filename) override;
 
 		static bool canSerialize(const Score& score);

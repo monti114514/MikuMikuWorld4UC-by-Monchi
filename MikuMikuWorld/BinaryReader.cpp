@@ -1,5 +1,7 @@
 #include "BinaryReader.h"
 #include "IO.h"
+#include <cmath>
+#include <stdexcept>
 
 namespace IO
 {
@@ -8,6 +10,15 @@ namespace IO
 		stream = NULL;
 		std::wstring wFilename = mbToWideStr(filename);
 		stream = _wfopen(wFilename.c_str(), L"rb");
+		if (!stream)
+			return;
+		const auto length = _fseeki64(stream, 0, SEEK_END) == 0 ? _ftelli64(stream) : -1;
+		if (length < 0 || _fseeki64(stream, 0, SEEK_SET) != 0)
+		{
+			close();
+			throw std::runtime_error("Cannot determine score file size.");
+		}
+		size = end = static_cast<size_t>(length);
 	}
 
 	BinaryReader::~BinaryReader() { close(); }
@@ -22,83 +33,50 @@ namespace IO
 		stream = NULL;
 	}
 
-	size_t BinaryReader::getFileSize()
+	void BinaryReader::beginSection(size_t offset, size_t limit)
 	{
-		size_t pos = ftell(stream);
-		fseek(stream, 0, SEEK_END);
-
-		size_t size = ftell(stream);
-		fseek(stream, pos, SEEK_SET);
-
-		return size;
+		if (!stream || offset < position || offset >= limit || limit > size ||
+		    _fseeki64(stream, offset, SEEK_SET) != 0)
+			throw std::runtime_error("Invalid score section offset.");
+		position = offset;
+		end = limit;
 	}
 
-	size_t BinaryReader::getStreamPosition() { return ftell(stream); }
-
-	uint16_t BinaryReader::readUInt16()
+	template<typename T> T BinaryReader::read()
 	{
-		uint16_t data = 0;
-		if (stream)
-			fread(&data, sizeof(uint16_t), 1, stream);
-
+		T data{};
+		if (!stream || sizeof(T) > end - position || fread(&data, sizeof(T), 1, stream) != 1)
+			throw std::runtime_error("Incomplete score data.");
+		position += sizeof(T);
 		return data;
 	}
 
-	uint32_t BinaryReader::readUInt32()
+	int BinaryReader::readCount(size_t minimumBytes)
 	{
-		uint32_t data = 0;
-		if (stream)
-			fread(&data, sizeof(uint32_t), 1, stream);
-
-		return data;
+		const int count = readInt32();
+		if (count < 0 || !minimumBytes || static_cast<size_t>(count) > (end - position) / minimumBytes)
+			throw std::runtime_error("Invalid score entry count.");
+		return count;
 	}
 
-	int16_t BinaryReader::readInt16()
-	{
-		int16_t data = 0;
-		if (stream)
-			fread(&data, sizeof(int16_t), 1, stream);
-
-		return data;
-	}
-
-	int32_t BinaryReader::readInt32()
-	{
-		int32_t data = 0;
-		if (stream)
-			fread(&data, sizeof(int32_t), 1, stream);
-
-		return data;
-	}
+	uint16_t BinaryReader::readUInt16() { return read<uint16_t>(); }
+	uint32_t BinaryReader::readUInt32() { return read<uint32_t>(); }
+	int16_t BinaryReader::readInt16() { return read<int16_t>(); }
+	int32_t BinaryReader::readInt32() { return read<int32_t>(); }
 
 	float BinaryReader::readSingle()
 	{
-		float data = 0;
-		if (stream)
-			fread(&data, sizeof(float), 1, stream);
-
-		return data;
+		const float value = read<float>();
+		if (!std::isfinite(value))
+			throw std::runtime_error("Invalid numeric score value.");
+		return value;
 	}
 
 	std::string BinaryReader::readString()
 	{
-		char c = 'a';
-		std::string data = "";
-		if (stream)
-		{
-			while (c && !feof(stream))
-			{
-				fread(&c, sizeof(uint8_t), 1, stream);
-				if (c)
-					data += c;
-			}
-		}
+		std::string data;
+		while (const char c = read<char>())
+			data += c;
 		return data;
-	}
-
-	void BinaryReader::seek(size_t pos)
-	{
-		if (stream)
-			fseek(stream, pos, SEEK_SET);
 	}
 }
