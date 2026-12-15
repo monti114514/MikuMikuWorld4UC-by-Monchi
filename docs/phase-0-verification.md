@@ -19,11 +19,15 @@ C++ の x64 ツールと Windows SDK、プロジェクトの `Depends` を用意
 | [PreviewTimingTests](../tests/PreviewTimingTests.cpp) | 停止ガイド、BPM 変化、同時線、曲線の投影誤差 | 合格 |
 | [ScoreRoundTripTests](../tests/ScoreRoundTripTests.cpp) | 同一 tick の速度変化と空レイヤー、SUS 互換、開けないネイティブファイル、新たに両形式の基本情報・しおり・速度固定と Monchi 固有のフォルダ・音源編集 | 合格 |
 
-アプリ全体の起動、GPU、ダイアログ、実機再生は対象外。今回のコンパイルでは既存の `APIENTRY` 再定義警告が出た。通常テストと次の診断は合否を分けて扱う。
+アプリ全体の起動、GPU、ダイアログ、実機再生は対象外。初回のコンパイルでは既存の `APIENTRY` 再定義警告が出た。
+
+改修後の `Run-Tests.cmd` は上記4本に加え、[StorageTests](../tests/StorageTests.cpp) で設定の退避・プリセット・貼り付けを、[AudioTests](../tests/AudioTests.cpp) で音声の読み込み・解放・無音・ミキシング・異常系を検査する。追加の音声ファイルは `x64\tests` で `.\AudioTests.exe sample.ogg sample.flac` のように指定できる。
+
+音源素材と出力先が衝突する検査は常に行う。`Depends\ffmpeg\bin\ffmpeg.exe` がある場合は、テスト用 WAV の変換・置換・再読込も行う。
 
 ## データ保護の診断
 
-通常テストのビルド成功後に実行する。入力ファイルの指定は不要。テストが作った専用のディレクトリ内だけで失敗を起こす。
+改修後は次の11件を通常テストに組み込み、全件の合格を必須にした。入力ファイルの指定は不要。失敗の再現にはテスト専用ディレクトリを使う。以下は Phase 0 当時の手順と結果。
 
 ```powershell
 .\x64\tests\ScoreRoundTripTests.exe --check-io
