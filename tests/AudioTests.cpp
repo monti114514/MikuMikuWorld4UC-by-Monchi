@@ -1,4 +1,6 @@
 #include "AudioTrackUtils.h"
+#include "Application.h"
+#include "File.h"
 #include <cassert>
 #include <chrono>
 #include <filesystem>
@@ -7,6 +9,20 @@
 namespace fs = std::filesystem;
 using namespace MikuMikuWorld;
 using namespace MikuMikuWorld::AudioTrackUtils;
+
+namespace MikuMikuWorld
+{
+	ApplicationConfiguration::ApplicationConfiguration() {}
+	ApplicationConfiguration config;
+}
+
+ImU32 ImGui::ColorConvertFloat4ToU32(const ImVec4&) { return 0; }
+
+const std::string& Application::getAppDir()
+{
+	static const std::string path = "../../Depends/ffmpeg/bin/";
+	return path;
+}
 
 static void makeWav(const fs::path& file, ma_uint32 rate)
 {
@@ -30,6 +46,30 @@ static void checkDecode(const fs::path& path)
 		buffer.dispose();
 		assert(!buffer.isValid());
 	}
+}
+
+static void checkExport(const fs::path& dir, Score score)
+{
+	const auto chart = dir / L"譜面.json.gz";
+	const auto audio = fs::u8path(editedAudioFilename(score, chart.u8string()));
+	assert(audio.parent_path() == fs::absolute(dir) && audio.filename() == "source_edited.wav");
+	std::ofstream(audio) << "original";
+	score.audioTrack.clips.back().sourceFile = audio.u8string();
+	bool rejected = false;
+	try { editedAudioFilename(score, chart.u8string()); }
+	catch (const std::exception&) { rejected = true; }
+	assert(rejected && fs::file_size(audio) == 8);
+	score.audioTrack.clips.pop_back();
+
+	if (fs::exists(Application::getAppDir() + "ffmpeg.exe"))
+	{
+		IO::StagedFile edited(audio, true);
+		assert(exportEditedAudio(score, edited.path().u8string()).isOk());
+		assert(fs::file_size(audio) == 8);
+		edited.commit();
+		checkDecode(audio);
+	}
+	assert(fs::remove(audio));
 }
 
 int main(int argc, char** argv)
@@ -66,6 +106,7 @@ int main(int argc, char** argv)
 	clip.sourceFile = wav.u8string();
 	clip.timelineStartMs = 125;
 	score.audioTrack.clips = { clip, clip };
+	checkExport(dir, score);
 	assert(renderToBuffer(score, "", rendered).isOk());
 	assert(rendered.timelineStartMs == 125 && rendered.buffer.frameCount == 480);
 	assert(rendered.buffer.samples[0] == 200 && rendered.buffer.samples[1] == 400);

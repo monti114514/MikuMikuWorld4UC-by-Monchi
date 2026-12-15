@@ -52,7 +52,7 @@ cl /nologo /c /std:c++17 /utf-8 /permissive- /MD /O2 /Gy /EHsc /MP4 /UNDEBUG ^
   %src%\ApplicationConfiguration.cpp %src%\InputBinding.cpp %src%\NotesPreset.cpp %src%\jsonIO.cpp ^
   %context%\PasteData.cpp ..\..\tests\StorageTests.cpp ^
   %src%\Audio\Sound.cpp %src%\Audio\AudioTrack\AudioTrackRender.cpp %dep%\stb_vorbis\stb_vorbis.c ^
-  ..\..\tests\AudioTests.cpp ^
+  %src%\Audio\AudioTrack\AudioTrackExport.cpp ..\..\tests\AudioTests.cpp ^
   ..\..\tests\HistoryTests.cpp ..\..\tests\LocalizationTests.cpp ^
   ..\..\tests\PreviewTimingTests.cpp ..\..\tests\ScoreRoundTripTests.cpp
 if not "%errorlevel%"=="0" exit /b 1
@@ -60,7 +60,7 @@ if not "%errorlevel%"=="0" exit /b 1
 set "model=Tempo.obj Score.obj Note.obj MathUtils.obj"
 set "io=IO.obj File.obj Language.obj Localization.obj language.res %dep%\zlib\lib\zlibstatic.lib user32.lib ole32.lib comdlg32.lib"
 call :run HistoryTests %model% HistoryManager.obj AudioTrackUtils.obj || exit /b 1
-call :run AudioTests %model% %io% Sound.obj AudioTrackRender.obj stb_vorbis.obj || exit /b 1
+call :run AudioTests %model% %io% Sound.obj AudioTrackRender.obj AudioTrackExport.obj stb_vorbis.obj || exit /b 1
 call :run LocalizationTests %io% || exit /b 1
 call :run StorageTests %model% %io% ApplicationConfiguration.obj InputBinding.obj NotesPreset.obj jsonIO.obj PasteData.obj || exit /b 1
 call :run PreviewTimingTests %model% PreviewData.obj PreviewEngine.obj Sprite.obj || exit /b 1
