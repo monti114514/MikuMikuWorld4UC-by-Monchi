@@ -121,6 +121,37 @@ static std::string readBytes(const fs::path& path)
 	return { std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>() };
 }
 
+static void checkPairedExport(const fs::path& dir)
+{
+	const auto chartPath = dir / "level.json.gz";
+	const auto audioPath = dir / "audio.wav";
+	std::ofstream(chartPath) << "old-chart";
+	for (bool existing : { false, true })
+	{
+		if (existing)
+			std::ofstream(audioPath) << "old-audio";
+		std::ifstream lock(chartPath);
+		assert(lock);
+		IO::StagedFile chart(chartPath), audio(audioPath, true);
+		assert(audio.path().extension() == ".wav");
+		std::ofstream(chart.path()) << "new-chart";
+		std::ofstream(audio.path()) << "new-audio";
+		bool failed = false;
+		try { chart.commitWith(audio, existing); }
+		catch (const fs::filesystem_error&) { failed = true; }
+		assert(failed && audio.path().empty());
+		assert(readBytes(chartPath) == "old-chart");
+		assert(existing ? readBytes(audioPath) == "old-audio" : !fs::exists(audioPath));
+	}
+	IO::StagedFile chart(chartPath), audio(audioPath, true);
+	std::ofstream(chart.path()) << "new-chart";
+	std::ofstream(audio.path()) << "new-audio";
+	chart.commitWith(audio, true);
+	assert(readBytes(chartPath) == "new-chart" && readBytes(audioPath) == "new-audio");
+	fs::remove(chartPath);
+	fs::remove(audioPath);
+}
+
 static bool checkIoFailures(const fs::path& dir)
 {
 	bool passed = true;
@@ -277,6 +308,7 @@ int main()
 		return 1;
 	checkNativeFields(dir);
 	checkAutoSave(dir);
+	checkPairedExport(dir);
 	const bool passed = checkIoFailures(dir);
 	assert(fs::is_empty(dir));
 	// Base MMWS v1 predates the address table and all extension sections.

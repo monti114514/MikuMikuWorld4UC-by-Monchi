@@ -15,13 +15,16 @@ namespace IO
 {
 	namespace fs = std::filesystem;
 
-	StagedFile::StagedFile(const fs::path& destination) : target(fs::absolute(destination))
+	StagedFile::StagedFile(const fs::path& destination, bool preserveExtension)
+	    : target(fs::absolute(destination))
 	{
 		GUID id{};
 		wchar_t name[40]{};
 		if (FAILED(CoCreateGuid(&id)) || !StringFromGUID2(id, name, 40))
 			throw std::runtime_error("Cannot create temporary filename.");
 		temporary = target.parent_path() / (std::wstring(L".mmw-") + name + L".tmp");
+		if (preserveExtension)
+			temporary += target.extension();
 		HANDLE handle = CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
 		                            FILE_ATTRIBUTE_NORMAL, nullptr);
 		if (handle == INVALID_HANDLE_VALUE)
@@ -43,6 +46,41 @@ namespace IO
 			throw fs::filesystem_error("Cannot install completed file", target,
 			                           std::error_code(GetLastError(), std::system_category()));
 		temporary.clear();
+	}
+
+	void StagedFile::commitWith(StagedFile& companion, bool replaceCompanion)
+	{
+		// Publish the audio first. If the chart cannot be installed, restore its old audio.
+		std::unique_ptr<StagedFile> backup;
+		if (replaceCompanion && fs::exists(companion.target))
+		{
+			backup = std::make_unique<StagedFile>(companion.target);
+			fs::copy_file(companion.target, backup->path(), fs::copy_options::overwrite_existing);
+		}
+		companion.commit(backup != nullptr);
+		try
+		{
+			commit();
+		}
+		catch (...)
+		{
+			if (backup)
+			{
+				try
+				{
+					backup->commit();
+				}
+				catch (...)
+				{
+					auto recovery = std::move(backup->temporary);
+					backup->temporary.clear();
+					throw std::runtime_error("Could not restore previous audio. Backup: " + recovery.u8string());
+				}
+			}
+			else
+				fs::remove(companion.target);
+			throw;
+		}
 	}
 
 	void writeFile(const fs::path& path, const std::function<void(std::ostream&)>& write,

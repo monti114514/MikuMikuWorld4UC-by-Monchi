@@ -274,20 +274,21 @@ namespace MikuMikuWorld
 
 			try
 			{
-				if (format == SerializeFormat::LvlDataFormat &&
-				    AudioTrackUtils::hasAudioTrackEdits(score))
+				if (format == SerializeFormat::LvlDataFormat && AudioTrackUtils::hasAudioTrackEdits(score))
 				{
 					score.metadata.musicOffset =
 					    AudioTrackUtils::getRenderedTimelineStartMs(score, score.metadata.musicOffset);
-				}
-				serializer->serialize(score, filename);
-				if (format == SerializeFormat::LvlDataFormat &&
-				    AudioTrackUtils::hasAudioTrackEdits(score))
-				{
-					std::string editedAudioFilename;
-					Result audioResult = AudioTrackUtils::exportEditedAudio(
-					    score, score.metadata.musicFile, IO::File::getFilepath(filename),
-					    editedAudioFilename);
+					const auto audioPath = AudioTrackUtils::editedAudioFilename(score, filename);
+					const bool overwrite = std::filesystem::exists(std::filesystem::u8path(audioPath));
+					if (overwrite &&
+					    IO::messageBox(APP_NAME, std::string(getString("confirm_replace_file")) + "\n" + audioPath,
+					                   IO::MessageBoxButtons::YesNo, IO::MessageBoxIcon::Warning,
+					                   Application::windowState.windowHandle) != IO::MessageBoxResult::Yes)
+						return SerializeResult::Cancel;
+					IO::StagedFile chart(std::filesystem::u8path(filename));
+					IO::StagedFile audio(std::filesystem::u8path(audioPath), true);
+					serializer->serialize(score, chart.path().u8string());
+					Result audioResult = AudioTrackUtils::exportEditedAudio(score, audio.path().u8string());
 					if (!audioResult.isOk())
 					{
 						errorMessage = IO::formatString("%s\n%s: %s",
@@ -296,7 +297,10 @@ namespace MikuMikuWorld
 						                                audioResult.getMessage().c_str());
 						return SerializeResult::Error;
 					}
+					chart.commitWith(audio, overwrite);
 				}
+				else
+					serializer->serialize(score, filename);
 				serializer.reset();
 				return SerializeResult::SerializeSuccess;
 			}

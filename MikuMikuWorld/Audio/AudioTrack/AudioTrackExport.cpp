@@ -88,29 +88,6 @@ namespace MikuMikuWorld::AudioTrackUtils
 			return Result::Ok();
 		}
 
-		fs::path makeTemporaryWavPath()
-		{
-			wchar_t tempDirectory[MAX_PATH]{};
-			if (GetTempPathW(MAX_PATH, tempDirectory) == 0)
-			{
-				std::error_code ec;
-				fs::path fallback = fs::temp_directory_path(ec);
-				if (!ec)
-					return fallback / "__mmw4uc_audio_edit_temp.wav";
-				return fs::path("__mmw4uc_audio_edit_temp.wav");
-			}
-
-			wchar_t tempFilename[MAX_PATH]{};
-			if (GetTempFileNameW(tempDirectory, L"mmw", 0, tempFilename) == 0)
-				return fs::path(tempDirectory) / "__mmw4uc_audio_edit_temp.wav";
-
-			fs::path path(tempFilename);
-			std::error_code ec;
-			fs::remove(path, ec);
-			path.replace_extension(L".wav");
-			return path;
-		}
-
 		Result writeTempWav(const Audio::SoundBuffer& buffer, const fs::path& filename)
 		{
 			if (!buffer.isValid())
@@ -122,11 +99,14 @@ namespace MikuMikuWorld::AudioTrackUtils
 				              IO::formatString("Failed to write temporary wav file: %s",
 				                               IO::wideStringToMb(filename.wstring()).c_str()));
 
+			stream.exceptions(std::ios::failbit | std::ios::badbit);
 			const uint16_t bitsPerSample = 16;
 			const uint16_t blockAlign = static_cast<uint16_t>(buffer.channelCount * bitsPerSample / 8);
 			const uint32_t byteRate = buffer.sampleRate * blockAlign;
-			const uint32_t dataSize =
-			    static_cast<uint32_t>(buffer.frameCount * buffer.channelCount * sizeof(int16_t));
+			if (!buffer.channelCount ||
+			    buffer.frameCount > (UINT32_MAX - 36) / sizeof(int16_t) / buffer.channelCount)
+				return Result(ResultStatus::Error, "Edited audio exceeds the WAV file size limit.");
+			const auto dataSize = static_cast<uint32_t>(buffer.frameCount * blockAlign);
 
 			stream.write("RIFF", 4);
 			writeU32(stream, 36 + dataSize);
@@ -142,6 +122,7 @@ namespace MikuMikuWorld::AudioTrackUtils
 			stream.write("data", 4);
 			writeU32(stream, dataSize);
 			stream.write(reinterpret_cast<const char*>(buffer.samples.get()), dataSize);
+			stream.close();
 			return Result::Ok();
 		}
 
@@ -168,15 +149,9 @@ namespace MikuMikuWorld::AudioTrackUtils
 		}
 	}
 
-	Result exportEditedAudio(const Score& score, const std::string& fallbackSourceFile,
-	                         const std::string& outputDirectory, std::string& outputFilename)
+	std::string editedAudioFilename(const Score& score, const std::string& chartFilename)
 	{
-		RenderedAudio rendered;
-		Result renderResult = renderToBuffer(score, fallbackSourceFile, rendered, true);
-		if (!renderResult.isOk())
-			return renderResult;
-
-		std::string sourceFile = fallbackSourceFile;
+		std::string sourceFile = score.metadata.musicFile;
 		for (const AudioClip& clip : score.audioTrack.clips)
 		{
 			if (!clip.sourceFile.empty())
@@ -186,19 +161,30 @@ namespace MikuMikuWorld::AudioTrackUtils
 			}
 		}
 
-		const fs::path outputDirectoryPath =
-		    outputDirectory.empty() ? fs::current_path() : fs::path(IO::mbToWideStr(outputDirectory));
-		std::error_code ec;
-		fs::create_directories(outputDirectoryPath, ec);
-		if (ec)
-			return Result(ResultStatus::Error,
-			              IO::formatString("Failed to create output directory: %s",
-			                               pathToUtf8(outputDirectoryPath).c_str()));
+		const auto chart = fs::absolute(fs::u8path(chartFilename));
+		const auto audio = makeEditedAudioPath(sourceFile, chart.parent_path());
+		auto protectSource = [&](const std::string& file) {
+			if (file.empty())
+				return;
+			const auto source = fs::u8path(file);
+			if (fs::exists(source) && ((fs::exists(audio) && fs::equivalent(source, audio)) ||
+			                           (fs::exists(chart) && fs::equivalent(source, chart))))
+				throw std::runtime_error("Export would overwrite an audio source: " + file);
+		};
+		protectSource(score.metadata.musicFile);
+		for (const auto& clip : score.audioTrack.clips)
+			protectSource(clip.sourceFile);
+		return pathToUtf8(audio);
+	}
 
-		const fs::path outputPath = makeEditedAudioPath(sourceFile, outputDirectoryPath);
-		outputFilename = pathToUtf8(outputPath);
-		const fs::path tempWavPath = makeTemporaryWavPath();
-		Result wavResult = writeTempWav(rendered.buffer, tempWavPath);
+	Result exportEditedAudio(const Score& score, const std::string& outputFilename)
+	{
+		RenderedAudio rendered;
+		Result renderResult = renderToBuffer(score, score.metadata.musicFile, rendered, true);
+		if (!renderResult.isOk())
+			return renderResult;
+		IO::StagedFile wav(fs::temp_directory_path() / "edited.wav", true);
+		Result wavResult = writeTempWav(rendered.buffer, wav.path());
 		if (!wavResult.isOk())
 			return wavResult;
 
@@ -208,11 +194,11 @@ namespace MikuMikuWorld::AudioTrackUtils
 			              "ffmpeg.exe was not found. Place it next to the application or in tools.");
 
 		const std::string command = quoteArgument(ffmpeg) + " -y -hide_banner -loglevel error -i " +
-		                            quoteArgument(pathToUtf8(tempWavPath)) + " " +
+		                            quoteArgument(pathToUtf8(wav.path())) + " " +
 		                            quoteArgument(outputFilename);
 		Result ffmpegResult = runProcess(command);
-		std::error_code removeError;
-		fs::remove(tempWavPath, removeError);
+		if (ffmpegResult.isOk() && fs::file_size(fs::u8path(outputFilename)) == 0)
+			return Result(ResultStatus::Error, "The encoded audio is empty.");
 		return ffmpegResult;
 	}
 }

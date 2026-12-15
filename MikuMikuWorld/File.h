@@ -13,12 +13,13 @@ namespace IO
 	class StagedFile
 	{
 	public:
-		explicit StagedFile(const std::filesystem::path& destination);
+		explicit StagedFile(const std::filesystem::path& destination, bool preserveExtension = false);
 		~StagedFile();
 		StagedFile(const StagedFile&) = delete;
 		StagedFile& operator=(const StagedFile&) = delete;
 		const std::filesystem::path& path() const { return temporary; }
 		void commit(bool overwrite = true);
+		void commitWith(StagedFile& companion, bool replaceCompanion);
 
 	private:
 		std::filesystem::path target, temporary;

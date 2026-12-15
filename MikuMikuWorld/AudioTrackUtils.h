@@ -28,6 +28,6 @@ namespace MikuMikuWorld::AudioTrackUtils
 	                      RenderedAudio& output, bool ignoreEditorMute = false);
 	Result refreshPlaybackAudio(MikuMikuWorld::ScoreContext& context);
 	void syncMusicOffsetFromAudioTrack(MikuMikuWorld::ScoreContext& context);
-	Result exportEditedAudio(const Score& score, const std::string& fallbackSourceFile,
-	                         const std::string& outputDirectory, std::string& outputFilename);
+	std::string editedAudioFilename(const Score& score, const std::string& chartFilename);
+	Result exportEditedAudio(const Score& score, const std::string& outputFilename);
 }
