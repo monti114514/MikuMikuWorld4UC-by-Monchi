@@ -48,6 +48,8 @@ end
 
 task "build:installer" do
   puts "Building installer"
+  sh "powershell.exe", "-NoProfile", "-NonInteractive", "-File", "scripts/Build-UninstallList.ps1",
+     "-Source", "build/MikuMikuWorld", "-Output", "x64/uninstall-files.nsh"
   installer = File.read("./installerBase.nsi")
   File.write(
     "./installer.nsi",

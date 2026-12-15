@@ -55,7 +55,6 @@ Var StartMenuFolder
 ; Uninstaller Pages
 !insertmacro MUI_UNPAGE_WELCOME
 !insertmacro MUI_UNPAGE_CONFIRM
-!insertmacro MUI_UNPAGE_DIRECTORY
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_UNPAGE_FINISH
 
@@ -97,13 +96,21 @@ SectionEnd
 ;-------------------------------------------------------------------------------
 ; Uninstaller Sections
 Section "Uninstall"
-	RMDir /r "$INSTDIR"
+  !include "x64\uninstall-files.nsh"
   Delete "$INSTDIR\Uninstall.exe"
+  RMDir "$INSTDIR"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\mmw4uc"
   DeleteRegKey HKCU "Software\Classes\.usc"
   DeleteRegKey HKCU "Software\Classes\MikuMikuWorld.usc"
   DeleteRegKey HKCU "Software\Classes\.unchmmws"
   DeleteRegKey HKCU "Software\Classes\MikuMikuWorld.unchmmws"
 
-  RMDir /r "$SMPROGRAMS\$StartMenuFolder"
+  ReadRegStr $StartMenuFolder HKCU "Software\mmw4uc" "Start Menu Folder"
+  StrCpy $0 $StartMenuFolder 1
+  ${If} $StartMenuFolder != ""
+  ${AndIf} $0 != ">"
+    Delete "$SMPROGRAMS\$StartMenuFolder\MikuMikuWorld for UntitledCharts.lnk"
+    Delete "$SMPROGRAMS\$StartMenuFolder\Uninstall.lnk"
+    RMDir "$SMPROGRAMS\$StartMenuFolder"
+  ${EndIf}
 SectionEnd
