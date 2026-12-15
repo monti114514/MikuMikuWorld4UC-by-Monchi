@@ -972,6 +972,8 @@ namespace MikuMikuWorld
 		minNoteYDistance = INT_MAX;
 		for (auto& [id, note] : context.score.notes)
 		{
+			if (note.isHold())
+				continue;
 			const bool layerHidden = context.score.layers.at(note.layer).hidden;
 			if (!isNoteVisible(note) || (layerHidden && !context.showAllLayers))
 				continue;
@@ -1006,10 +1008,18 @@ namespace MikuMikuWorld
 			}
 		}
 
+		const bool mouseHeld = ImGui::IsMouseDown(ImGuiMouseButton_Left);
 		for (auto& [id, hold] : context.score.holdNotes)
 		{
 			Note& start = context.score.notes.at(hold.start.ID);
 			Note& end = context.score.notes.at(hold.end);
+
+			// Keep holds spanning the viewport. A drag can temporarily move
+			// intermediate points beyond the endpoints.
+			if (!mouseHeld && start.tick <= end.tick &&
+			    (getNoteYPosFromTick(end.tick) < 0 ||
+			     getNoteYPosFromTick(start.tick) > size.y + position.y + 100))
+				continue;
 
 			const bool startLayerHidden = context.score.layers.at(start.layer).hidden;
 			const bool endLayerHidden = context.score.layers.at(end.layer).hidden;
@@ -1970,14 +1980,28 @@ namespace MikuMikuWorld
 		float endX2 = laneToPosition(n2.lane + n2.width + offsetLane);
 		float endY = getNoteYPosFromTick(n2.tick + offsetTick);
 
+		const float visibleEnd = size.y + position.y + 100;
+		if (std::max(startY, endY) < 0 || std::min(startY, endY) > visibleEnd)
+			return;
+
 		int left = spr.getX() + holdCutoffX;
 		int right = spr.getX() + spr.getWidth() - holdCutoffX;
 
 		auto easeFunc = getEaseFunction(ease);
 		float steps = std::max(5.0f, std::ceilf(abs((endY - startY)) / 10));
-		for (int y = 0; y < steps; ++y)
+		// Retain the original subdivision grid and easing at both clip edges.
+		int firstStep = 0;
+		int lastStep = static_cast<int>(steps);
+		if (endY != startY)
 		{
-			Color inactiveTint = tint * otherLayerTint;
+			const float a = -startY * steps / (endY - startY);
+			const float b = (visibleEnd - startY) * steps / (endY - startY);
+			firstStep = static_cast<int>(std::max(0.0f, std::floor(std::min(a, b)) - 1));
+			lastStep = static_cast<int>(std::min(steps, std::ceil(std::max(a, b)) + 1));
+		}
+		const Color inactiveTint = tint * otherLayerTint;
+		for (int y = firstStep; y < lastStep; ++y)
+		{
 			const float percent1 = y / steps;
 			const float percent2 = (y + 1) / steps;
 
@@ -1991,13 +2015,6 @@ namespace MikuMikuWorld
 			int z = (selectedLayer == -1 || ((y < steps / 2) ? n1 : n2).layer == selectedLayer)
 			            ? (int)ZIndex::zCount
 			            : 0;
-
-			if (y2 <= 0)
-				continue;
-
-			// rest of hold no longer visible
-			if (y1 > size.y + size.y + position.y + 100)
-				break;
 
 			Color localTint =
 			    selectedLayer == -1

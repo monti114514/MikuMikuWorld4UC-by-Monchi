@@ -307,47 +307,15 @@ namespace MikuMikuWorld
 			const auto ease = getEaseFunction(segment.ease);
 			float startLeft = segment.headLeft, startRight = segment.headRight, endLeft = segment.tailLeft, endRight = segment.tailRight;
 
-			double start_y = Engine::approach(start_stm - noteDuration, start_stm, current_stm);
-			double end_y = Engine::approach(segment.tailTime - noteDuration, segment.tailTime, current_stm);
-
-			int steps = 10;
-			if (segment.ease == EaseType::Linear)
-			{
-				double mid_travel = (start_y + end_y) / 2.0;
-				double perspective_factor = std::pow(std::max(0.1, mid_travel), 0.8);
-				double x_diff_max = std::max(std::abs(startLeft - endLeft), std::abs(startRight - endRight));
-
-				double t_frac_start = unlerpD(segment.startTime, segment.endTime, start_time);
-				double t_frac_end = 1.0;
-				double x_diff = (x_diff_max * 2.5 / perspective_factor) * std::abs(t_frac_end - t_frac_start);
-				double curve_change_scale = std::pow(x_diff, 0.8);
-				steps = std::max(1, static_cast<int>(std::ceil(curve_change_scale * 10.0)));
-			}
-			else
-			{
-				double pos_offset = 0.0;
-				double ref_start_lane = std::abs(startLeft - endLeft) > std::abs(startRight - endRight) ? startLeft : startRight;
-				double ref_end_lane = std::abs(startLeft - endLeft) > std::abs(startRight - endRight) ? endLeft : endRight;
-
-				double t_frac_start = unlerpD(segment.startTime, segment.endTime, start_time);
-				double t_frac_end = 1.0;
-
-				double pos_offset_this_side = 0.0;
-				for (double r : {0.25, 0.75}) {
-					double time_frac = lerpD(t_frac_start, t_frac_end, r);
-					double interp_frac = ease(0.0f, 1.0f, (float)time_frac);
-					double y = lerpD(start_y, end_y, r);
-					double lane = lerpD(ref_start_lane, ref_end_lane, interp_frac);
-					double ref_pos = lerpD(ref_start_lane, ref_end_lane, r);
-					double screen_offset = std::abs(lane - ref_pos);
-					double compensation_factor = std::pow(std::max(0.1, y), 0.8);
-					pos_offset_this_side += screen_offset / compensation_factor;
-				}
-				pos_offset = pos_offset_this_side * std::pow(std::abs(t_frac_end - t_frac_start), 0.7);
-				double curve_change_scale = std::pow(pos_offset, 0.4) * 2.0;
-				steps = std::max(1, static_cast<int>(std::ceil(curve_change_scale * 10.0)));
-			}
-			steps = std::clamp(steps, 1, 200);
+			// Only the clipped portion contributes to the projected curve.
+			const double firstStm = lerpD(start_stm, segment.tailTime, p_min);
+			const double lastStm = lerpD(start_stm, segment.tailTime, p_max);
+			double stepTop = Engine::approach(firstStm - noteDuration, firstStm, current_stm);
+			const double lastY = Engine::approach(lastStm - noteDuration, lastStm, current_stm);
+			const double timeFraction = (p_max - p_min) *
+			    unlerpD(segment.endTime, segment.startTime, start_time);
+			const double laneSpan = std::max(std::abs(startLeft - endLeft), std::abs(startRight - endRight));
+			const int steps = Engine::holdCurveSteps(segment.ease, laneSpan, timeFraction, stepTop, lastY);
 
 			if (isSegmentActivated && context.score.holdNotes.at(holdStart.ID).startType == HoldNoteType::Normal)
 			{
@@ -378,9 +346,6 @@ namespace MikuMikuWorld
 
 			double from_percentage = 0;
 
-			double stepStart_stm = lerpD(start_stm, segment.tailTime, p_min);
-			double stepTop = Engine::approach(stepStart_stm - noteDuration, stepStart_stm, current_stm);
-
 			double stepStart_time = lerpD(start_time, segment.endTime, p_min);
 			double stepStart_timeFrac = unlerpD(segment.startTime, segment.endTime, stepStart_time);
 
@@ -389,6 +354,8 @@ namespace MikuMikuWorld
 			int zIndex = Engine::getZIndex(segment.isGuide ? SpriteLayer::GUIDE_PATH : SpriteLayer::HOLD_PATH, holdStartCenter, segment.activeTime / total_tm);
 			zIndex += getConnectorLayerZOffset(segment.stepLayer);
 
+			float stepStartLeft = ease(startLeft, endLeft, (float)stepStart_timeFrac);
+			float stepStartRight = ease(startRight, endRight, (float)stepStart_timeFrac);
 			for (int i = 0; i < steps; i++)
 			{
 				double to_p = lerpD(p_min, p_max, (double)(i + 1) / steps);
@@ -399,9 +366,7 @@ namespace MikuMikuWorld
 				double stepEnd_time = lerpD(start_time, segment.endTime, to_p);
 				double stepEnd_timeFrac = unlerpD(segment.startTime, segment.endTime, stepEnd_time);
 
-				float stepStartLeft = ease(startLeft, endLeft, (float)stepStart_timeFrac);
 				float stepEndLeft = ease(startLeft, endLeft, (float)stepEnd_timeFrac);
-				float stepStartRight = ease(startRight, endRight, (float)stepStart_timeFrac);
 				float stepEndRight = ease(startRight, endRight, (float)stepEnd_timeFrac);
 
 				float q_leftStart = stepStartLeft;
@@ -482,7 +447,8 @@ namespace MikuMikuWorld
 				}
 
 				stepTop = stepBottom;
-				stepStart_timeFrac = stepEnd_timeFrac;
+				stepStartLeft = stepEndLeft;
+				stepStartRight = stepEndRight;
 			}
 		}
 	}

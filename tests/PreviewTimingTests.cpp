@@ -113,8 +113,44 @@ static void testSimultaneousNotes()
 	assert(line.rightTime == -2 * data.currentTime);
 }
 
+static void testHoldCurveAccuracy()
+{
+	// Measure each projected edge against the analytic curve at equal screen Y.
+	constexpr double laneWidth = STAGE_TARGET_WIDTH * STAGE_WIDTH_RATIO;
+	assert(holdCurveSteps(EaseType::Linear, 0, 1, 1, 0.1) == 1);
+	assert(holdCurveSteps(EaseType::Linear, 3, 1, 0.1, 0.101) < 5);
+	for (auto type : { EaseType::Linear, EaseType::EaseIn, EaseType::EaseOut,
+	                   EaseType::EaseInOut, EaseType::EaseOutIn })
+	{
+		const auto ease = getEaseFunction(type);
+		for (double end : { 0.001, 0.05, 0.5, 1.0 })
+		for (double length : { 0.05, 0.6, 1.0 })
+		for (double direction : { -1.0, 1.0 })
+		{
+			auto y = [&](double t) {
+				return approachProgress(1 - end * (direction > 0 ? t : 1 - t));
+			};
+			auto x = [&](double t) {
+				return laneWidth * y(t) * ease(-5, 5, static_cast<float>(1 - length + t * length));
+			};
+			const int steps = holdCurveSteps(type, 10, length, y(0), y(1));
+			for (int i = 0; i < steps; ++i)
+			{
+				const double a = double(i) / steps, b = double(i + 1) / steps;
+				for (double r : { 0.25, 0.5, 0.75 })
+				{
+					const double t = lerpD(a, b, r);
+					const double chord = lerpD(x(a), x(b), unlerpD(y(a), y(b), y(t)));
+					assert(std::abs(chord - x(t)) < 0.36);
+				}
+			}
+		}
+	}
+}
+
 int main()
 {
+	testHoldCurveAccuracy();
 	testStoppedGuide();
 	testTempoChanges();
 	testSimultaneousNotes();

@@ -2,6 +2,7 @@
 #include "../Constants.h"
 #include "../Tempo.h"
 #include <algorithm>
+#include <cmath>
 #include <iterator>
 #include <vector>
 
@@ -127,6 +128,26 @@ namespace MikuMikuWorld::Engine
 	double LayerHiSpeedCache::scaledTimeAt(float songTime) const
 	{
 		return nodeAtTime(songTime).scaledTimeAt(songTime);
+	}
+
+	int holdCurveSteps(EaseType ease, double laneSpan, double timeFraction, double y0, double y1)
+	{
+		if (laneSpan == 0 || timeFraction == 0)
+			return 1;
+
+		// Bound horizontal chord error at the stage's reference resolution.
+		// Quadratic eases have slope <= 2 and second derivative bounded by 4.
+		// With exponential depth, interpolating projected endpoints also adds
+		// at most the lane change times |log(y1/y0)| / 4 before scaling.
+		const double slope = ease == EaseType::Linear ? 1.0 : 2.0;
+		const double curvature = ease == EaseType::Linear ? 0.0 :
+		    (ease == EaseType::EaseIn || ease == EaseType::EaseOut ? 2.0 : 4.0);
+		const double perspective = slope * std::abs(std::log(y1 / y0)) * timeFraction / 4;
+		const double bending = curvature * timeFraction * timeFraction / 8;
+		const double pixels = STAGE_TARGET_WIDTH * STAGE_WIDTH_RATIO * std::max(y0, y1) * laneSpan;
+		constexpr double tolerance = 0.35;
+		const double steps = std::sqrt(pixels * (perspective + bending) / tolerance);
+		return static_cast<int>(std::clamp(std::ceil(steps), 1.0, 200.0));
 	}
 
 	std::array<DirectX::XMFLOAT4, 4> quadvPos(float left, float right, float top, float bottom)

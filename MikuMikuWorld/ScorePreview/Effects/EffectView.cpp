@@ -208,21 +208,17 @@ namespace MikuMikuWorld::Effect
 		for (auto it = context.score.notes.begin(); it != context.score.notes.end(); it++)
 		{
 			const auto& [id, note] = *it;
-			if (isNoteEffectPlayed(id))
-				continue;
-			if (isNoteEffectSuppressed(note, context))
-				continue;
-
-			bool isMidHold = false;
-			if (note.getType() == NoteType::Hold)
+			const float noteTime = data.timing.timeAt(note.tick);
+			if (!isWithinRange(currentTime, noteTime - 0.02f, noteTime + 0.04f))
 			{
+				if (note.getType() != NoteType::Hold || currentTick < note.tick)
+					continue;
 				const HoldNote& hold = context.score.holdNotes.at(note.ID);
-				const Note& end = context.score.notes.at(hold.end);
-				isMidHold = !hold.isGuide() && isWithinRange(currentTick, note.tick, end.tick);
+				if (hold.isGuide() || currentTick > context.score.notes.at(hold.end).tick)
+					continue;
 			}
 
-			const float noteTime = data.timing.timeAt(note.tick);
-			if (isMidHold || isWithinRange(currentTime, noteTime - 0.02f, noteTime + 0.04f))
+			if (!isNoteEffectPlayed(id) && !isNoteEffectSuppressed(note, context))
 			{
 				addNoteEffects(note, context, noteTime);
 				playedEffectsNoteIds.insert(id);

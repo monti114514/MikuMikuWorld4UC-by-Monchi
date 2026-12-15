@@ -65,6 +65,8 @@ namespace MikuMikuWorld::Engine
 	std::array<DirectX::XMFLOAT4, 4> perspectiveQuadvPos(float leftStart, float leftStop, float rightStart, float rightStop, float top, float bottom);
 	std::array<DirectX::XMFLOAT4, 4> quadUV(const Sprite& sprite, const Texture& texture);
 
+	int holdCurveSteps(EaseType ease, double laneSpan, double timeFraction, double y0, double y1);
+
 	static inline float getNoteDuration(float noteSpeed)
 	{
 		return lerpD(0.35, 4.0, std::pow(unlerpD(12, 1, noteSpeed), 1.31));
