@@ -10,7 +10,7 @@ using namespace IO;
 
 namespace MikuMikuWorld
 {
-	int ChannelProvider::generateChannel(int startTick, int endTick)
+	int ChannelProvider::tryGenerateChannel(int startTick, int endTick)
 	{
 		for (auto& it : channels)
 		{
@@ -23,12 +23,12 @@ namespace MikuMikuWorld
 			}
 		}
 
-		throw std::runtime_error("SUS supports at most 36 overlapping slides or guides per type.");
+		return -1;
 	}
 
 	void ChannelProvider::clear()
 	{
-		for (int i = 0; i < 36; ++i)
+		for (int i = 0; i < capacity; ++i)
 			channels[i] = TickRange{ 0, 0 };
 	}
 
@@ -69,7 +69,9 @@ namespace MikuMikuWorld
 		{
 			int startTick = slide.begin()->tick;
 			int endTick = slide.rbegin()->tick;
-			int channel = channelProvider.generateChannel(startTick, endTick);
+			int channel = channelProvider.tryGenerateChannel(startTick, endTick);
+			if (channel < 0)
+				throw std::runtime_error("SUS supports at most 36 overlapping slides or guides per type.");
 
 			char buf[10]{};
 			std::string chStr(tostringBaseN(buf, channel, 36));

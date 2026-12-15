@@ -19,7 +19,8 @@ namespace MikuMikuWorld
 	  public:
 		ChannelProvider() { clear(); }
 
-		int generateChannel(int startTick, int endTick);
+		static constexpr int capacity = 36;
+		int tryGenerateChannel(int startTick, int endTick);
 		void clear();
 	};
 

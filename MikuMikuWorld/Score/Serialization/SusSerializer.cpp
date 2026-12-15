@@ -125,6 +125,20 @@ namespace MikuMikuWorld
 			}
 			return true;
 		}
+
+		std::vector<const HoldNote*> exportableHolds(const Score& score, int laneOffset)
+		{
+			std::vector<const HoldNote*> holds;
+			holds.reserve(score.holdNotes.size());
+			for (const auto& [_, hold] : score.holdNotes)
+				if (isSusHoldExportable(score, hold, laneOffset))
+					holds.push_back(&hold);
+
+			std::sort(holds.begin(), holds.end(), [&score](const HoldNote* a, const HoldNote* b) {
+				return score.notes.at(a->start.ID).tick < score.notes.at(b->start.ID).tick;
+			});
+			return holds;
+		}
 	}
 
 	bool SusCompatibilityReport::hasWarnings() const
@@ -247,6 +261,20 @@ namespace MikuMikuWorld
 			}
 		}
 
+		if (score.holdNotes.size() > ChannelProvider::capacity)
+		{
+			ChannelProvider slides, guides;
+			for (const auto* hold : exportableHolds(score, laneOffset))
+			{
+				auto& channels = hold->isGuide() ? guides : slides;
+				if (channels.tryGenerateChannel(score.notes.at(hold->start.ID).tick,
+				                                score.notes.at(hold->end).tick) < 0)
+				{
+					addError(report, "sus_issue_channel_capacity");
+					break;
+				}
+			}
+		}
 		return report;
 	}
 
@@ -716,21 +744,9 @@ namespace MikuMikuWorld
 		    If one of those notes or the guide is critical however, it will cause all the notes with
 		   the same key to be critical.
 		*/
-		std::vector<HoldNote> exportHolds;
-		exportHolds.reserve(score.holdNotes.size());
-
-		for (const auto& [_, hold] : score.holdNotes)
+		for (const auto* exported : exportableHolds(score, offset))
 		{
-			if (isSusHoldExportable(score, hold, offset))
-				exportHolds.emplace_back(hold);
-		}
-
-		std::sort(exportHolds.begin(), exportHolds.end(),
-		          [&score](const HoldNote& a, const HoldNote& b)
-		          { return score.notes.at(a.start.ID).tick < score.notes.at(b.start.ID).tick; });
-
-		for (const auto& hold : exportHolds)
-		{
+			const HoldNote& hold = *exported;
 			std::vector<SUSNote> slide;
 			slide.reserve(hold.steps.size() + 2);
 

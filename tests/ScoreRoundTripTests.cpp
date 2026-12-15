@@ -263,6 +263,7 @@ static bool checkIoFailures(const fs::path& dir)
 		hold.end = tail.ID;
 		if (i == 35)
 		{
+			assert(!sus.getCompatibilityReport(dense).hasErrors());
 			sus.serialize(dense, densePath.string());
 			assert(fs::file_size(densePath) > 0);
 			fs::remove(densePath);
@@ -278,6 +279,17 @@ static bool checkIoFailures(const fs::path& dir)
 		std::cout << "Unhandled by controller: " << message << '\n';
 	}
 	check(reported, "report exhausted SUS channels", densePath);
+	assert(sus.getCompatibilityReport(dense).hasErrors());
+	auto& one = dense.holdNotes.begin()->second;
+	one.startType = HoldNoteType::Guide;
+	assert(!sus.getCompatibilityReport(dense).hasErrors());
+	for (auto& [_, hold] : dense.holdNotes)
+		hold.startType = HoldNoteType::Guide;
+	assert(sus.getCompatibilityReport(dense).hasErrors());
+	dense.notes.at(one.start.ID).tick = 1440;
+	dense.notes.at(one.end).tick = 1920;
+	assert(!sus.getCompatibilityReport(dense).hasErrors());
+	sus.serialize(dense, densePath.string());
 	fs::remove(densePath);
 	return passed;
 }

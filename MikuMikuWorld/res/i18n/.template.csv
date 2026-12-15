@@ -417,5 +417,6 @@ sus_issue_invalid_width_range,Note width is outside the SUS range
 sus_issue_reserved_event_lane,Some notes are placed where NextRUSH+ interprets them as Skill or FEVER
 sus_issue_guide_color,Guide colors are not fully saved in SUS
 sus_issue_hold_fade,Unsupported hold fade settings
+sus_issue_channel_capacity,SUS supports up to 36 overlapping holds and 36 overlapping guides
 sus_issue_hold_step_layer,Hold Step Layer is not saved in SUS
 sus_issue_hold_ease,Unsupported hold easing settings
