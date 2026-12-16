@@ -54,7 +54,7 @@ using namespace IO;
 		}
 
 		if (edit)
-			pushHistory("Change step type", prev, score);
+			pushHistory("Change step type", std::move(prev));
 	}
 
 	void ScoreContext::setFlick(FlickType flick)
@@ -90,7 +90,7 @@ using namespace IO;
 		}
 
 		if (edit)
-			pushHistory("Change flick", prev, score);
+			pushHistory("Change flick", std::move(prev));
 	}
 
 	void ScoreContext::setEase(EaseType ease)
@@ -138,7 +138,7 @@ using namespace IO;
 		}
 
 		if (edit)
-			pushHistory("Change ease", prev, score);
+			pushHistory("Change ease", std::move(prev));
 	}
 
 	void ScoreContext::setHoldType(HoldNoteType hold)
@@ -184,7 +184,7 @@ using namespace IO;
 		}
 
 		if (edit)
-			pushHistory("Change hold", prev, score);
+			pushHistory("Change hold", std::move(prev));
 	}
 
 	void ScoreContext::setFadeType(FadeType fade)
@@ -212,7 +212,7 @@ using namespace IO;
 		}
 
 		if (edit)
-			pushHistory("Change fade", prev, score);
+			pushHistory("Change fade", std::move(prev));
 	}
 
 	void ScoreContext::setGuideColor(GuideColor color)
@@ -252,7 +252,7 @@ using namespace IO;
 		}
 
 		if (edit)
-			pushHistory("Change guide", prev, score);
+			pushHistory("Change guide", std::move(prev));
 	}
 
 	void ScoreContext::setLayer(int layer)
@@ -273,7 +273,7 @@ using namespace IO;
 		}
 
 		if (edit)
-			pushHistory("Change layer", prev, score);
+			pushHistory("Change layer", std::move(prev));
 	}
 
 	void ScoreContext::toggleCriticals()
@@ -331,7 +331,7 @@ using namespace IO;
 				score.notes.at(step.ID).critical = critical;
 		}
 
-		pushHistory("Change critical note", prev, score);
+		pushHistory("Change critical note", std::move(prev));
 	}
 
 	void ScoreContext::toggleFriction()
@@ -375,7 +375,7 @@ using namespace IO;
 		}
 
 		if (edit)
-			pushHistory("Change trace notes", prev, score);
+			pushHistory("Change trace notes", std::move(prev));
 	}
 
 	void ScoreContext::toggleDummy()
@@ -393,7 +393,7 @@ using namespace IO;
 		}
 
 		if (edit)
-			pushHistory("Change dummy note", prev, score);
+			pushHistory("Change dummy note", std::move(prev));
 	}
 
 	void ScoreContext::deleteSelection()
@@ -481,7 +481,7 @@ using namespace IO;
 			score.fever.startTick = score.fever.endTick = -1;
 
 		clearSelection();
-		pushHistory("Delete notes", prev, score);
+		pushHistory("Delete notes", std::move(prev));
 	}
 
 	void ScoreContext::flipSelection()
@@ -501,7 +501,7 @@ using namespace IO;
 				note.flick = FlickType::Left;
 		}
 
-		pushHistory("Flip notes", prev, score);
+		pushHistory("Flip notes", std::move(prev));
 	}
 
 	void ScoreContext::cutSelection()
@@ -792,7 +792,7 @@ using namespace IO;
 		selectedMetaEvents.insert(pastedMetaEvents.begin(), pastedMetaEvents.end());
 
 		pasteData.pasting = false;
-		pushHistory("Paste notes", prev, score);
+		pushHistory("Paste notes", std::move(prev));
 	}
 
 	void ScoreContext::paste(bool flip)
@@ -883,7 +883,7 @@ using namespace IO;
 		for (const auto& hold : holds)
 			sortHoldSteps(score, score.holdNotes.at(hold));
 
-		pushHistory("Shrink notes", prev, score);
+		pushHistory("Shrink notes", std::move(prev));
 	}
 
 	void ScoreContext::compressSelection()
@@ -991,7 +991,7 @@ using namespace IO;
 		for (const auto& hold : holds)
 			sortHoldSteps(score, score.holdNotes.at(hold));
 
-		pushHistory("Compress notes", prev, score);
+		pushHistory("Compress notes", std::move(prev));
 	}
 
 	void ScoreContext::connectHoldsInSelection()
@@ -1076,7 +1076,7 @@ using namespace IO;
 		selectedNotes.insert(earlierNoteAsMid.ID);
 		selectedNotes.insert(laterNoteAsMid.ID);
 
-		pushHistory("Connect holds", prev, score);
+		pushHistory("Connect holds", std::move(prev));
 	}
 
 	void ScoreContext::splitHoldInSelection()
@@ -1145,7 +1145,7 @@ using namespace IO;
 		score.notes[newSlideEnd.ID] = newSlideEnd;
 		score.notes[newSlideStart.ID] = newSlideStart;
 		score.holdNotes[newSlideStart.ID] = newHold;
-		pushHistory("Split hold", prev, score);
+		pushHistory("Split hold", std::move(prev));
 	}
 
 	void ScoreContext::repeatMidsInSelection()
@@ -1277,7 +1277,7 @@ using namespace IO;
 
 		sortHoldSteps(score, hold);
 
-		pushHistory("Repeat hold mids", prev, score);
+		pushHistory("Repeat hold mids", std::move(prev));
 	}
 
 	void ScoreContext::convertHoldToTraces(int division, bool deleteOrigin) {
@@ -1356,7 +1356,7 @@ using namespace IO;
 		}
 
 		selectedNotes.clear();
-		pushHistory("Convert slides into traces", prev, score);
+		pushHistory("Convert slides into traces", std::move(prev));
 	}
 
 	void ScoreContext::lerpHiSpeeds(int division, EaseType ease)
@@ -1392,7 +1392,7 @@ using namespace IO;
 			}
 		}
 
-		pushHistory("Lerp hispeeds", prev, score);
+		pushHistory("Lerp hispeeds", std::move(prev));
 	}
 
 	void ScoreContext::convertHoldToGuide(GuideColor color)
@@ -1424,7 +1424,7 @@ using namespace IO;
 		}
 
 		if (edit)
-			pushHistory("Convert hold to guide", prev, score);
+			pushHistory("Convert hold to guide", std::move(prev));
 	}
 
 	void ScoreContext::convertGuideToHold()
@@ -1455,7 +1455,7 @@ using namespace IO;
 		}
 
 		if (edit)
-			pushHistory("Convert guide to hold", prev, score);
+			pushHistory("Convert guide to hold", std::move(prev));
 	}
 
 

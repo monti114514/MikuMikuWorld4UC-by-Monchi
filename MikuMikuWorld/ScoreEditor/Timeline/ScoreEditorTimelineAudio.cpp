@@ -174,7 +174,7 @@ namespace MikuMikuWorld
 			if (timelineMs <= clipStartMs + 1.0f || timelineMs >= clipEndMs - 1.0f)
 				return false;
 
-			const Score prev = context.score;
+			Score prev = context.score;
 			const float splitSourceMs = clip.sourceStartMs + (timelineMs - clipStartMs);
 
 			AudioClip rightClip = clip;
@@ -191,7 +191,7 @@ namespace MikuMikuWorld
 			context.selectedAudioClip = rightClip.ID;
 			audioRangeClip = static_cast<id_t>(-1);
 			AudioTrackUtils::syncMusicOffsetFromAudioTrack(context);
-			context.pushHistory("Split Audio Clip", prev, context.score);
+			context.pushHistory("Split Audio Clip", std::move(prev));
 			Result refreshResult = AudioTrackUtils::refreshPlaybackAudio(context);
 			if (!refreshResult.isOk())
 				IO::messageBox(APP_NAME, refreshResult.getMessage(), IO::MessageBoxButtons::Ok,
@@ -231,7 +231,7 @@ namespace MikuMikuWorld
 		if (!hasStartSplit && !hasEndSplit)
 			return false;
 
-		const Score prev = context.score;
+		Score prev = context.score;
 		std::vector<AudioClip> replacementClips;
 
 		auto makeSegment = [&](float segmentStartMs, float segmentEndMs, bool keepOriginalId)
@@ -267,7 +267,7 @@ namespace MikuMikuWorld
 		audioRangeStartMs = middleStartMs;
 		audioRangeEndMs = middleEndMs;
 		AudioTrackUtils::syncMusicOffsetFromAudioTrack(context);
-		context.pushHistory("Split Audio Range", prev, context.score);
+		context.pushHistory("Split Audio Range", std::move(prev));
 		Result refreshResult = AudioTrackUtils::refreshPlaybackAudio(context);
 		if (!refreshResult.isOk())
 			IO::messageBox(APP_NAME, refreshResult.getMessage(), IO::MessageBoxButtons::Ok,
@@ -302,7 +302,7 @@ namespace MikuMikuWorld
 		if (cutEndMs - cutStartMs < 1.0f)
 			return false;
 
-		const Score prev = context.score;
+		Score prev = context.score;
 		std::vector<AudioClip> replacementClips;
 		const float leftDurationMs = cutStartMs - clipStartMs;
 		const float rightOffsetMs = cutEndMs - clipStartMs;
@@ -336,7 +336,7 @@ namespace MikuMikuWorld
 		    replacementClips.empty() ? static_cast<id_t>(-1) : replacementClips.back().ID;
 		audioRangeClip = static_cast<id_t>(-1);
 		AudioTrackUtils::syncMusicOffsetFromAudioTrack(context);
-		context.pushHistory("Cut Audio Range", prev, context.score);
+		context.pushHistory("Cut Audio Range", std::move(prev));
 		Result refreshResult = AudioTrackUtils::refreshPlaybackAudio(context);
 		if (!refreshResult.isOk())
 			IO::messageBox(APP_NAME, refreshResult.getMessage(), IO::MessageBoxButtons::Ok,
@@ -552,7 +552,7 @@ namespace MikuMikuWorld
 			            clips.end());
 			context.selectedAudioClip = static_cast<id_t>(-1);
 			audioRangeClip = static_cast<id_t>(-1);
-			context.pushHistory("Delete Audio Clip", prev, context.score);
+			context.pushHistory("Delete Audio Clip", std::move(prev));
 			warnRefreshFailure(AudioTrackUtils::refreshPlaybackAudio(context));
 			return;
 		}
@@ -803,7 +803,7 @@ namespace MikuMikuWorld
 			{
 				if (audioDragMode != AudioDragMode::RangeSelect)
 				{
-					context.pushHistory("Edit Audio Clip", audioDragStartScore, context.score);
+					context.pushHistory("Edit Audio Clip", std::move(audioDragStartScore));
 					warnRefreshFailure(AudioTrackUtils::refreshPlaybackAudio(context));
 				}
 				audioDragMode = AudioDragMode::None;

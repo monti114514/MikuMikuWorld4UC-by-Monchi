@@ -23,8 +23,13 @@ namespace MikuMikuWorld
 			return;
 		}
 
-		Score prev = context.score;
+		// Capture the score once, immediately before the first real change in this frame.
 		bool edited = false;
+		auto beginChange = [&] {
+			if (!edited)
+				context.history.beginEdit("Edit selection", context.score, ImGui::GetActiveID());
+			edited = true;
+		};
 
 		if (!context.selectedMetaEvents.empty() && context.selectedNotes.empty() &&
 		    context.selectedHiSpeedChanges.empty())
@@ -58,98 +63,11 @@ namespace MikuMikuWorld
 				ImGui::NextColumn();
 
 				if (beatChanged)
-				{
-					int newTick = std::max(0, static_cast<int>(std::round(beat * TICKS_PER_BEAT)));
-					if (selectedMeta.kind == MetaEventKind::Waypoint)
-					{
-						for (Waypoint& waypoint : context.score.waypoints)
-							if (waypoint.runtimeId == selectedMeta.key)
-								waypoint.tick = newTick;
-						edited = true;
-					}
-					else if (selectedMeta.kind == MetaEventKind::Bpm)
-					{
-						bool duplicate = false;
-						for (const Tempo& tempo : context.score.tempoChanges)
-							if (tempo.runtimeId != selectedMeta.key && tempo.tick == newTick)
-								duplicate = true;
-						if (!duplicate)
-						{
-							for (Tempo& tempo : context.score.tempoChanges)
-								if (tempo.runtimeId == selectedMeta.key && tempo.tick != 0)
-									tempo.tick = newTick;
-							std::sort(context.score.tempoChanges.begin(),
-							          context.score.tempoChanges.end(),
-							          [](const Tempo& a, const Tempo& b)
-							          { return a.tick < b.tick; });
-							edited = true;
-						}
-					}
-					else if (selectedMeta.kind == MetaEventKind::Skill)
-					{
-						if (context.score.skills.find(selectedMeta.key) !=
-						    context.score.skills.end())
-						{
-							context.score.skills[selectedMeta.key].tick = newTick;
-							edited = true;
-						}
-					}
-					else if (selectedMeta.kind == MetaEventKind::FeverStart)
-					{
-						context.score.fever.startTick =
-						    std::min(newTick, context.score.fever.endTick);
-						edited = true;
-					}
-					else if (selectedMeta.kind == MetaEventKind::FeverEnd)
-					{
-						context.score.fever.endTick =
-						    std::max(newTick, context.score.fever.startTick);
-						edited = true;
-					}
-				}
-
-				if (config.showTickInProperties)
-				{
-					if (UI::addIntProperty(getString("tick"), selectedTick))
-					{
-						selectedTick = std::max(0, selectedTick);
-						if (selectedMeta.kind == MetaEventKind::Waypoint)
-						{
-							for (Waypoint& waypoint : context.score.waypoints)
-								if (waypoint.runtimeId == selectedMeta.key)
-									waypoint.tick = selectedTick;
-							edited = true;
-						}
-						else if (selectedMeta.kind == MetaEventKind::Bpm)
-						{
-							bool duplicate = false;
-							for (const Tempo& tempo : context.score.tempoChanges)
-								if (tempo.runtimeId != selectedMeta.key &&
-								    tempo.tick == selectedTick)
-									duplicate = true;
-							if (!duplicate)
-							{
-								for (Tempo& tempo : context.score.tempoChanges)
-									if (tempo.runtimeId == selectedMeta.key && tempo.tick != 0)
-										tempo.tick = selectedTick;
-								std::sort(context.score.tempoChanges.begin(),
-								          context.score.tempoChanges.end(),
-								          [](const Tempo& a, const Tempo& b)
-								          { return a.tick < b.tick; });
-								edited = true;
-							}
-						}
-						else if (selectedMeta.kind == MetaEventKind::Skill)
-						{
-							if (context.score.skills.find(selectedMeta.key) !=
-							    context.score.skills.end())
-							{
-								context.score.skills[selectedMeta.key].tick = selectedTick;
-								edited = true;
-							}
-						}
-					}
-				}
+					selectedTick = static_cast<int>(std::round(beat * TICKS_PER_BEAT));
+				const bool tickChanged = config.showTickInProperties &&
+				                         UI::addIntProperty(getString("tick"), selectedTick);
+				if (beatChanged || tickChanged)
+					edited = context.setMetaEventTick(selectedMeta, selectedTick, ImGui::GetActiveID());
 				UI::endPropertyColumns();
 			}
 
@@ -164,9 +82,13 @@ namespace MikuMikuWorld
 					{
 						if (waypoint.runtimeId != selectedMeta.key)
 							continue;
-						UI::addStringProperty(getString("waypoint_name"), waypoint.name);
-						if (ImGui::IsItemDeactivatedAfterEdit())
-							edited = true;
+						auto name = waypoint.name;
+						UI::addStringProperty(getString("waypoint_name"), name);
+						if (name != waypoint.name)
+						{
+							beginChange();
+							waypoint.name = std::move(name);
+						}
 					}
 					break;
 				case MetaEventKind::Bpm:
@@ -174,11 +96,12 @@ namespace MikuMikuWorld
 					{
 						if (tempo.runtimeId != selectedMeta.key)
 							continue;
-						if (UI::addFloatProperty(getString("bpm"), tempo.bpm, "%g"))
+						float bpm = tempo.bpm;
+						if (UI::addFloatProperty(getString("bpm"), bpm, "%g"))
 						{
-							tempo.bpm = std::clamp(tempo.bpm, static_cast<float>(MIN_BPM),
+							beginChange();
+							tempo.bpm = std::clamp(bpm, static_cast<float>(MIN_BPM),
 							                       static_cast<float>(MAX_BPM));
-							edited = true;
 						}
 					}
 					break;
@@ -199,6 +122,7 @@ namespace MikuMikuWorld
 							    context.score.timeSignatures.find(measure) ==
 							        context.score.timeSignatures.end())
 							{
+								beginChange();
 								TimeSignature moved = ts;
 								context.score.timeSignatures.erase(selectedMeasure);
 								moved.measure = measure;
@@ -207,22 +131,22 @@ namespace MikuMikuWorld
 								context.selectedMetaEvents.insert(
 								    { MetaEventKind::TimeSignature, static_cast<id_t>(measure) });
 								selectedMeasure = measure;
-								edited = true;
 							}
 						}
 						auto updatedTsIt = context.score.timeSignatures.find(selectedMeasure);
 						if (updatedTsIt == context.score.timeSignatures.end())
 							break;
-						TimeSignature& updatedTs = updatedTsIt->second;
+						auto updatedTs = updatedTsIt->second;
 						if (UI::timeSignatureSelect(updatedTs.numerator, updatedTs.denominator))
 						{
+							beginChange();
 							updatedTs.numerator =
 							    std::clamp(abs(updatedTs.numerator), MIN_TIME_SIGNATURE,
 							               MAX_TIME_SIGNATURE_NUMERATOR);
 							updatedTs.denominator =
 							    std::clamp(abs(updatedTs.denominator), MIN_TIME_SIGNATURE,
 							               MAX_TIME_SIGNATURE_DENOMINATOR);
-							edited = true;
+							updatedTsIt->second = updatedTs;
 						}
 					}
 					break;
@@ -231,34 +155,41 @@ namespace MikuMikuWorld
 					{
 						SkillTrigger& skill = context.score.skills[selectedMeta.key];
 						int level = skill.level;
-						edited |= UI::addSelectProperty(getString("skill_effect"), skill.effect,
-						                                skillEffectTypes,
-						                                arrayLength(skillEffectTypes));
+						auto effect = skill.effect;
+						if (UI::addSelectProperty(getString("skill_effect"), effect, skillEffectTypes,
+						                          arrayLength(skillEffectTypes)))
+						{
+							beginChange();
+							skill.effect = effect;
+						}
 						if (UI::addIntProperty(getString("skill_level"), level, "Lv.%d", 1, 4))
 						{
+							beginChange();
 							skill.level = static_cast<uint8_t>(std::clamp(level, 1, 4));
-							edited = true;
 						}
 					}
 					break;
 				case MetaEventKind::FeverStart:
 				case MetaEventKind::FeverEnd:
-					edited |= UI::addIntProperty(getString("fever_start_tick"),
-					                             context.score.fever.startTick, -1, INT_MAX);
-					edited |= UI::addIntProperty(getString("fever_end_tick"),
-					                             context.score.fever.endTick, -1, INT_MAX);
-					if (context.score.fever.startTick >= 0 && context.score.fever.endTick >= 0 &&
-					    context.score.fever.endTick < context.score.fever.startTick)
+				{
+					auto fever = context.score.fever;
+					bool changed = UI::addIntProperty(getString("fever_start_tick"), fever.startTick, -1, INT_MAX);
+					changed |= UI::addIntProperty(getString("fever_end_tick"), fever.endTick, -1, INT_MAX);
+					if (changed)
 					{
-						context.score.fever.endTick = context.score.fever.startTick;
+						beginChange();
+						if (fever.startTick >= 0 && fever.endTick >= 0)
+							fever.endTick = std::max(fever.startTick, fever.endTick);
+						context.score.fever = fever;
 					}
+				}
 					break;
 				}
 				UI::endPropertyColumns();
 			}
 
 			if (edited)
-				context.pushHistory("Edited meta event", prev, context.score);
+				context.refreshAfterEdit(false);
 			return;
 		}
 
@@ -299,33 +230,16 @@ namespace MikuMikuWorld
 			ImGui::NextColumn();
 
 			if (beatChanged)
+				selectedTick = static_cast<int>(std::round(beat * TICKS_PER_BEAT));
+			const bool tickChanged = config.showTickInProperties &&
+			                         UI::addIntProperty(getString("tick"), selectedTick);
+			if (beatChanged || tickChanged)
 			{
-				auto newTick = std::round(beat * TICKS_PER_BEAT); 
-				for (auto& id : context.selectedNotes)
-				{
-					context.score.notes.at(id).tick = newTick;
-				}
-				for (auto& id : context.selectedHiSpeedChanges)
-				{
-					context.score.hiSpeedChanges.at(id).tick = newTick;
-				}
-				edited = true;
-			}
-
-			if (config.showTickInProperties)
-			{
-				if (UI::addIntProperty(getString("tick"), selectedTick))
-				{
-					for (auto& id : context.selectedNotes)
-					{
-						context.score.notes.at(id).tick = selectedTick;
-					}
-					for (auto& id : context.selectedHiSpeedChanges)
-					{
-						context.score.hiSpeedChanges.at(id).tick = selectedTick;
-					}
-					edited = true;
-				}
+				beginChange();
+				for (auto id : context.selectedNotes)
+					context.score.notes.at(id).tick = selectedTick;
+				for (auto id : context.selectedHiSpeedChanges)
+					context.score.hiSpeedChanges.at(id).tick = selectedTick;
 			}
 
 			UI::propertyLabel(getString("layer"));
@@ -338,6 +252,7 @@ namespace MikuMikuWorld
 					bool selected = selectedLayer == i;
 					if (ImGui::Selectable(layer.name.c_str(), selected))
 					{
+						beginChange();
 						for (auto& id : context.selectedNotes)
 						{
 							context.score.notes.at(id).layer = i;
@@ -346,7 +261,6 @@ namespace MikuMikuWorld
 						{
 							context.score.hiSpeedChanges.at(id).layer = i;
 						}
-						edited = true;
 					}
 				}
 				ImGui::EndCombo();
@@ -383,7 +297,8 @@ namespace MikuMikuWorld
 				}
 			}
 
-			Note& note = context.score.notes.at(*context.selectedNotes.begin());
+			Note note = context.score.notes.at(*context.selectedNotes.begin());
+			bool widthChanged = false;
 			if (ImGui::CollapsingHeader(
 			        IO::concat(ICON_FA_COG, getString("note_properties_note"), " ").c_str(),
 			        ImGuiTreeNodeFlags_DefaultOpen))
@@ -392,15 +307,17 @@ namespace MikuMikuWorld
 
 				if (UI::addFloatProperty(getString("lane"), note.lane, "%.2f"))
 				{
+					beginChange();
 					for (auto& id : context.selectedNotes)
 					{
 						context.score.notes.at(id).lane = note.lane;
 					}
-					edited = true;
 				}
 
 				if (UI::addFloatProperty(getString("width"), note.width, "%.2f"))
 				{
+					beginChange();
+					widthChanged = true;
 					for (auto& id : context.selectedNotes)
 					{
 						auto& localNote = context.score.notes.at(id);
@@ -423,7 +340,6 @@ namespace MikuMikuWorld
 
 						localNote.width = std::max(0.5f, note.width);
 					}
-					edited = true;
 				}
 			}
 
@@ -435,7 +351,7 @@ namespace MikuMikuWorld
 					auto& holdStart = context.score.notes.at(hold.start.ID);
 
 					isGuide = hold.isGuide();
-					if (note.width == 0 && !isGuide)
+					if (widthChanged && context.score.notes.at(note.ID).width == 0 && !isGuide)
 					{
 						if (note.getType() == NoteType::Hold)
 						{
@@ -453,6 +369,7 @@ namespace MikuMikuWorld
 						{
 							if (UI::addCheckboxProperty(getString("trace"), note.friction))
 							{
+								beginChange();
 								for (auto& id : context.selectedNotes)
 								{
 									auto& n = context.score.notes.at(id);
@@ -461,11 +378,11 @@ namespace MikuMikuWorld
 										n.friction = note.friction;
 									}
 								}
-								edited = true;
 							}
 						}
 						if (UI::addCheckboxProperty(getString("critical"), note.critical))
 						{
+							beginChange();
 							context.score.notes.at(hold.start.ID).critical = note.critical;
 							for (auto& step : hold.steps)
 							{
@@ -476,7 +393,6 @@ namespace MikuMikuWorld
 							{
 								context.score.notes.at(id).critical = note.critical;
 							}
-							edited = true;
 						}
 
 						bool selectingAnyDummy = !std::all_of(
@@ -503,6 +419,7 @@ namespace MikuMikuWorld
 						if (selectingAnyDummy &&
 						    UI::addCheckboxProperty(getString("dummy"), note.dummy))
 						{
+							beginChange();
 							for (auto& id : context.selectedNotes)
 							{
 								auto& n = context.score.notes.at(id);
@@ -510,7 +427,6 @@ namespace MikuMikuWorld
 								if (n.dummy)
 									n.soundEffect = SoundEffectType::Default;
 							}
-							edited = true;
 						}
 					}
 
@@ -520,6 +436,8 @@ namespace MikuMikuWorld
 						                                       flickDirectionKeys,
 						                                       arrayLength(flickDirectionKeys)))
 						{
+							beginChange();
+							context.score.notes.at(note.ID).flick = note.flick;
 							context.score.notes.at(hold.start.ID).flick = note.flick;
 							for (auto& id : context.selectedNotes)
 							{
@@ -537,6 +455,7 @@ namespace MikuMikuWorld
 			{
 				if (UI::addCheckboxProperty(getString("trace"), note.friction))
 				{
+					beginChange();
 					for (auto& id : context.selectedNotes)
 					{
 						auto& n = context.score.notes.at(id);
@@ -545,20 +464,20 @@ namespace MikuMikuWorld
 							n.friction = note.friction;
 						}
 					}
-					edited = true;
 				}
 				if (UI::addCheckboxProperty(getString("critical"), note.critical))
 				{
+					beginChange();
 					for (auto& id : context.selectedNotes)
 					{
 						context.score.notes.at(id).critical = note.critical;
 					}
-					edited = true;
 				}
 				if (UI::addFlickSelectPropertyWithNone(getString("flick"), note.flick,
 				                                       flickDirectionKeys,
 				                                       arrayLength(flickDirectionKeys)))
 				{
+					beginChange();
 					for (auto& id : context.selectedNotes)
 					{
 						auto& n = context.score.notes.at(id);
@@ -567,11 +486,11 @@ namespace MikuMikuWorld
 							n.flick = note.flick;
 						}
 					}
-					edited = true;
 				}
 
 				if (UI::addCheckboxProperty(getString("dummy"), note.dummy))
 				{
+					beginChange();
 					for (auto& id : context.selectedNotes)
 					{
 						auto& n = context.score.notes.at(id);
@@ -579,7 +498,6 @@ namespace MikuMikuWorld
 						if (n.dummy)
 							n.soundEffect = SoundEffectType::Default;
 					}
-					edited = true;
 				}
 			}
 
@@ -599,13 +517,13 @@ namespace MikuMikuWorld
 			    UI::addSelectProperty(getString("sound_effect"), soundEffect,
 			                          soundEffectTypes, arrayLength(soundEffectTypes)))
 			{
+				beginChange();
 				for (auto& id : context.selectedNotes)
 				{
 					auto& n = context.score.notes.at(id);
 					if (n.canSoundEffect())
 						n.soundEffect = soundEffect;
 				}
-				edited = true;
 			}
 
 			UI::endPropertyColumns();
@@ -677,6 +595,7 @@ namespace MikuMikuWorld
 							if (UI::addSelectProperty(getString("ease_type"), ease, easeTypes,
 							                          arrayLength(easeTypes)))
 							{
+								beginChange();
 								for (auto id : context.selectedNotes)
 								{
 									auto& note = context.score.notes.at(id);
@@ -704,6 +623,7 @@ namespace MikuMikuWorld
 							if (UI::addSelectProperty(getString("step_type"), stepType, stepTypes,
 							                          arrayLength(stepTypes)))
 							{
+								beginChange();
 								for (auto id : context.selectedNotes)
 								{
 									auto& note = context.score.notes.at(id);
@@ -735,6 +655,7 @@ namespace MikuMikuWorld
 							if (UI::addSelectProperty(getString("hold_step_layer"), stepLayer,
 							                          holdStepLayers, arrayLength(holdStepLayers)))
 							{
+								beginChange();
 								for (auto id : context.selectedNotes)
 								{
 									auto& note = context.score.notes.at(id);
@@ -751,17 +672,23 @@ namespace MikuMikuWorld
 										}
 									}
 								}
-								edited = true;
 							}
 						}
 
 						if (isGuide)
 						{
-							edited |= UI::addSelectProperty(getString("guide_color"),
-							                                hold.guideColor, guideColorsForString,
-							                                arrayLength(guideColors));
-							edited |= UI::addSelectProperty(getString("fade_type"), hold.fadeType,
-							                                fadeTypes, arrayLength(fadeTypes));
+							auto color = hold.guideColor;
+							auto fade = hold.fadeType;
+							bool changed = UI::addSelectProperty(getString("guide_color"), color,
+							                                     guideColorsForString, arrayLength(guideColors));
+							changed |= UI::addSelectProperty(getString("fade_type"), fade, fadeTypes,
+							                                 arrayLength(fadeTypes));
+							if (changed)
+							{
+								beginChange();
+								hold.guideColor = color;
+								hold.fadeType = fade;
+							}
 						}
 						else
 						{
@@ -770,6 +697,7 @@ namespace MikuMikuWorld
 							if (UI::addSelectProperty(getString("hold_type"), holdType, holdTypes,
 							                          2))
 							{
+								beginChange();
 								for (auto id : context.selectedNotes)
 								{
 									auto& note = context.score.notes.at(id);
@@ -782,12 +710,13 @@ namespace MikuMikuWorld
 										hold.endType = holdType;
 									}
 								}
-								edited = true;
 							}
 
-							if (UI::addCheckboxProperty(getString("hold_dummy"), hold.dummy))
+							bool dummy = hold.dummy;
+							if (UI::addCheckboxProperty(getString("hold_dummy"), dummy))
 							{
-								edited = true;
+								beginChange();
+								hold.dummy = dummy;
 							}
 						}
 					}
@@ -826,7 +755,7 @@ namespace MikuMikuWorld
 
 			if (speedEdited)
 			{
-				edited = true;
+				beginChange();
 				for (auto& id : context.selectedHiSpeedChanges)
 				{
 					HiSpeedChange& hiSpeed = context.score.hiSpeedChanges.at(id);
@@ -839,6 +768,6 @@ namespace MikuMikuWorld
 		}
 
 		if (edited)
-			context.pushHistory("Edited object", prev, context.score);
+			context.refreshAfterEdit(false);
 	}
 }

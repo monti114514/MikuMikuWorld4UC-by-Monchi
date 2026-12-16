@@ -534,7 +534,7 @@ namespace MikuMikuWorld
 			{
 				Score prev = context.score;
 				context.score.audioTrack.locked = audioLocked;
-				context.pushHistory("Toggle Audio Lock", prev, context.score);
+				context.pushHistory("Toggle Audio Lock", std::move(prev));
 			}
 
 			switch (currentMode)

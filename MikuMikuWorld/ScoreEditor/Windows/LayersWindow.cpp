@@ -48,7 +48,7 @@ namespace MikuMikuWorld
 
 			if (UI::transparentButton(ICON_FA_PLUS, ImVec2(layersButtonHeight, layersButtonHeight), false))
 			{
-				const Score prev = context.score;
+				Score prev = context.score;
 				Layer newLayer;
 				newLayer.name = getString("new_layer");
 				newLayer.isFolder = false;
@@ -56,7 +56,7 @@ namespace MikuMikuWorld
 				
 				id_t id = getNextHiSpeedID();
 				context.score.hiSpeedChanges[id] = { id, 0, 1, static_cast<int>(context.score.layers.size()) - 1 };
-				context.pushHistory("Add layer", prev, context.score);
+				context.pushHistory("Add layer", std::move(prev));
 				
 				renameIndex = context.score.layers.size() - 1;
 				layerName = newLayer.name;
@@ -68,12 +68,12 @@ namespace MikuMikuWorld
 
 			if (UI::transparentButton(ICON_FA_FOLDER_PLUS, ImVec2(layersButtonHeight, layersButtonHeight), false))
 			{
-				const Score prev = context.score;
+				Score prev = context.score;
 				Layer newLayer;
 				newLayer.name = getString("new_folder");
 				newLayer.isFolder = true;
 				context.score.layers.push_back(newLayer);
-				context.pushHistory("Add folder", prev, context.score);
+				context.pushHistory("Add folder", std::move(prev));
 				
 				renameIndex = context.score.layers.size() - 1;
 				layerName = newLayer.name;
@@ -134,7 +134,7 @@ namespace MikuMikuWorld
 					Score prev = context.score;
 					context.score.layers[selectedLayerIndex].forceNoteSpeed =
 					    forceNoteSpeedEnabled ? forceNoteSpeed : 0.0f;
-					context.pushHistory("Change layer force note speed", prev, context.score);
+					context.pushHistory("Change layer force note speed", std::move(prev));
 				}
 				ImGui::Separator();
 			}
@@ -280,9 +280,9 @@ namespace MikuMikuWorld
 							renameIndex = -1;
 							if (!ImGui::IsKeyPressed(ImGuiKey_Escape) && layer.name != layerName)
 							{
-								const Score prev = context.score;
+								Score prev = context.score;
 								context.score.layers[index].name = layerName;
-								context.pushHistory("Rename layer", prev, context.score);
+								context.pushHistory("Rename layer", std::move(prev));
 							}
 						}
 					}
@@ -367,7 +367,7 @@ namespace MikuMikuWorld
 					for (auto& [_, hiSpeed] : context.score.hiSpeedChanges) hiSpeed.layer = oldToNew[hiSpeed.layer];
 					context.selectedLayer = oldToNew[context.selectedLayer];
 
-					context.pushHistory("Reorder Layers/Folders", prev, context.score);
+					context.pushHistory("Reorder Layers/Folders", std::move(prev));
 				}
 			}
 
@@ -383,7 +383,7 @@ namespace MikuMikuWorld
 						context.score.layers[i].hidden = layer.hidden;
 					}
 				}
-				context.pushHistory("Toggle Hide Layer", prev, context.score);
+				context.pushHistory("Toggle Hide Layer", std::move(prev));
 			}
 
 			if (soloIndex != -1)
@@ -410,7 +410,7 @@ namespace MikuMikuWorld
 					}
 					activeSoloIndex = soloIndex;
 				}
-				context.pushHistory("Toggle Solo Layer", prev, context.score);
+				context.pushHistory("Toggle Solo Layer", std::move(prev));
 			}
 
 			if (ImGui::BeginPopupModal(MODAL_TITLE("layer_delete_confirm"), NULL, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
@@ -463,7 +463,7 @@ namespace MikuMikuWorld
 			{
 				if (hiSpeed.layer > mergePattern) hiSpeed.layer -= 1;
 			}
-			context.pushHistory("Merge Layer", prev, context.score);
+			context.pushHistory("Merge Layer", std::move(prev));
 		}
 
 		if (doDeleteLayer)
@@ -528,7 +528,7 @@ namespace MikuMikuWorld
 				if (context.selectedLayer >= deleteIndex && context.selectedLayer < deleteIndex + delCount) context.selectedLayer = 0;
 				else if (context.selectedLayer >= deleteIndex + delCount) context.selectedLayer -= delCount;
 
-				context.pushHistory("Delete Layer/Folder", prev, context.score);
+				context.pushHistory("Delete Layer/Folder", std::move(prev));
 			}
 		}
 	}

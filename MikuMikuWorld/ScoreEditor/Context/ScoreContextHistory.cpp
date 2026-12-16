@@ -12,7 +12,7 @@ namespace MikuMikuWorld
 	{
 		if (!history.hasUndo())
 			return;
-		score = history.undo();
+		history.undo(score);
 		refreshAfterEdit(true);
 	}
 
@@ -20,13 +20,13 @@ namespace MikuMikuWorld
 	{
 		if (!history.hasRedo())
 			return;
-		score = history.redo();
+		history.redo(score);
 		refreshAfterEdit(true);
 	}
 
-	void ScoreContext::pushHistory(std::string description, const Score& prev, const Score& curr)
+	void ScoreContext::pushHistory(std::string description, Score&& previous)
 	{
-		history.pushHistory(description, prev, curr);
+		history.pushHistory(std::move(description), std::move(previous));
 		refreshAfterEdit(false);
 	}
 
@@ -65,7 +65,7 @@ namespace MikuMikuWorld
 		    old.laneExtension == workingData.laneExtension)
 			return;
 
-		const auto prev = score;
+		history.beginEdit("Change score properties", score, editID);
 		if (old.musicOffset != workingData.musicOffset)
 		{
 			const float delta = workingData.musicOffset - old.musicOffset;
@@ -75,7 +75,6 @@ namespace MikuMikuWorld
 				                                         : clip.timelineStartMs + delta;
 		}
 		score.metadata = workingData.toScoreMetadata();
-		history.pushHistory("Change score properties", prev, score, editID);
 		UI::setWindowTitle((workingData.filename.empty() ? windowUntitled
 		                                                 : IO::File::getFilename(workingData.filename)) + "*");
 	}

@@ -1124,8 +1124,8 @@ namespace MikuMikuWorld
 		    std::clamp(hoverLane - context.pasteData.midLane, context.pasteData.minLaneOffset,
 		               context.pasteData.maxLaneOffset);
 
-		for (const auto notes : { context.pasteData.notes, context.pasteData.damages })
-			for (const auto& [_, note] : notes)
+		for (const auto* notes : { &context.pasteData.notes, &context.pasteData.damages })
+			for (const auto& [_, note] : *notes)
 				if (isNoteVisible(note, hoverTick))
 				{
 					if (note.getType() == NoteType::Tap)
@@ -1213,7 +1213,7 @@ namespace MikuMikuWorld
 			context.score.tempoChanges.push_back({ hoverTick, edit.bpm });
 			std::sort(context.score.tempoChanges.begin(), context.score.tempoChanges.end(),
 			          [](const auto& a, const auto& b) { return a.tick < b.tick; });
-			context.pushHistory("Insert BPM change", prev, context.score);
+			context.pushHistory("Insert BPM change", std::move(prev));
 		}
 		else if (currentMode == TimelineMode::InsertTimeSign)
 		{
@@ -1225,7 +1225,7 @@ namespace MikuMikuWorld
 			Score prev = context.score;
 			context.score.timeSignatures[measure] = { measure, edit.timeSignatureNumerator,
 				                                      edit.timeSignatureDenominator };
-			context.pushHistory("Insert time signature", prev, context.score);
+			context.pushHistory("Insert time signature", std::move(prev));
 		}
 		else if (currentMode == TimelineMode::InsertHiSpeed)
 		{
@@ -1242,7 +1242,7 @@ namespace MikuMikuWorld
 				                                 edit.hiSpeedSkip,
 				                                 edit.hiSpeedEase,
 				                                 edit.hiSpeedHideNotes };
-			context.pushHistory("Insert hi-speed changes", prev, context.score);
+			context.pushHistory("Insert hi-speed changes", std::move(prev));
 		}
 		else if (currentMode == TimelineMode::InsertSkill)
 		{
@@ -1254,7 +1254,7 @@ namespace MikuMikuWorld
 			const id_t id = getNextSkillID();
 			context.score.skills.emplace(
 			    id, SkillTrigger{ id, hoverTick, SkillEffect::Score, static_cast<uint8_t>(1) });
-			context.pushHistory("Insert skill", prev, context.score);
+			context.pushHistory("Insert skill", std::move(prev));
 		}
 	}
 
@@ -1424,7 +1424,7 @@ namespace MikuMikuWorld
 		Score prev = context.score;
 		context.score.fever.startTick = startTick;
 		context.score.fever.endTick = endTick;
-		context.pushHistory("Set FEVER event", prev, context.score);
+		context.pushHistory("Set FEVER event", std::move(prev));
 
 		insertingFever = false;
 		feverDragStartTick = -1;
@@ -1670,7 +1670,7 @@ namespace MikuMikuWorld
 					skipUpdateAfterSortingSteps = true;
 				}
 
-				context.pushHistory("Update notes", prevUpdateScore, context.score);
+				context.pushHistory("Update notes", std::move(prevUpdateScore));
 			}
 		}
 
@@ -2677,7 +2677,7 @@ namespace MikuMikuWorld
 		newNote.layer = context.selectedLayer;
 
 		context.score.notes[newNote.ID] = newNote;
-		context.pushHistory("Insert note", prev, context.score);
+		context.pushHistory("Insert note", std::move(prev));
 	}
 
 	void ScoreEditorTimeline::insertHold(ScoreContext& context, EditArgs& edit)
@@ -2748,7 +2748,7 @@ namespace MikuMikuWorld
 			                                      holdEndType,
 			                                      edit.fadeType,
 			                                      edit.colorType };
-		context.pushHistory("Insert hold", prev, context.score);
+		context.pushHistory("Insert hold", std::move(prev));
 	}
 
 	void ScoreEditorTimeline::insertHoldStep(ScoreContext& context, EditArgs& edit, int holdId)
@@ -2779,7 +2779,7 @@ namespace MikuMikuWorld
 
 		// sort steps in-case the step is inserted before/after existing steps
 		sortHoldSteps(context.score, hold);
-		context.pushHistory("Insert hold step", prev, context.score);
+		context.pushHistory("Insert hold step", std::move(prev));
 	}
 
 	void ScoreEditorTimeline::insertDamage(ScoreContext& context, EditArgs& edit)
@@ -2791,7 +2791,7 @@ namespace MikuMikuWorld
 		newNote.layer = context.selectedLayer;
 
 		context.score.notes[newNote.ID] = newNote;
-		context.pushHistory("Insert damage", prev, context.score);
+		context.pushHistory("Insert damage", std::move(prev));
 	}
 
 	void ScoreEditorTimeline::debug(ScoreContext& context)
@@ -3193,7 +3193,7 @@ namespace MikuMikuWorld
 
 				if (ImGui::IsMouseReleased(0)) {
 					if (nodeWasDragged) {
-						context.pushHistory("Drag hi-speed node", prevScoreForDrag, context.score);
+						context.pushHistory("Drag hi-speed node", std::move(prevScoreForDrag));
 					}
 					draggingNodeID = -1;
 				}
@@ -3240,7 +3240,7 @@ namespace MikuMikuWorld
 					HiSpeedEaseType::None,
 					false
 				};
-				context.pushHistory("Add hi-speed", prev, context.score);
+				context.pushHistory("Add hi-speed", std::move(prev));
 			}
 		}
 	}

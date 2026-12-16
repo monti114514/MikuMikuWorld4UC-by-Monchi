@@ -306,7 +306,7 @@ namespace MikuMikuWorld
 							context.selectedMetaEvents.insert(event);
 					}
 				}
-				context.pushHistory("Move meta events", metaEventDragStartScore, context.score);
+				context.pushHistory("Move meta events", std::move(metaEventDragStartScore));
 			}
 			isHoldingMetaEvent = false;
 			isMovingMetaEvent = false;
@@ -786,7 +786,7 @@ namespace MikuMikuWorld
 					Score prev = context.score;
 					tempo.bpm = std::clamp(eventEdit.editBpm, MIN_BPM, MAX_BPM);
 
-					context.pushHistory("Change tempo", prev, context.score);
+					context.pushHistory("Change tempo", std::move(prev));
 				}
 				UI::endPropertyColumns();
 
@@ -800,7 +800,7 @@ namespace MikuMikuWorld
 						Score prev = context.score;
 						context.score.tempoChanges.erase(context.score.tempoChanges.begin() +
 						                                 eventEdit.editId);
-						context.pushHistory("Remove tempo change", prev, context.score);
+						context.pushHistory("Remove tempo change", std::move(prev));
 					}
 				}
 			}
@@ -828,7 +828,7 @@ namespace MikuMikuWorld
 					ts.denominator = std::clamp(abs(eventEdit.editTimeSignatureDenominator),
 					                            MIN_TIME_SIGNATURE, MAX_TIME_SIGNATURE_DENOMINATOR);
 
-					context.pushHistory("Change time signature", prev, context.score);
+					context.pushHistory("Change time signature", std::move(prev));
 				}
 				UI::endPropertyColumns();
 
@@ -841,7 +841,7 @@ namespace MikuMikuWorld
 						ImGui::CloseCurrentPopup();
 						Score prev = context.score;
 						context.score.timeSignatures.erase(eventEdit.editId);
-						context.pushHistory("Remove time signature", prev, context.score);
+						context.pushHistory("Remove time signature", std::move(prev));
 					}
 				}
 			}
@@ -880,7 +880,7 @@ namespace MikuMikuWorld
 					hiSpeed.skips = eventEdit.editHiSpeedSkip;
 					hiSpeed.ease = eventEdit.editHiSpeedEase;
 					hiSpeed.hideNotes = eventEdit.editHiSpeedHideNote;
-					context.pushHistory("Change hi-speed", prev, context.score);
+					context.pushHistory("Change hi-speed", std::move(prev));
 				}
 				UI::endPropertyColumns();
 
@@ -892,7 +892,7 @@ namespace MikuMikuWorld
 						ImGui::CloseCurrentPopup();
 						Score prev = context.score;
 						context.score.hiSpeedChanges.erase(eventEdit.editId);
-						context.pushHistory("Remove hi-speed change", prev, context.score);
+						context.pushHistory("Remove hi-speed change", std::move(prev));
 					}
 				}
 			}
@@ -922,7 +922,7 @@ namespace MikuMikuWorld
 					Score prev = context.score;
 					skill.effect = eventEdit.editSkillEffect;
 					skill.level = static_cast<uint8_t>(std::clamp(eventEdit.editSkillLevel, 1, 4));
-					context.pushHistory("Change skill trigger", prev, context.score);
+					context.pushHistory("Change skill trigger", std::move(prev));
 				}
 
 				ImGui::Separator();
@@ -931,7 +931,7 @@ namespace MikuMikuWorld
 					ImGui::CloseCurrentPopup();
 					Score prev = context.score;
 					context.score.skills.erase(eventEdit.editId);
-					context.pushHistory("Remove skill trigger", prev, context.score);
+					context.pushHistory("Remove skill trigger", std::move(prev));
 				}
 			}
 			else if (eventEdit.type == EventType::Fever)
@@ -956,7 +956,7 @@ namespace MikuMikuWorld
 					}
 					context.score.fever.startTick = eventEdit.editFeverStartTick;
 					context.score.fever.endTick = eventEdit.editFeverEndTick;
-					context.pushHistory("Change FEVER event", prev, context.score);
+					context.pushHistory("Change FEVER event", std::move(prev));
 				}
 
 				ImGui::Separator();
@@ -966,7 +966,7 @@ namespace MikuMikuWorld
 					Score prev = context.score;
 					context.score.fever.startTick = -1;
 					context.score.fever.endTick = -1;
-					context.pushHistory("Remove FEVER event", prev, context.score);
+					context.pushHistory("Remove FEVER event", std::move(prev));
 				}
 			}
 			else if (eventEdit.type == EventType::Waypoint)
@@ -988,7 +988,7 @@ namespace MikuMikuWorld
 					Score prev = context.score;
 					waypoint.name = eventEdit.editName;
 
-					context.pushHistory("Change waypoint", prev, context.score);
+					context.pushHistory("Change waypoint", std::move(prev));
 				}
 				UI::endPropertyColumns();
 
@@ -999,7 +999,7 @@ namespace MikuMikuWorld
 					Score prev = context.score;
 					context.score.waypoints.erase(context.score.waypoints.begin() +
 					                              eventEdit.editId);
-					context.pushHistory("Remove waypint", prev, context.score);
+					context.pushHistory("Remove waypint", std::move(prev));
 				}
 			}
 			ImGui::EndPopup();

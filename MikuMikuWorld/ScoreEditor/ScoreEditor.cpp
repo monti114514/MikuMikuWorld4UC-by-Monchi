@@ -562,7 +562,7 @@ namespace MikuMikuWorld
 		if (previous)
 		{
 			context.clearSelection();
-			context.pushHistory("Change music", *previous, context.score);
+			context.pushHistory("Change music", std::move(*previous));
 		}
 
 		Result refreshResult = AudioTrackUtils::refreshPlaybackAudio(context);
@@ -1164,7 +1164,7 @@ namespace MikuMikuWorld
 		}
 
 		if (changed)
-			context.pushHistory("3D Straighten", prevScore, context.score);
+			context.pushHistory("3D Straighten", std::move(prevScore));
 	}
 }
 

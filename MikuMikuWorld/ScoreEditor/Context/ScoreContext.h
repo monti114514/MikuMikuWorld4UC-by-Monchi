@@ -217,6 +217,7 @@ namespace MikuMikuWorld
 		void selectMetaEvent(const SelectedMetaEvent& event, bool additive);
 		void toggleMetaEventSelection(const SelectedMetaEvent& event);
 		int getMetaEventTick(const SelectedMetaEvent& event) const;
+		bool setMetaEventTick(const SelectedMetaEvent& event, int tick, unsigned editID);
 		void assignMissingMetaEventRuntimeIds();
 
 		void setStep(HoldStepType step);
@@ -259,7 +260,7 @@ namespace MikuMikuWorld
 
 		void undo();
 		void redo();
-		void pushHistory(std::string description, const Score& prev, const Score& current);
+		void pushHistory(std::string description, Score&& previous);
 		void commitProperties(unsigned editID);
 		void refreshAfterEdit(bool restoring);
 	};

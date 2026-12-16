@@ -81,7 +81,7 @@ namespace MikuMikuWorld
 
 			if (UI::transparentButton(ICON_FA_PLUS, ImVec2(waypointButtonHeight, waypointButtonHeight), false))
 			{
-				const Score prev = context.score;
+				Score prev = context.score;
 				Waypoint newWp{ getString("new_waypoint"), context.currentTick, getNextWaypointRuntimeID() };
 				context.score.waypoints.push_back(newWp);
 				
@@ -90,7 +90,7 @@ namespace MikuMikuWorld
 
 				auto it = std::find_if(context.score.waypoints.begin(), context.score.waypoints.end(),
 					[&](const Waypoint& w) { return w.runtimeId == newWp.runtimeId; });
-				context.pushHistory("Add waypoint", prev, context.score);
+				context.pushHistory("Add waypoint", std::move(prev));
 				
 				if (it != context.score.waypoints.end()) {
 					renameIndex = std::distance(context.score.waypoints.begin(), it);
@@ -107,10 +107,10 @@ namespace MikuMikuWorld
 			{
 				if (canDelete)
 				{
-					const Score prev = context.score;
+					Score prev = context.score;
 					context.score.waypoints.erase(context.score.waypoints.begin() + selectedWaypointIndex);
 					context.clearSelection();
-					context.pushHistory("Remove waypoint", prev, context.score);
+					context.pushHistory("Remove waypoint", std::move(prev));
 					if (renameIndex == selectedWaypointIndex)
 						renameIndex = -1;
 					else if (renameIndex > selectedWaypointIndex)
@@ -192,9 +192,9 @@ namespace MikuMikuWorld
 								renameIndex = -1;
 								if (!ImGui::IsKeyPressed(ImGuiKey_Escape) && waypoint.name != waypointName)
 								{
-									const Score prev = context.score;
+									Score prev = context.score;
 									context.score.waypoints[index].name = waypointName;
-									context.pushHistory("Rename waypoint", prev, context.score);
+									context.pushHistory("Rename waypoint", std::move(prev));
 								}
 							}
 						}

@@ -3,66 +3,66 @@
 
 namespace MikuMikuWorld
 {
-	Score HistoryManager::undo()
+	// Each entry holds the opposite side of an edit. The live score holds the other.
+	static void transfer(Score& current, std::list<History>& from, std::list<History>& to)
 	{
-		activeEdit = 0;
-		redoHistory.push(std::move(undoHistory.top()));
-		undoHistory.pop();
-
-		return redoHistory.top().prev;
+		auto entry = std::prev(from.end());
+		std::swap(current, entry->snapshot);
+		to.splice(to.end(), from, entry);
 	}
 
-	Score HistoryManager::redo()
+	void HistoryManager::undo(Score& current)
 	{
 		activeEdit = 0;
-		undoHistory.push(std::move(redoHistory.top()));
-		redoHistory.pop();
-
-		return undoHistory.top().curr;
+		if (hasUndo())
+			transfer(current, undoHistory, redoHistory);
 	}
 
-	void HistoryManager::pushHistory(const std::string& description, const Score& prev,
-	                                 const Score& curr, unsigned edit)
+	void HistoryManager::redo(Score& current)
 	{
-		if (edit && edit == activeEdit && !undoHistory.empty())
+		activeEdit = 0;
+		if (hasRedo())
+			transfer(current, redoHistory, undoHistory);
+	}
+
+	void HistoryManager::pushHistory(std::string description, Score&& previous)
+	{
+		undoHistory.push_back({ std::move(description), std::move(previous), ++lastRevision });
+		activeEdit = 0;
+		redoHistory.clear();
+	}
+
+	void HistoryManager::beginEdit(const char* description, const Score& current, unsigned edit)
+	{
+		if (edit && edit == activeEdit)
 		{
-			undoHistory.top().curr = curr;
-			undoHistory.top().revision = ++lastRevision;
+			undoHistory.back().revision = ++lastRevision;
+			return;
 		}
-		else
-			undoHistory.push({ description, prev, curr, ++lastRevision });
+		pushHistory(description, Score(current));
 		activeEdit = edit;
-
-		while (!redoHistory.empty())
-			redoHistory.pop();
 	}
 
 	void HistoryManager::clear()
 	{
 		activeEdit = 0;
 		lastRevision = savedRevision = 0;
-		while (!undoHistory.empty())
-			undoHistory.pop();
-
-		while (!redoHistory.empty())
-			redoHistory.pop();
+		undoHistory.clear();
+		redoHistory.clear();
 	}
 
-	bool HistoryManager::hasUndo() const { return undoHistory.size(); }
-
-	bool HistoryManager::hasRedo() const { return redoHistory.size(); }
-
-	int HistoryManager::undoCount() const { return undoHistory.size(); }
-
-	int HistoryManager::redoCount() const { return redoHistory.size(); }
+	bool HistoryManager::hasUndo() const { return !undoHistory.empty(); }
+	bool HistoryManager::hasRedo() const { return !redoHistory.empty(); }
+	int HistoryManager::undoCount() const { return static_cast<int>(undoHistory.size()); }
+	int HistoryManager::redoCount() const { return static_cast<int>(redoHistory.size()); }
 
 	std::string HistoryManager::peekUndo() const
 	{
-		return undoHistory.size() ? undoHistory.top().description : "";
+		return hasUndo() ? undoHistory.back().description : "";
 	}
 
 	std::string HistoryManager::peekRedo() const
 	{
-		return redoHistory.size() ? redoHistory.top().description : "";
+		return hasRedo() ? redoHistory.back().description : "";
 	}
 }
