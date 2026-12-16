@@ -5,7 +5,7 @@
 
 namespace MikuMikuWorld
 {
-	void ChartGalleryWindow::drawGrid(std::vector<std::shared_ptr<GalleryItem>>& itemsToDraw, const char* gridId)
+	void ChartGalleryWindow::drawGrid(std::vector<std::shared_ptr<GalleryItem>>& itemsToDraw, const char* gridId, bool recent)
 	{
 		if (itemsToDraw.empty()) {
 			ImGui::TextDisabled("%s", (std::string("  ") + getString("gallery_no_charts")).c_str());
@@ -141,8 +141,23 @@ namespace MikuMikuWorld
 
 			ImGui::SetCursorScreenPos(ImVec2(trashButtonStartX, bottomY));
 			ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
-			if (ImGui::Button(ICON_FA_TRASH, ImVec2(button, button))) { itemToDelete = item->filepath; openDeletePopup = true; }
-			bool trashHovered = ImGui::IsItemHovered();
+			auto requestDelete = [&] {
+				itemToDelete = item->filepath;
+				openDeletePopup = true;
+			};
+			if (ImGui::Button(recent ? ICON_FA_TIMES : ICON_FA_TRASH, ImVec2(button, button)))
+			{
+				if (recent)
+				{
+					config.removeRecentFile(item->filepath);
+					saveGalleryData();
+				}
+				else
+					requestDelete();
+			}
+			const bool actionHovered = ImGui::IsItemHovered();
+			if (actionHovered)
+				ImGui::SetTooltip("%s", getString(recent ? "gallery_remove_recent" : "gallery_delete_file"));
 			ImGui::PopStyleColor();
 
 			ImGui::EndGroup();
@@ -184,6 +199,12 @@ namespace MikuMikuWorld
 					}
 					ImGui::EndMenu();
 				}
+				if (recent)
+				{
+					ImGui::Separator();
+					if (ImGui::MenuItem(getString("gallery_delete_file")))
+						requestDelete();
+				}
 				ImGui::EndPopup();
 			}
 
@@ -195,7 +216,7 @@ namespace MikuMikuWorld
 			if (!item->loadError.empty() && ImGui::IsItemHovered())
 				ImGui::SetTooltip("%s\n%s", getString("error_load_score_file"), item->loadError.c_str());
 
-			if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(0) && !favHovered && !trashHovered) {
+			if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(0) && !favHovered && !actionHovered) {
 				pendingLoadScore = item->filepath;
 			}
 

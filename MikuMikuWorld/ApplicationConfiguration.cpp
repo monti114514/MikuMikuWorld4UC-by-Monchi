@@ -19,6 +19,14 @@ namespace MikuMikuWorld
 		restoreDefault();
 	}
 
+	void ApplicationConfiguration::removeRecentFile(const std::string& filename)
+	{
+		const auto key = IO::File::normalizedPath(filename);
+		recentFiles.erase(std::remove_if(recentFiles.begin(), recentFiles.end(), [&](const auto& path) {
+			return IO::File::normalizedPath(path) == key;
+		}), recentFiles.end());
+	}
+
 	void ApplicationConfiguration::read(const std::string& filename) try
 	{
 		restoreDefault();

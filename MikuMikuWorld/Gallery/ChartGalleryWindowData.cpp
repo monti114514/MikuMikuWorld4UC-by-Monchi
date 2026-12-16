@@ -254,6 +254,7 @@ void ChartGalleryWindow::sortItems(std::vector<std::shared_ptr<GalleryItem>>& it
 
 void ChartGalleryWindow::removeDeletedItemFromLists(const std::string& filepath)
 	{
+		config.removeRecentFile(filepath);
 		auto removePredicate = [&](const std::shared_ptr<GalleryItem>& item) { return item->filepath == filepath; };
 		recentItems.erase(std::remove_if(recentItems.begin(), recentItems.end(), removePredicate), recentItems.end());
 		localItems.erase(std::remove_if(localItems.begin(), localItems.end(), removePredicate), localItems.end());

@@ -42,6 +42,8 @@ namespace IO
 		static std::string getFilenameWithoutExtension(const std::string& filename);
 		static std::string getFilepath(const std::string& filename);
 		static std::string fixPath(const std::string& path);
+		static std::string normalizedPath(const std::string& entry);
+		static bool sameFile(const std::string& left, const std::string& right);
 		static bool exists(const std::string& path);
 		static bool exists(const std::wstring& path);
 

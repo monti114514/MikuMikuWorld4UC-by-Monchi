@@ -162,6 +162,7 @@ namespace MikuMikuWorld
 
 		ApplicationConfiguration();
 
+		void removeRecentFile(const std::string& filename);
 		void read(const std::string& filename);
 		void write(const std::string& filename);
 		void restoreDefault();

@@ -210,7 +210,7 @@ namespace MikuMikuWorld
 	{
 		context.history.finishInactiveEdit(ImGui::GetActiveID());
 
-		galleryWindow.update(config.recentFiles);
+		galleryWindow.update(context.workingData.filename);
 
 		if (galleryWindow.pendingCreateNew) {
 			Application::windowState.resetting = true;
@@ -439,25 +439,10 @@ namespace MikuMikuWorld
 		#endif
 	}
 
-	static std::string normalizedScorePath(const std::string& entry)
-	{
-		if (entry.empty())
-			return {};
-		const auto path = std::filesystem::u8path(entry);
-		std::error_code ec;
-		const auto absolute = std::filesystem::absolute(path, ec);
-		std::string normalizedEntry = (ec ? path : absolute).lexically_normal().u8string();
-		std::replace(normalizedEntry.begin(), normalizedEntry.end(), '\\', '/');
-		std::transform(normalizedEntry.begin(), normalizedEntry.end(), normalizedEntry.begin(),
-		               [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-
-		return normalizedEntry;
-	}
-
 	void ScoreEditor::openRecentScore(const std::string& filename)
 	{
 		// Re-selecting the chart in the gallery should preserve edits and history.
-		if (normalizedScorePath(filename) == normalizedScorePath(context.workingData.filename))
+		if (IO::File::sameFile(filename, context.workingData.filename))
 			return;
 
 		Application::windowState.shouldPickScore = false;
@@ -467,7 +452,7 @@ namespace MikuMikuWorld
 
 	size_t ScoreEditor::updateRecentFilesList(const std::string& entry)
 	{
-		const auto normalizedEntry = normalizedScorePath(entry);
+		const auto normalizedEntry = IO::File::normalizedPath(entry);
 		const size_t filenamePos = normalizedEntry.find_last_of('/');
 		const std::string filename =
 		    filenamePos == std::string::npos ? normalizedEntry : normalizedEntry.substr(filenamePos + 1);
@@ -478,10 +463,7 @@ namespace MikuMikuWorld
 			return config.recentFiles.size();
 		}
 
-		auto& recent = config.recentFiles;
-		recent.erase(std::remove_if(recent.begin(), recent.end(), [&](const auto& path)
-		                            { return normalizedScorePath(path) == normalizedEntry; }),
-		             recent.end());
+		config.removeRecentFile(entry);
 		config.recentFiles.insert(config.recentFiles.begin(), entry);
 
 		while (config.recentFiles.size() > maxRecentFilesEntries)
@@ -627,7 +609,7 @@ namespace MikuMikuWorld
 			}
 
 			const bool exists = std::filesystem::exists(std::filesystem::u8path(filename));
-			if (exists && normalizedScorePath(filename) != normalizedScorePath(requestedPath) &&
+			if (exists && IO::File::normalizedPath(filename) != IO::File::normalizedPath(requestedPath) &&
 			    IO::messageBox(APP_NAME, std::string(getString("confirm_replace_file")) + "\n" + filename,
 			                   IO::MessageBoxButtons::YesNo, IO::MessageBoxIcon::Warning,
 			                   Application::windowState.windowHandle) != IO::MessageBoxResult::Yes)

@@ -7,7 +7,7 @@
 
 namespace MikuMikuWorld
 {
-	void ChartGalleryWindow::update(const std::vector<std::string>& recentFiles)
+	void ChartGalleryWindow::update(const std::string& workingFile)
 	{
 		if (!open)
 		{
@@ -25,7 +25,7 @@ namespace MikuMikuWorld
 			}
 			recentLoaded = true;
 		}
-		refreshRecentItems(recentFiles);
+		refreshRecentItems(config.recentFiles);
 	
 		if (!hasAutoScanned && !searchPaths.empty()) {
 			scanSearchPaths();
@@ -60,7 +60,7 @@ namespace MikuMikuWorld
 				ImGui::EndTable();
 			}
 	
-			drawDeletePopup();
+			drawDeletePopup(workingFile);
 		}
 		ImGui::End();
 	}

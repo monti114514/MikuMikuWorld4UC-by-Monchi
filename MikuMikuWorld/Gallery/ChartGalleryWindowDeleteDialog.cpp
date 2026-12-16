@@ -8,19 +8,17 @@
 
 namespace MikuMikuWorld
 {
-	void ChartGalleryWindow::drawDeletePopup()
+	void ChartGalleryWindow::drawDeletePopup(const std::string& workingFile)
 {
 	if (ImGui::BeginPopupModal(MODAL_TITLE("gallery_delete_file"), NULL, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
 		std::filesystem::path p = IO::mbToWideStr(itemToDelete);
-		std::string filename = "";
-		std::string dirStr = "";
+		std::string filename = p.filename().u8string();
+		std::string dirStr = p.parent_path().u8string();
 		std::string extStr = ""; 
 		uintmax_t fileSize = 0;
 
 		try {
 			if (std::filesystem::exists(p)) {
-				filename = IO::wideStringToMb(p.filename().wstring());
-				dirStr = IO::wideStringToMb(p.parent_path().wstring());
 				fileSize = std::filesystem::file_size(p) / 1024; 
 
 				extStr = p.extension().string();
@@ -44,7 +42,8 @@ namespace MikuMikuWorld
 		ImGui::SameLine(0, 15.0f); 
 
 		ImGui::BeginGroup();
-		ImGui::Text("%s", getString("gallery_delete_confirm"));
+		const bool editing = IO::File::sameFile(itemToDelete, workingFile);
+		ImGui::Text("%s", getString(editing ? "gallery_delete_open" : "gallery_delete_confirm"));
 		ImGui::Dummy(ImVec2(0.0f, 10.0f)); 
 
 		ImGui::Text("%s", filename.c_str());
@@ -69,7 +68,8 @@ namespace MikuMikuWorld
 		float spacing = ImGui::GetStyle().ItemSpacing.x;
 		ImGui::SetCursorPosX(ImGui::GetWindowWidth() - (btnWidth * 2 + spacing) - 10.0f);
 
-		if (ImGui::Button(getString("gallery_yes_y"), ImVec2(btnWidth, 0))) {
+		ImGui::BeginDisabled(editing);
+		if (ImGui::Button(getString("gallery_yes_y"), ImVec2(btnWidth, 0)) && !editing) {
 			try
 			{
 				if (std::filesystem::exists(p))
@@ -86,6 +86,7 @@ namespace MikuMikuWorld
 			}
 			ImGui::CloseCurrentPopup();
 		}
+		ImGui::EndDisabled();
 		ImGui::SameLine();
 		if (ImGui::Button(getString("gallery_no_n"), ImVec2(btnWidth, 0))) {
 			ImGui::CloseCurrentPopup();

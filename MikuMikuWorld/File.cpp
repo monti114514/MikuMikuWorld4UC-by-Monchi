@@ -3,6 +3,7 @@
 #include <Windows.h>
 #include <ShObjIdl.h>
 #include <algorithm>
+#include <cctype>
 #include <ctime>
 #include <stdio.h>
 #include <iostream>
@@ -257,6 +258,31 @@ namespace IO
 		size_t end = filename.find_last_of("\\/");
 
 		return filename.substr(start, end - start + 1);
+	}
+
+	std::string File::normalizedPath(const std::string& entry)
+	{
+		if (entry.empty())
+			return {};
+		const auto path = std::filesystem::u8path(entry);
+		std::error_code ec;
+		const auto absolute = std::filesystem::absolute(path, ec);
+		std::string normalizedEntry = (ec ? path : absolute).lexically_normal().u8string();
+		std::replace(normalizedEntry.begin(), normalizedEntry.end(), '\\', '/');
+		std::transform(normalizedEntry.begin(), normalizedEntry.end(), normalizedEntry.begin(),
+		               [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+
+		return normalizedEntry;
+	}
+
+	bool File::sameFile(const std::string& left, const std::string& right)
+	{
+		if (left.empty() || right.empty())
+			return false;
+		if (normalizedPath(left) == normalizedPath(right))
+			return true;
+		std::error_code ec;
+		return std::filesystem::equivalent(std::filesystem::u8path(left), std::filesystem::u8path(right), ec);
 	}
 
 	std::string File::fixPath(const std::string& path)

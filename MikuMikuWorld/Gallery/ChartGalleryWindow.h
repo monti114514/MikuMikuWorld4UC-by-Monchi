@@ -72,12 +72,12 @@ namespace MikuMikuWorld
 
 		void drawSidebar();
 		void drawMainContent();
-		void drawDeletePopup();
+		void drawDeletePopup(const std::string& workingFile);
 
 		void loadGalleryData();
 		void saveGalleryData();
 		std::shared_ptr<GalleryItem> loadItemInfo(const std::string& filepath);
-		void drawGrid(std::vector<std::shared_ptr<GalleryItem>>& itemsToDraw, const char* gridId);
+		void drawGrid(std::vector<std::shared_ptr<GalleryItem>>& itemsToDraw, const char* gridId, bool recent = false);
 		void refreshRecentItems(const std::vector<std::string>& recentFiles);
 		void sortItems(std::vector<std::shared_ptr<GalleryItem>>& items);
 		void removeDeletedItemFromLists(const std::string& filepath);
@@ -92,7 +92,7 @@ namespace MikuMikuWorld
 		std::string pendingLoadScore = ""; 
 		bool pendingCreateNew = false;
 
-		void update(const std::vector<std::string>& recentFiles);
+		void update(const std::string& workingFile);
 		void invalidateRecentItem(const std::string& path);
 	};
 }

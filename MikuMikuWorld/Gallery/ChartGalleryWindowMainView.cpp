@@ -47,7 +47,7 @@ void ChartGalleryWindow::drawMainContent()
 			ImGui::Separator();
 			ImGui::Spacing();
 
-			drawGrid(recentToDraw, "RecentGrid");
+			drawGrid(recentToDraw, "RecentGrid", true);
 
 			if (hasMore) {
 				const float moreWidth = std::max(100 * scale, ImGui::CalcTextSize(getString("gallery_more")).x + 16 * scale);

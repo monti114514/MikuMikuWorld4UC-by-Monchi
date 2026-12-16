@@ -374,6 +374,8 @@ gallery_folder_dialog_open, フォルダ選択を開いています...
 gallery_invalid_search_path, パスが存在しないか、フォルダではありません。
 gallery_start_scan, パスをスキャン
 gallery_delete_file, ファイルの削除
+gallery_remove_recent, 履歴から除外（ファイルは残します）
+gallery_delete_open, 編集中の譜面は削除できません。先に譜面を閉じてください。
 gallery_delete_confirm, このファイルを完全に削除しますか？
 gallery_type_file, 種類: %s ファイル
 gallery_type_unknown, 種類: 不明なファイル

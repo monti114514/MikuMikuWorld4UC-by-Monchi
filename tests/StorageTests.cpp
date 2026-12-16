@@ -1,4 +1,5 @@
 #include "ApplicationConfiguration.h"
+#include "File.h"
 #include "NotesPreset.h"
 #include <cassert>
 #include <chrono>
@@ -22,6 +23,21 @@ static std::string contents(const fs::path& path)
 	std::ifstream in(path, std::ios::binary);
 	assert(in);
 	return { std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() };
+}
+
+static void checkRecentFiles(const fs::path& dir)
+{
+	const auto chart = dir / L"履歴.mchmmws";
+	std::ofstream(chart) << "keep";
+	const auto absolute = fs::absolute(chart).u8string();
+	const auto relative = (dir / "." / chart.filename()).u8string();
+	assert(IO::File::sameFile(absolute, relative));
+	assert(!IO::File::sameFile(absolute, {}));
+	config.recentFiles = { absolute, "other.mchmmws", relative };
+	config.removeRecentFile(relative);
+	assert(config.recentFiles == std::vector<std::string>{ "other.mchmmws" });
+	assert(contents(chart) == "keep");
+	assert(fs::remove(chart));
 }
 
 static void checkConfig(const fs::path& dir)
@@ -133,6 +149,7 @@ int main()
 {
 	const fs::path dir = "storage-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
 	assert(fs::create_directory(dir));
+	checkRecentFiles(dir);
 	checkConfig(dir);
 	checkPresets(dir);
 	checkPaste();
