@@ -114,6 +114,10 @@ static void checkPaste()
 	const auto pasted = PasteData::fromJson(legacy, true, 0, 0);
 	assert(pasted.holds.size() == 1 && pasted.notes.size() == 2);
 	assert(pasted.notes.at(0).lane == 9 && pasted.notes.at(1).lane == 6);
+	auto guide = legacy;
+	guide["holds"][0]["start"]["type"] = "guide";
+	guide["holds"][0]["start"]["width"] = 0;
+	assert(PasteData::fromJson(guide, false, 0, 0).notes.at(0).width == 0);
 	for (const char* bad : { "{", "[]", R"({"notes":[null]})", R"({"holds":[{"start":{}}]})",
 	                         R"({"hiSpeedChanges":[{"tick":1}]})",
 	                         R"({"notes":[{"tick":0,"lane":0},{"tick":1,"lane":"bad"}]})" })

@@ -13,7 +13,8 @@ namespace jsonIO
 		note.tick = data.at("tick");
 		note.lane = data.at("lane");
 		note.width = tryGetValue<float>(data, "width", 3);
-		if (!std::isfinite(note.lane) || !std::isfinite(note.width) || note.width <= 0 ||
+		if (!std::isfinite(note.lane) || !std::isfinite(note.width) || note.width < 0 ||
+		    (note.width == 0 && !note.isHold()) ||
 		    std::abs(note.lane) > INT_MAX / 4 || note.width > INT_MAX / 4)
 			throw std::invalid_argument("Invalid note position or width.");
 
