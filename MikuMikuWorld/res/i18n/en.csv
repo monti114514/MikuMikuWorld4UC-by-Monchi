@@ -466,3 +466,7 @@ sus_issue_hold_ease,Holds with unsupported easing settings will be skipped in SU
 mixed_values,Multiple values
 selection_count,Selected notes %d / Hi-speeds %d
 multi_meta,Select one event at a time to edit it.
+save_compat_title,Some editor data cannot be saved
+save_compat_detail,The .unchmmws format discards editor data such as layer folders or audio edits. Save as .mchmmws to keep all editor data.
+save_native_full,Keep all data and save as .mchmmws
+save_uc_lossy,Discard unsupported data and save as .unchmmws

@@ -466,3 +466,7 @@ sus_issue_hold_ease,対応していないホールド補間を持つホールド
 mixed_values, 複数の値
 selection_count, 選択中　ノーツ %d 件・ハイスピード %d 件
 multi_meta, 複数のイベントを選択中です。1件ずつ編集できます。
+save_compat_title, 一部の編集情報を保存できません
+save_compat_detail, .unchmmws 形式ではレイヤーの構成や音源の編集情報などが失われます。すべての情報を残すには .mchmmws 形式で保存してください。
+save_native_full, すべて保持して .mchmmws で保存
+save_uc_lossy, 一部の情報を除いて .unchmmws で保存

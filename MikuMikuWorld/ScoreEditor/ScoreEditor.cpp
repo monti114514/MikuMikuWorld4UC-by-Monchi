@@ -21,6 +21,8 @@
 #include <iomanip>
 #include <Windows.h>
 #include <shobjidl.h>
+#include <commctrl.h>
+#pragma comment(lib, "comctl32.lib")
 #include <filesystem>
 #include <fstream>
 #include <unordered_map>
@@ -139,24 +141,38 @@ namespace MikuMikuWorld
 		                                                        : NativeScoreFormat::Monchi;
 	}
 
-	IO::MessageBoxResult warnUntitledChartsDropsMonchiData(bool regularSave)
+	enum class SaveChoice { KeepAll, Compatible, Cancel };
+
+	SaveChoice chooseSaveFormat()
 	{
-		const std::string message =
-		    regularSave
-		        ? "This score contains Monchi-only editor data.\n"
-		          "The current save target is .unchmmws.\n"
-		          "Saving as .unchmmws will not preserve that Monchi-only data.\n\n"
-		          "Yes: save as .mchmmws instead\n"
-		          "No: save as .unchmmws anyway\n"
-		          "Cancel: cancel saving"
-		        : "This score contains Monchi-only editor data.\n"
-		          "Saving as UntitledCharts (.unchmmws) will not preserve that Monchi-only data.\n\n"
-		          "Yes: save as .mchmmws instead\n"
-		          "No: save as .unchmmws anyway\n"
-		          "Cancel: cancel saving";
-		return IO::messageBox(APP_NAME, message, IO::MessageBoxButtons::YesNoCancel,
-		                      IO::MessageBoxIcon::Warning,
-		                      Application::windowState.windowHandle);
+		const auto title = IO::mbToWideStr(getString("save_compat_title"));
+		const auto detail = IO::mbToWideStr(getString("save_compat_detail"));
+		const auto native = IO::mbToWideStr(getString("save_native_full"));
+		const auto compatible = IO::mbToWideStr(getString("save_uc_lossy"));
+		const auto cancel = IO::mbToWideStr(getString("cancel"));
+		const TASKDIALOG_BUTTON choices[] = {
+			{ IDYES, native.c_str() }, { IDNO, compatible.c_str() }, { IDCANCEL, cancel.c_str() }
+		};
+		TASKDIALOGCONFIG dialog{};
+		dialog.cbSize = sizeof(dialog);
+		dialog.hwndParent = static_cast<HWND>(Application::windowState.windowHandle);
+		dialog.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
+		dialog.pszMainIcon = TD_WARNING_ICON;
+		dialog.pszMainInstruction = title.c_str();
+		dialog.pszContent = detail.c_str();
+		dialog.cButtons = ARRAYSIZE(choices);
+		dialog.pButtons = choices;
+		dialog.nDefaultButton = IDYES;
+		int choice = IDCANCEL;
+		if (FAILED(TaskDialogIndirect(&dialog, &choice, nullptr, nullptr)))
+		{
+			IO::messageBox(APP_NAME, getString("save_compat_detail"), IO::MessageBoxButtons::Ok,
+			               IO::MessageBoxIcon::Warning, dialog.hwndParent);
+			return SaveChoice::Cancel;
+		}
+		if (choice == IDYES) return SaveChoice::KeepAll;
+		if (choice == IDNO) return SaveChoice::Compatible;
+		return SaveChoice::Cancel;
 	}
 
 
@@ -601,10 +617,10 @@ namespace MikuMikuWorld
 			if (extension == UC_MMWS_EXTENSION &&
 			    NativeScoreSerializer::hasMonchiNativeOnlyData(context.score))
 			{
-				IO::MessageBoxResult result = warnUntitledChartsDropsMonchiData(true);
-				if (result == IO::MessageBoxResult::Cancel)
+				const auto result = chooseSaveFormat();
+				if (result == SaveChoice::Cancel)
 					return false;
-				if (result == IO::MessageBoxResult::Yes)
+				if (result == SaveChoice::KeepAll)
 				{
 					filename = replaceExtension(filename, MCH_MMWS_EXTENSION);
 					extension = MCH_MMWS_EXTENSION;
