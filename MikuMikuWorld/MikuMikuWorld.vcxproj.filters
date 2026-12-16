@@ -363,6 +363,9 @@
     <ClInclude Include="ScoreEditor\ScoreEditor.h">
       <Filter>ScoreEditor</Filter>
     </ClInclude>
+    <ClInclude Include="ScoreEditor\EditorCommand.h">
+      <Filter>ScoreEditor</Filter>
+    </ClInclude>
     <ClInclude Include="Audio\AudioManager.h">
       <Filter>Audio</Filter>
     </ClInclude>

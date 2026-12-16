@@ -359,6 +359,7 @@
     <ClInclude Include="Tempo.h" />
     <ClInclude Include="ScoreEditor\Timeline\TimelineEventControls.h" />
     <ClInclude Include="ScoreEditor\ScoreEditor.h" />
+    <ClInclude Include="ScoreEditor\EditorCommand.h" />
     <ClInclude Include="ScoreEditor\Timeline\TimelineMode.h" />
     <ClInclude Include="UI.h" />
     <ClInclude Include="Score\Serialization\UscSerializer.h" />

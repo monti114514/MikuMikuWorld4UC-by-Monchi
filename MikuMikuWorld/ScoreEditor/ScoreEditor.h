@@ -37,6 +37,8 @@ namespace MikuMikuWorld
 
 		bool save(std::string filename, const std::string& requestedPath);
 		void openRecentScore(const std::string& filename);
+		struct Commands;
+		void changeTimelineMode(TimelineMode mode);
 		void restoreScoreHistory(bool undo);
 
 		std::future<AppUpdate::Release> updateCheck;

@@ -1,5 +1,6 @@
 #include <corecrt_math.h>
 #include "../Application.h"
+#include "EditorCommand.h"
 #include "../ApplicationConfiguration.h"
 #include "../Audio/Sound.h"
 #include "../AudioTrackUtils.h"
@@ -206,6 +207,49 @@ namespace MikuMikuWorld
 		context.audio.uninitializeAudioEngine();
 	}
 
+	struct ScoreEditor::Commands
+	{
+		using Command = EditorCommand<ScoreEditor>;
+		inline static const Command create{ "new", config.input.create, [](ScoreEditor&) {
+			Application::windowState.resetting = true;
+		} };
+		inline static const Command open{ "open", config.input.open, [](ScoreEditor&) {
+			Application::windowState.resetting = true;
+			Application::windowState.shouldPickScore = true;
+		} };
+		inline static const Command save{ "save", config.input.save, [](ScoreEditor& e) {
+			e.trySave(e.context.workingData.filename);
+		} };
+		inline static const Command saveAs{ "save_as", config.input.saveAs, [](ScoreEditor& e) { e.saveAs(); } };
+		inline static const Command exportScore{ "export_score", config.input.exportScore, [](ScoreEditor& e) { e.exportScore(); } };
+		inline static const Command settings{ "settings", config.input.openSettings, [](ScoreEditor& e) { e.settingsWindow.open = true; } };
+		inline static const Command help{ "help", config.input.openHelp, [](ScoreEditor& e) { e.help(); } };
+		inline static const Command undo{ "undo", config.input.undo, [](ScoreEditor& e) { e.restoreScoreHistory(true); },
+		                                  [](const ScoreEditor& e) { return e.context.history.hasUndo(); } };
+		inline static const Command redo{ "redo", config.input.redo, [](ScoreEditor& e) { e.restoreScoreHistory(false); },
+		                                  [](const ScoreEditor& e) { return e.context.history.hasRedo(); } };
+		inline static const Command playback{ "toggle_playback", config.input.togglePlayback, [](ScoreEditor& e) {
+			e.timeline.setPlaying(e.context, !e.timeline.isPlaying());
+		} };
+		inline static const Command stop{ "stop", config.input.stop, [](ScoreEditor& e) { e.timeline.stop(e.context); } };
+		inline static const Command previous{ "previous_tick", config.input.previousTick,
+			[](ScoreEditor& e) { e.timeline.previousTick(e.context); },
+			[](const ScoreEditor& e) { return e.context.currentTick > 0 && !e.timeline.isPlaying(); } };
+		inline static const Command next{ "next_tick", config.input.nextTick,
+			[](ScoreEditor& e) { e.timeline.nextTick(e.context); },
+			[](const ScoreEditor& e) { return !e.timeline.isPlaying(); } };
+	};
+
+	void ScoreEditor::changeTimelineMode(TimelineMode mode)
+	{
+		if (modeRequiresNotesTarget(mode))
+		{
+			context.timelineEditTarget = TimelineEditTarget::Notes;
+			context.selectedAudioClip = static_cast<id_t>(-1);
+		}
+		timeline.changeMode(mode, edit);
+	}
+
 	void ScoreEditor::update()
 	{
 		context.history.finishInactiveEdit(ImGui::GetActiveID());
@@ -231,56 +275,22 @@ namespace MikuMikuWorld
 
 		if (!ImGui::GetIO().WantCaptureKeyboard)
 		{
-			if (ImGui::IsAnyPressed(config.input.create))
-				Application::windowState.resetting = true;
-			if (ImGui::IsAnyPressed(config.input.open))
-			{
-				Application::windowState.resetting = true;
-				Application::windowState.shouldPickScore = true;
-			}
-
-			if (ImGui::IsAnyPressed(config.input.openSettings))
-				settingsWindow.open = true;
-			if (ImGui::IsAnyPressed(config.input.openHelp))
-				help();
-			if (ImGui::IsAnyPressed(config.input.save))
-				trySave(context.workingData.filename);
-			if (ImGui::IsAnyPressed(config.input.saveAs))
-				saveAs();
-			if (ImGui::IsAnyPressed(config.input.exportScore))
-				exportScore();
-			if (ImGui::IsAnyPressed(config.input.togglePlayback))
-				timeline.setPlaying(context, !timeline.isPlaying());
-			if (ImGui::IsAnyPressed(config.input.stop))
-				timeline.stop(context);
-			if (ImGui::IsAnyPressed(config.input.previousTick, true))
-				timeline.previousTick(context);
-			if (ImGui::IsAnyPressed(config.input.nextTick, true))
-				timeline.nextTick(context);
-			if (ImGui::IsAnyPressed(config.input.selectAll))
-				context.selectAll();
-			if (ImGui::IsAnyPressed(config.input.deleteSelection))
-				context.deleteSelection();
-			if (ImGui::IsAnyPressed(config.input.cutSelection))
-				context.cutSelection();
-			if (ImGui::IsAnyPressed(config.input.copySelection))
-				context.copySelection();
-			if (ImGui::IsAnyPressed(config.input.paste))
-				context.paste(false);
-			if (ImGui::IsAnyPressed(config.input.flipPaste))
-				context.paste(true);
+			for (const auto* command : { &Commands::create, &Commands::open, &Commands::settings, &Commands::help,
+			                             &Commands::save, &Commands::saveAs, &Commands::exportScore,
+			                             &Commands::playback, &Commands::stop })
+				command->shortcut(*this);
+			Commands::previous.shortcut(*this, true);
+			Commands::next.shortcut(*this, true);
+			for (const auto* command : { &ChartCommands::selectAll, &ChartCommands::erase, &ChartCommands::cut,
+			                             &ChartCommands::copy, &ChartCommands::paste, &ChartCommands::flipPaste })
+				command->shortcut(context);
 			if (ImGui::IsAnyPressed(config.input.cancelPaste))
 				context.cancelPaste();
-			if (ImGui::IsAnyPressed(config.input.duplicate))
-				context.duplicateSelection(false);
-			if (ImGui::IsAnyPressed(config.input.flipDuplicate))
-				context.duplicateSelection(true);
-			if (ImGui::IsAnyPressed(config.input.flip))
-				context.flipSelection();
-			if (ImGui::IsAnyPressed(config.input.undo))
-				restoreScoreHistory(true);
-			if (ImGui::IsAnyPressed(config.input.redo))
-				restoreScoreHistory(false);
+			ChartCommands::duplicate.shortcut(context);
+			ChartCommands::flipDuplicate.shortcut(context);
+			ChartCommands::flip.shortcut(context);
+			Commands::undo.shortcut(*this);
+			Commands::redo.shortcut(*this);
 			if (ImGui::IsAnyPressed(config.input.zoomOut, true))
 				timeline.setZoom(timeline.getZoom() - 0.25f);
 			if (ImGui::IsAnyPressed(config.input.zoomIn, true))
@@ -304,14 +314,7 @@ namespace MikuMikuWorld
 
 			for (int i = 0; i < (int)TimelineMode::TimelineModeMax; ++i)
 				if (timelineModeBindings[i] && ImGui::IsAnyPressed(*timelineModeBindings[i]))
-				{
-					if (modeRequiresNotesTarget((TimelineMode)i))
-					{
-						context.timelineEditTarget = TimelineEditTarget::Notes;
-						context.selectedAudioClip = static_cast<id_t>(-1);
-					}
-					timeline.changeMode((TimelineMode)i, edit);
-				}
+					changeTimelineMode(static_cast<TimelineMode>(i));
 		}
 
 		timeline.laneWidth = config.timelineWidth;
@@ -684,14 +687,8 @@ namespace MikuMikuWorld
 
 		if (ImGui::BeginMenu(getString("file")))
 		{
-			if (ImGui::MenuItem(getString("new"), ToShortcutString(config.input.create)))
-				Application::windowState.resetting = true;
-
-			if (ImGui::MenuItem(getString("open"), ToShortcutString(config.input.open)))
-			{
-				Application::windowState.resetting = true;
-				Application::windowState.shouldPickScore = true;
-			}
+			Commands::create.menu(*this);
+			Commands::open.menu(*this);
 			if (ImGui::MenuItem(getString("file_open_gallery")))
 			{
 				galleryWindow.open = true;
@@ -725,15 +722,9 @@ namespace MikuMikuWorld
 			}
 
 			ImGui::Separator();
-			if (ImGui::MenuItem(getString("save"), ToShortcutString(config.input.save)))
-				trySave(context.workingData.filename);
-
-			if (ImGui::MenuItem(getString("save_as"), ToShortcutString(config.input.saveAs)))
-				saveAs();
-
-			if (ImGui::MenuItem(getString("export_score"),
-			                    ToShortcutString(config.input.exportScore)))
-				exportScore();
+			Commands::save.menu(*this);
+			Commands::saveAs.menu(*this);
+			Commands::exportScore.menu(*this);
 
 			ImGui::Separator();
 			if (ImGui::MenuItem(getString("exit"),
@@ -745,41 +736,18 @@ namespace MikuMikuWorld
 
 		if (ImGui::BeginMenu(getString("edit")))
 		{
-			if (ImGui::MenuItem(getString("undo"), ToShortcutString(config.input.undo), false,
-			                    context.history.hasUndo()))
-				restoreScoreHistory(true);
-
-			if (ImGui::MenuItem(getString("redo"), ToShortcutString(config.input.redo), false,
-			                    context.history.hasRedo()))
-				restoreScoreHistory(false);
-
+			Commands::undo.menu(*this);
+			Commands::redo.menu(*this);
 			ImGui::Separator();
-			if (ImGui::MenuItem(getString("delete"), ToShortcutString(config.input.deleteSelection),
-			                    false, context.hasSelection()))
-				context.deleteSelection();
-
-			if (ImGui::MenuItem(getString("cut"), ToShortcutString(config.input.cutSelection),
-			                    false, context.hasSelection()))
-				context.cutSelection();
-
-			if (ImGui::MenuItem(getString("copy"), ToShortcutString(config.input.copySelection),
-			                    false, context.hasSelection()))
-				context.copySelection();
-
-			if (ImGui::MenuItem(getString("paste"), ToShortcutString(config.input.paste)))
-				context.paste(false);
-
-			if (ImGui::MenuItem(getString("duplicate"), ToShortcutString(config.input.duplicate),
-			                    false, context.hasSelection()))
-				context.duplicateSelection(false);
-
+			ChartCommands::erase.menu(context);
+			ChartCommands::cut.menu(context);
+			ChartCommands::copy.menu(context);
+			ChartCommands::paste.menu(context);
+			ChartCommands::duplicate.menu(context);
 			ImGui::Separator();
-			if (ImGui::MenuItem(getString("select_all"), ToShortcutString(config.input.selectAll)))
-				context.selectAll();
-
+			ChartCommands::selectAll.menu(context);
 			ImGui::Separator();
-			if (ImGui::MenuItem(getString("settings"), ToShortcutString(config.input.openSettings)))
-				settingsWindow.open = true;
+			Commands::settings.menu(*this);
 
 			ImGui::EndMenu();
 		}
@@ -861,8 +829,7 @@ namespace MikuMikuWorld
 
 		if (ImGui::BeginMenu(getString("help")))
 		{
-			if (ImGui::MenuItem(getString("help"), ToShortcutString(config.input.openHelp)))
-				help();
+			Commands::help.menu(*this);
 
 			if (ImGui::MenuItem(getString("about")))
 				aboutDialog.open = true;
@@ -902,74 +869,23 @@ namespace MikuMikuWorld
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
 		ImGui::Begin("##app_toolbar", NULL, ImGuiWindowFlags_Toolbar);
 
-		if (UI::toolbarButton(ICON_FA_FILE, getString("new"),
-		                      ToShortcutString(config.input.create)))
-		{
-			Application::windowState.resetting = true;
-		}
-
-		if (UI::toolbarButton(ICON_FA_FOLDER_OPEN, getString("open"),
-		                      ToShortcutString(config.input.open)))
-		{
-			Application::windowState.resetting = true;
-			Application::windowState.shouldPickScore = true;
-		}
-
-		if (UI::toolbarButton(ICON_FA_SAVE, getString("save"), ToShortcutString(config.input.save)))
-			trySave(context.workingData.filename);
-
-		if (UI::toolbarButton(ICON_FA_FILE_EXPORT, getString("export_score"),
-		                      ToShortcutString(config.input.exportScore)))
-			exportScore();
-
+		Commands::create.button(*this, ICON_FA_FILE);
+		Commands::open.button(*this, ICON_FA_FOLDER_OPEN);
+		Commands::save.button(*this, ICON_FA_SAVE);
+		Commands::exportScore.button(*this, ICON_FA_FILE_EXPORT);
 		UI::toolbarSeparator();
-
-		if (UI::toolbarButton(ICON_FA_CUT, getString("cut"),
-		                      ToShortcutString(config.input.cutSelection),
-		                      context.selectedNotes.size() > 0))
-			context.cutSelection();
-
-		if (UI::toolbarButton(ICON_FA_COPY, getString("copy"),
-		                      ToShortcutString(config.input.copySelection),
-		                      context.selectedNotes.size() > 0))
-			context.copySelection();
-
-		if (UI::toolbarButton(ICON_FA_PASTE, getString("paste"),
-		                      ToShortcutString(config.input.paste)))
-			context.paste(false);
-
-		if (UI::toolbarButton(ICON_FA_CLONE, getString("duplicate"),
-		                      ToShortcutString(config.input.duplicate),
-		                      context.selectedNotes.size() > 0))
-			context.duplicateSelection(false);
-
+		ChartCommands::cut.button(context, ICON_FA_CUT);
+		ChartCommands::copy.button(context, ICON_FA_COPY);
+		ChartCommands::paste.button(context, ICON_FA_PASTE);
+		ChartCommands::duplicate.button(context, ICON_FA_CLONE);
 		UI::toolbarSeparator();
-
-		if (UI::toolbarButton(ICON_FA_UNDO, getString("undo"), ToShortcutString(config.input.undo),
-		                      context.history.hasUndo()))
-			restoreScoreHistory(true);
-
-		if (UI::toolbarButton(ICON_FA_REDO, getString("redo"), ToShortcutString(config.input.redo),
-		                      context.history.hasRedo()))
-			restoreScoreHistory(false);
-
+		Commands::undo.button(*this, ICON_FA_UNDO);
+		Commands::redo.button(*this, ICON_FA_REDO);
 		UI::toolbarSeparator();
-
-		if (UI::toolbarButton(timeline.isPlaying() ? ICON_FA_PAUSE : ICON_FA_PLAY,
-		                      getString("toggle_playback"),
-		                      ToShortcutString(config.input.togglePlayback)))
-			timeline.setPlaying(context, !timeline.isPlaying());
-
-		if (UI::toolbarButton(ICON_FA_STOP, getString("stop"), ToShortcutString(config.input.stop)))
-			timeline.stop(context);
-
-		if (UI::toolbarButton(ICON_FA_BACKWARD, getString("previous_tick"), "",
-		                      context.currentTick > 0 && !timeline.isPlaying()))
-			timeline.previousTick(context);
-
-		if (UI::toolbarButton(ICON_FA_FORWARD, getString("next_tick"), "",
-		                      !timeline.isPlaying()))
-			timeline.nextTick(context);
+		Commands::playback.button(*this, timeline.isPlaying() ? ICON_FA_PAUSE : ICON_FA_PLAY);
+		Commands::stop.button(*this, ICON_FA_STOP);
+		Commands::previous.button(*this, ICON_FA_BACKWARD);
+		Commands::next.button(*this, ICON_FA_FORWARD);
 
 		ImGui::SameLine();
 		if (UI::transparentButton(ICON_FA_MINUS, UI::toolbarBtnSize, false,
@@ -1014,14 +930,7 @@ namespace MikuMikuWorld
 			if (UI::toolbarImageButton(img.c_str(), getString(timelineModes[i]),
 			                           shortcut, true,
 			                           (int)timeline.getMode() == i))
-			{
-				if (modeRequiresNotesTarget((TimelineMode)i))
-				{
-					context.timelineEditTarget = TimelineEditTarget::Notes;
-					context.selectedAudioClip = static_cast<id_t>(-1);
-				}
-				timeline.changeMode((TimelineMode)i, edit);
-			}
+				changeTimelineMode(static_cast<TimelineMode>(i));
 		}
 
 		ImGui::PopStyleColor(3);

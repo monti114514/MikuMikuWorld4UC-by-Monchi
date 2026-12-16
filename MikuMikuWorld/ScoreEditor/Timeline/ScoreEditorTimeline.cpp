@@ -1,4 +1,5 @@
 #include "ScoreEditorTimeline.h"
+#include "../EditorCommand.h"
 #include "../../Application.h"
 #include "../../ApplicationConfiguration.h"
 #include "../../Colors.h"
@@ -207,37 +208,15 @@ namespace MikuMikuWorld
 
 		if (ImGui::BeginPopupContextWindow(IMGUI_TITLE(ICON_FA_MUSIC, "notes_timeline")))
 		{
-			if (ImGui::MenuItem(getString("delete"), ToShortcutString(config.input.deleteSelection),
-			                    false, !context.selectedNotes.empty()))
-				context.deleteSelection();
-
+			ChartCommands::erase.menu(context);
 			ImGui::Separator();
-			if (ImGui::MenuItem(getString("cut"), ToShortcutString(config.input.cutSelection),
-			                    false, !context.selectedNotes.empty()))
-				context.cutSelection();
-
-			if (ImGui::MenuItem(getString("copy"), ToShortcutString(config.input.copySelection),
-			                    false, !context.selectedNotes.empty()))
-				context.copySelection();
-
-			if (ImGui::MenuItem(getString("paste"), ToShortcutString(config.input.paste)))
-				context.paste(false);
-
-			if (ImGui::MenuItem(getString("flip_paste"), ToShortcutString(config.input.flipPaste)))
-				context.paste(true);
-
-			if (ImGui::MenuItem(getString("duplicate"), ToShortcutString(config.input.duplicate),
-			                    false, !context.selectedNotes.empty()))
-				context.duplicateSelection(false);
-
-			if (ImGui::MenuItem(getString("flip_duplicate"),
-			                    ToShortcutString(config.input.flipDuplicate), false,
-			                    !context.selectedNotes.empty()))
-				context.duplicateSelection(true);
-
-			if (ImGui::MenuItem(getString("flip"), ToShortcutString(config.input.flip), false,
-			                    !context.selectedNotes.empty()))
-				context.flipSelection();
+			ChartCommands::cut.menu(context);
+			ChartCommands::copy.menu(context);
+			ChartCommands::paste.menu(context);
+			ChartCommands::flipPaste.menu(context);
+			ChartCommands::duplicate.menu(context);
+			ChartCommands::flipDuplicate.menu(context);
+			ChartCommands::flip.menu(context);
 
 			ImGui::Separator();
 			if (ImGui::BeginMenu(getString("ease_type"), context.selectionHasEase()))
