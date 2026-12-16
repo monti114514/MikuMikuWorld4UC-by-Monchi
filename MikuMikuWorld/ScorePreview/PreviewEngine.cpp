@@ -79,8 +79,13 @@ namespace MikuMikuWorld::Engine
 	}
 
 	LayerHiSpeedCache::LayerHiSpeedCache(const Score& score, int layer, const PreviewTempoMap& timing)
+	    : LayerHiSpeedCache(score, score.orderedHiSpeedChanges(layer), timing)
 	{
-		const auto changes = score.orderedHiSpeedChanges(layer);
+	}
+
+	LayerHiSpeedCache::LayerHiSpeedCache(const Score& score, const std::vector<HiSpeedChange>& changes,
+	                                     const PreviewTempoMap& timing)
+	{
 
 		// BPM changes are already included in song time. A linear ramp spans the
 		// entire interval between two speed changes, even across BPM boundaries.

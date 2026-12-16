@@ -54,13 +54,20 @@ namespace MikuMikuWorld::Engine
 
 			hsCache.reserve(score.layers.size());
 			layerStates.reserve(score.layers.size());
+			std::vector<std::vector<HiSpeedChange>> byLayer(score.layers.size());
+			for (const auto& [id, change] : score.hiSpeedChanges)
+				if (change.layer >= 0 && change.layer < static_cast<int>(byLayer.size()))
+					byLayer[change.layer].push_back(change);
 			for (int layer = 0; layer < static_cast<int>(score.layers.size()); ++layer)
 			{
-				hsCache.emplace_back(score, layer, timing);
+				auto& changes = byLayer[layer];
+				std::sort(changes.begin(), changes.end(), HiSpeedChange::earlier);
+				hsCache.emplace_back(score, changes, timing);
 				const float forceSpeed = getLayerForceNoteSpeed(score, layer);
 				layerStates.push_back({ forceSpeed, getNoteDuration(forceSpeed > 0 ? forceSpeed : noteSpeed) });
 			}
 
+			drawingNotes.reserve(score.notes.size());
 			std::map<int, std::vector<std::pair<float, int>>> simBuilder;
 			
 			for (const auto& [id, note] : score.notes)
@@ -79,7 +86,7 @@ namespace MikuMikuWorld::Engine
 				const int layer = std::clamp(note.layer, 0, static_cast<int>(hsCache.size()) - 1);
 				const double target = hsCache[layer].scaledTimeAt(timing.timeAt(note.tick));
 				const Range visualTime{ target - layerStates[layer].noteDuration, target };
-				drawingNotes.push_back({ note.ID, visualTime, type, note.dummy, layer });
+				drawingNotes.push_back({ note.ID, note.tick, visualTime, type, note.dummy, layer });
 
 				simBuilder[note.tick].push_back({ getNoteCenter(note), layer });
 			}
@@ -199,10 +206,11 @@ namespace MikuMikuWorld::Engine
 				
 				drawData.drawingHoldTicks.push_back(DrawingHoldTick{
 					skipStep.ID,
+					skipNote.tick,
 					skipLeft + (skipRight - skipLeft) / 2,
 					Range{tickTime - noteDuration, tickTime},
 					holdNote.dummy,
-					startNote.layer
+					std::clamp(skipNote.layer, 0, static_cast<int>(drawData.layerStates.size()) - 1)
 				});
 				++headIdx;
 			}
@@ -210,10 +218,11 @@ namespace MikuMikuWorld::Engine
 			{
 				drawData.drawingHoldTicks.push_back(DrawingHoldTick{
 					tailNote.ID,
+					tailNote.tick,
 					getNoteCenter(tailNote),
 					{tail.time - noteDuration, tail.time},
 					holdNote.dummy,
-					startNote.layer
+					std::clamp(tailNote.layer, 0, static_cast<int>(drawData.layerStates.size()) - 1)
 				});
 			}
 			head = tail;

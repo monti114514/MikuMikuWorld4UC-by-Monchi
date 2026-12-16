@@ -91,6 +91,7 @@ static void testSimultaneousNotes()
 	score.tempoChanges = { { 0, 60 } };
 	score.layers.push_back({ "reverse" });
 	score.hiSpeedChanges.clear();
+	score.hiSpeedChanges[0] = { 0, 0, 3, 1 };
 	score.hiSpeedChanges[1] = { 1, 0, -2, 1 };
 	for (int layer : { 0, 1 })
 	{
@@ -106,7 +107,10 @@ static void testSimultaneousNotes()
 	assert(data.currentTime == 0.0020833f); // LevelData rounds 1/480 to seven decimal places.
 	assert(data.drawingNotes.size() == 2);
 	for (const auto& note : data.drawingNotes)
+	{
+		assert(note.tick == score.notes.at(note.refID).tick);
 		assert(note.visualTime.max == data.layerStates[note.layer].currentStm);
+	}
 	assert(data.drawingLines.size() == 1);
 	const auto& line = data.drawingLines.front();
 	assert(line.leftTime == data.currentTime);

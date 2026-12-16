@@ -203,6 +203,14 @@ namespace MikuMikuWorld
 
 		std::vector<StepDrawData> drawSteps;
 		std::unordered_set<std::string> playingNoteSounds;
+		struct TimedNote
+		{
+			float time;
+			id_t id;
+		};
+		std::vector<TimedNote> soundSchedule;
+		uint64_t soundRevision{};
+		void rebuildSoundSchedule(const ScoreContext& context);
 		static constexpr float audioOffsetCorrection = 0.02f;
 		static constexpr float audioLookAhead = 0.05f;
 

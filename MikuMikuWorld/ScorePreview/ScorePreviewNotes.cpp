@@ -65,16 +65,13 @@ namespace MikuMikuWorld
 		for (const auto& note : drawData.drawingNotes)
 		{
 			const auto& layer = drawData.layerStates[note.layer];
-			if (layer.hideNotes || layer.currentStm < note.visualTime.min)
+			if (context.currentTick > note.tick || layer.hideNotes || layer.currentStm < note.visualTime.min)
 				continue;
 
 			auto it = context.score.notes.find(note.refID);
 			if (it == context.score.notes.end()) continue;
 
 			const Note& noteData = it->second;
-
-			if (context.currentTick > noteData.tick)
-				continue;
 
 			double y = Engine::approach(note.visualTime.min, note.visualTime.max, layer.currentStm);
 
@@ -201,18 +198,14 @@ namespace MikuMikuWorld
 
 		for (const auto& tick : drawData.drawingHoldTicks)
 		{
+			const auto& layer = drawData.layerStates[tick.layer];
+			if (context.currentTick > tick.tick || layer.hideNotes || layer.currentStm < tick.visualTime.min)
+				continue;
+
 			auto it = context.score.notes.find(tick.refID);
 			if (it == context.score.notes.end())
 				continue;
 			const Note& noteData = it->second;
-
-			if (context.currentTick > noteData.tick)
-				continue;
-
-			const int index = std::clamp(noteData.layer, 0, static_cast<int>(drawData.layerStates.size()) - 1);
-			const auto& layer = drawData.layerStates[index];
-			if (layer.hideNotes || layer.currentStm < tick.visualTime.min)
-				continue;
 
 			float y = (float)Engine::approach(tick.visualTime.min, tick.visualTime.max, layer.currentStm);
 
@@ -264,6 +257,9 @@ namespace MikuMikuWorld
 
 			double stm_top = current_stm + 1.0 * noteDuration;
 			double stm_bottom = current_stm - 0.2 * noteDuration;
+			if ((start_stm > stm_top && segment.tailTime > stm_top) ||
+			    (start_stm < stm_bottom && segment.tailTime < stm_bottom))
+				continue;
 
 			double p_view_a = unlerpD(start_stm, segment.tailTime, stm_bottom);
 			double p_view_b = unlerpD(start_stm, segment.tailTime, stm_top);

@@ -16,6 +16,7 @@ namespace MikuMikuWorld::Engine
 	struct DrawingNote
 	{
 		int refID;
+		int tick;
 		Range visualTime;
 		NoteType type;
 		bool dummy;
@@ -36,6 +37,7 @@ namespace MikuMikuWorld::Engine
 	struct DrawingHoldTick
 	{
 		int refID;
+		int tick;
 		float center;
 		Range visualTime;
 		bool dummy;
@@ -94,6 +96,8 @@ namespace MikuMikuWorld::Engine
 	struct LayerHiSpeedCache
 	{
 		LayerHiSpeedCache(const Score& score, int layer, const PreviewTempoMap& timing);
+		LayerHiSpeedCache(const Score& score, const std::vector<HiSpeedChange>& changes,
+		                  const PreviewTempoMap& timing);
 		const HiSpeedCacheNode& nodeAtTime(float songTime) const;
 		double scaledTimeAt(float songTime) const;
 

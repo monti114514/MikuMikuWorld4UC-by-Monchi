@@ -67,6 +67,7 @@ namespace MikuMikuWorld
 		playing = state;
 		if (playing)
 		{
+			rebuildSoundSchedule(context);
 			playStartTime = time;
 			context.audio.seekMusic(time);
 			context.audio.playMusic(time);
@@ -97,6 +98,17 @@ namespace MikuMikuWorld
 
 		context.audio.stopSoundEffects(false);
 		context.audio.stopMusic();
+	}
+
+	void ScoreEditorTimeline::rebuildSoundSchedule(const ScoreContext& context)
+	{
+		soundSchedule.clear();
+		soundSchedule.reserve(context.score.notes.size());
+		for (const auto& [id, note] : context.score.notes)
+			soundSchedule.push_back({ accumulateDuration(note.tick, TICKS_PER_BEAT, context.score.tempoChanges), id });
+		std::stable_sort(soundSchedule.begin(), soundSchedule.end(),
+		                 [](const TimedNote& a, const TimedNote& b) { return a.time < b.time; });
+		soundRevision = context.history.revision();
 	}
 
 	void ScoreEditorTimeline::updateNoteSE(ScoreContext& context)
@@ -137,11 +149,12 @@ namespace MikuMikuWorld
 			if (playSE)
 			{
 				std::string_view se = getNoteSE(note, context.score);
+				if (se.empty())
+					return;
 				std::string key = std::to_string(note.tick) + "-" + se.data();
-				if (!se.empty() && (playingNoteSounds.find(key) == playingNoteSounds.end()))
+				if (playingNoteSounds.insert(key).second)
 				{
 					context.audio.playSoundEffect(se.data(), notePlayTime, -1, time);
-					playingNoteSounds.insert(key);
 				}
 			}
 		};
@@ -183,12 +196,30 @@ namespace MikuMikuWorld
 		};
 
 		playingNoteSounds.clear();
-		for (const auto& [id, note] : context.score.notes)
+		if (soundRevision != context.history.revision() || soundSchedule.size() != context.score.notes.size())
+			rebuildSoundSchedule(context);
+
+		// At playback start, earlier holds can still be active. On subsequent frames
+		// visit only the half-open scheduling window, including simultaneous notes.
+		const bool starting = time == playStartTime;
+		const float lookAhead = audioLookAhead * playbackSpeed;
+		auto first = soundSchedule.begin();
+		if (!starting)
+			first = std::lower_bound(first, soundSchedule.end(), timeLastFrame,
+			                         [lookAhead](const TimedNote& entry, float t) {
+				                         return entry.time - lookAhead < t;
+			                         });
+		for (auto it = first; it != soundSchedule.end(); ++it)
 		{
-			float noteTime =
-			    accumulateDuration(note.tick, TICKS_PER_BEAT, context.score.tempoChanges);
+			const float noteTime = it->time;
+			const float offsetNoteTime = noteTime - lookAhead;
+			if (offsetNoteTime >= time && (!starting || noteTime - time > audioLookAhead))
+				break;
+			auto found = context.score.notes.find(it->id);
+			if (found == context.score.notes.end())
+				continue;
+			const Note& note = found->second;
 			float notePlayTime = noteTime - playStartTime;
-			float offsetNoteTime = noteTime - (audioLookAhead * playbackSpeed);
 
 			if (offsetNoteTime >= timeLastFrame && offsetNoteTime < time)
 			{
@@ -197,7 +228,7 @@ namespace MikuMikuWorld
 				    !context.score.holdNotes.at(note.ID).isGuide())
 					holdNoteSEFunc(note, notePlayTime - audioOffsetCorrection);
 			}
-			else if (time == playStartTime)
+			else if (starting)
 			{
 				// Playback just started
 				if (noteTime >= time && offsetNoteTime < time)
