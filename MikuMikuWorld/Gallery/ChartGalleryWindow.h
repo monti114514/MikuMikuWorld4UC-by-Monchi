@@ -23,6 +23,10 @@ namespace MikuMikuWorld
 		int totalCombo = 0;    
 		std::string lengthStr = "-"; 
 		uint64_t modifiedTime = 0;
+		std::string loadError;
+		std::string audioPath;
+		uint64_t audioModifiedTime = 0;
+		uint64_t jacketModifiedTime = 0;
 		uint64_t createdTime = 0;
 
 		std::shared_ptr<Texture> texture; 
@@ -52,6 +56,7 @@ namespace MikuMikuWorld
 		std::vector<std::shared_ptr<GalleryItem>> recentItems;
 		std::vector<std::shared_ptr<GalleryItem>> localItems;
 		std::vector<std::string> loadedRecentFiles;
+		bool refreshOnOpen = true;
 		std::unique_ptr<Texture> defaultIcon = nullptr;
 		std::unique_ptr<Texture> appIcon = nullptr;
 
@@ -88,10 +93,6 @@ namespace MikuMikuWorld
 		bool pendingCreateNew = false;
 
 		void update(const std::vector<std::string>& recentFiles);
-		void invalidateRecentItems()
-		{
-			loadedRecentFiles.clear();
-			recentItems.clear();
-		}
+		void invalidateRecentItem(const std::string& path);
 	};
 }

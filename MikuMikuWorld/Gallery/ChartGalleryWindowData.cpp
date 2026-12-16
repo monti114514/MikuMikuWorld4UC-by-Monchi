@@ -3,7 +3,7 @@
 #include "../Audio/Sound.h"
 #include "../File.h"
 #include "../IO.h"
-#include "../Score/Serialization/NativeScoreSerializer.h"
+#include "../Score/Serialization/ScoreSerializer.h"
 #include "../ScoreStats.h"
 #include "../Rendering/Texture.h"
 #include "../Localization.h"
@@ -33,6 +33,21 @@ namespace
 
 		createdTime = fileTimeToUint64(fileData.ftCreationTime);
 		modifiedTime = fileTimeToUint64(fileData.ftLastWriteTime);
+	}
+
+	uint64_t modifiedTimeOf(const std::string& path)
+	{
+		uint64_t created{}, modified{};
+		if (!path.empty())
+			getFileTimes(path, created, modified);
+		return modified;
+	}
+
+	std::string mediaPath(const std::string& chart, const std::string& media)
+	{
+		if (media.empty() || IO::File::exists(media))
+			return media;
+		return (std::filesystem::u8path(chart).parent_path() / std::filesystem::u8path(media)).u8string();
 	}
 
 	std::string toLowerAscii(std::string s)
@@ -93,7 +108,10 @@ std::shared_ptr<GalleryItem> ChartGalleryWindow::loadItemInfo(const std::string&
 		}
 
 		try {
-			Score tempScore = NativeScoreSerializer().deserialize(filepath);
+			const auto* format = findScoreFormat(ScoreSerializeController::toSerializeFormat(filepath));
+			if (!format)
+				throw std::runtime_error(getString("unknown_file_format"));
+			const Score tempScore = format->create(true)->deserialize(filepath);
 			if (!tempScore.metadata.title.empty()) item->title = tempScore.metadata.title;
 			if (!tempScore.metadata.artist.empty()) item->artist = tempScore.metadata.artist;
 			if (!tempScore.metadata.author.empty()) item->author = tempScore.metadata.author;
@@ -101,48 +119,74 @@ std::shared_ptr<GalleryItem> ChartGalleryWindow::loadItemInfo(const std::string&
 			stats.calculateStats(tempScore);
 			item->totalCombo = stats.getCombo();
 
-			if (!tempScore.metadata.musicFile.empty()) {
-				std::string absAudioPath = tempScore.metadata.musicFile;
-				if (!IO::File::exists(absAudioPath)) {
-					absAudioPath = IO::File::getFilepath(filepath) + tempScore.metadata.musicFile;
-				}
-				if (IO::File::exists(absAudioPath)) {
-					Audio::SoundBuffer tempBuffer;
-					if (Audio::decodeAudioFile(absAudioPath, tempBuffer).isOk()) {
-						if (tempBuffer.sampleRate > 0) {
-							double totalSeconds = static_cast<double>(tempBuffer.frameCount) / tempBuffer.sampleRate;
-							int minutes = static_cast<int>(totalSeconds / 60);
-							double seconds = totalSeconds - minutes * 60;
-							std::ostringstream timeStream;
-							timeStream << std::setfill('0') << std::setw(2) << minutes << ":"
-									   << std::setfill('0') << std::fixed << std::setprecision(3) << seconds;
-							item->lengthStr = timeStream.str();
-						}
-						tempBuffer.dispose();
-					}
+			item->audioPath = mediaPath(filepath, tempScore.metadata.musicFile);
+			item->audioModifiedTime = modifiedTimeOf(item->audioPath);
+			if (item->audioModifiedTime)
+			{
+				Audio::SoundBuffer buffer;
+				auto result = Audio::decodeAudioFile(item->audioPath, buffer);
+				if (result.isOk())
+				{
+					const double seconds = static_cast<double>(buffer.frameCount) / buffer.sampleRate;
+					const int minutes = static_cast<int>(seconds / 60);
+					std::ostringstream timeStream;
+					timeStream << std::setfill('0') << std::setw(2) << minutes << ":"
+					           << std::setw(6) << std::fixed << std::setprecision(3) << seconds - minutes * 60;
+					item->lengthStr = timeStream.str();
+					buffer.dispose();
 				}
 			}
 
-			item->jacketPath = tempScore.metadata.jacketFile;
-			std::string absJacketPath = item->jacketPath;
-			if (!absJacketPath.empty()) {
-				if (!IO::File::exists(absJacketPath)) absJacketPath = IO::File::getFilepath(filepath) + item->jacketPath;
-				if (IO::File::exists(absJacketPath)) item->texture = std::make_shared<Texture>(absJacketPath);
-			}
-		} catch (...) {}
+			item->jacketPath = mediaPath(filepath, tempScore.metadata.jacketFile);
+			item->jacketModifiedTime = modifiedTimeOf(item->jacketPath);
+			if (item->jacketModifiedTime)
+				item->texture = std::make_shared<Texture>(item->jacketPath);
+		}
+		catch (const std::exception& e)
+		{
+			item->loadError = e.what();
+			item->title = getString("error_load_score_file");
+		}
 		return item;
 	}
 
-void ChartGalleryWindow::refreshRecentItems(const std::vector<std::string>& recentFiles)
+	void ChartGalleryWindow::invalidateRecentItem(const std::string& path)
 	{
-		if (recentFiles == loadedRecentFiles)
-			return;
+		refreshOnOpen = true;
+		for (const auto& item : recentItems)
+			if (item->filepath == path)
+				item->modifiedTime = 0;
+	}
 
+	void ChartGalleryWindow::refreshRecentItems(const std::vector<std::string>& recentFiles)
+	{
+		if (!refreshOnOpen && recentFiles == loadedRecentFiles)
+			return;
+		refreshOnOpen = false;
 		loadedRecentFiles = recentFiles;
+
+		std::unordered_map<std::string, std::shared_ptr<GalleryItem>> previous;
+		for (const auto& item : recentItems)
+			previous.emplace(item->filepath, item);
 		recentItems.clear();
-		for (const std::string& filepath : recentFiles)
-			if (IO::File::exists(filepath))
-				recentItems.push_back(loadItemInfo(filepath));
+		for (const auto& path : recentFiles)
+		{
+			const auto modified = modifiedTimeOf(path);
+			if (!modified)
+				continue;
+			if (auto it = previous.find(path); it != previous.end())
+			{
+				const auto& item = it->second;
+				if (item->modifiedTime == modified && item->loadError.empty() &&
+				    item->audioModifiedTime == modifiedTimeOf(item->audioPath) &&
+				    item->jacketModifiedTime == modifiedTimeOf(item->jacketPath))
+				{
+					recentItems.push_back(item);
+					continue;
+				}
+			}
+			recentItems.push_back(loadItemInfo(path));
+		}
 	}
 
 void ChartGalleryWindow::sortItems(std::vector<std::shared_ptr<GalleryItem>>& items)
@@ -245,10 +289,10 @@ void ChartGalleryWindow::scanSearchPaths()
 				if (std::filesystem::exists(wp)) {
 					for (const auto& e : std::filesystem::recursive_directory_iterator(wp)) {
 						if (e.is_regular_file()) {
-							std::string ex = e.path().extension().string();
-							if (ex == ".mmws" || ex == ".ccmmws" || ex == ".unchmmws" ||
-							    ex == ".mchmmws") {
-								localItems.push_back(loadItemInfo(IO::wideStringToMb(e.path().wstring())));
+							const auto file = e.path().u8string();
+							const auto* format = findScoreFormat(ScoreSerializeController::toSerializeFormat(file));
+							if (format && format->native) {
+								localItems.push_back(loadItemInfo(file));
 							}
 						}
 					}

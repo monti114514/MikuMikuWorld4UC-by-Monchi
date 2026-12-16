@@ -442,7 +442,12 @@ namespace MikuMikuWorld
 
 	static std::string normalizedScorePath(const std::string& entry)
 	{
-		std::string normalizedEntry = std::filesystem::u8path(entry).lexically_normal().u8string();
+		if (entry.empty())
+			return {};
+		const auto path = std::filesystem::u8path(entry);
+		std::error_code ec;
+		const auto absolute = std::filesystem::absolute(path, ec);
+		std::string normalizedEntry = (ec ? path : absolute).lexically_normal().u8string();
 		std::replace(normalizedEntry.begin(), normalizedEntry.end(), '\\', '/');
 		std::transform(normalizedEntry.begin(), normalizedEntry.end(), normalizedEntry.begin(),
 		               [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -634,7 +639,7 @@ namespace MikuMikuWorld
 
 			context.workingData.filename = filename;
 			updateRecentFilesList(filename);
-			galleryWindow.invalidateRecentItems();
+			galleryWindow.invalidateRecentItem(filename);
 			UI::setWindowTitle(IO::File::getFilename(filename));
 			context.history.markSaved();
 		}

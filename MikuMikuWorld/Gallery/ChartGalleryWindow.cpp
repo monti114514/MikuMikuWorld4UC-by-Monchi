@@ -9,7 +9,11 @@ namespace MikuMikuWorld
 {
 	void ChartGalleryWindow::update(const std::vector<std::string>& recentFiles)
 	{
-		if (!open) return;
+		if (!open)
+		{
+			refreshOnOpen = true;
+			return;
+		}
 	
 		if (!recentLoaded) {
 			loadGalleryData();

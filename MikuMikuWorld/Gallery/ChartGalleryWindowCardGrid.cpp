@@ -192,6 +192,9 @@ namespace MikuMikuWorld
 			if (ImGui::IsItemHovered())
 				drawList->AddRectFilled(cursorPos, ImVec2(cursorPos.x + cardWidth, cursorPos.y + cardHeight), IM_COL32(255, 255, 255, 15), 5.0f);
 
+			if (!item->loadError.empty() && ImGui::IsItemHovered())
+				ImGui::SetTooltip("%s\n%s", getString("error_load_score_file"), item->loadError.c_str());
+
 			if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(0) && !favHovered && !trashHovered) {
 				pendingLoadScore = item->filepath;
 			}
