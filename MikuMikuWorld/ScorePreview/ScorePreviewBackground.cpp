@@ -40,11 +40,6 @@ namespace MikuMikuWorld
 
 	ScorePreviewBackground::ScorePreviewBackground() : backgroundFile(), jacketFile{}, brightness(0.5f), frameBuffer{2048, 2048}, init{false} {}
 
-	ScorePreviewBackground::~ScorePreviewBackground()
-	{
-		frameBuffer.dispose();
-	}
-
 	void ScorePreviewBackground::setBrightness(float value)
 	{
 		brightness = value;
@@ -67,7 +62,7 @@ namespace MikuMikuWorld
 		
 		int shaderId;
 		if ((shaderId = ResourceManager::getShader("basic2d")) == -1) return;
-		Shader* basicShader = ResourceManager::shaders[shaderId];
+		Shader* basicShader = ResourceManager::shaders[shaderId].get();
 		
 		basicShader->use();
 
@@ -84,7 +79,6 @@ namespace MikuMikuWorld
 				updateDrawDefaultJacket(renderer, jacket);
 		}
 		glBindFramebuffer(GL_FRAMEBUFFER, 0);
-		backgroundTex.dispose();
 	}
 
 	void ScorePreviewBackground::updateDrawDefaultJacket(Renderer* renderer, const Jacket& jacket)
@@ -103,11 +97,11 @@ namespace MikuMikuWorld
 		int shaderId;
 		if ((shaderId = ResourceManager::getShader("basic2d")) == -1)
 			return;
-		Shader* basicShader = ResourceManager::shaders[shaderId];
+		Shader* basicShader = ResourceManager::shaders[shaderId].get();
 
 		if ((shaderId = ResourceManager::getShader("masking")) == -1)
 			return;
-		Shader* maskShader = ResourceManager::shaders[shaderId];
+		Shader* maskShader = ResourceManager::shaders[shaderId].get();
 
 		const DirectX::XMFLOAT4 defCol{ 1.f, 1.f, 1.f, 1.f };
 		const DirectX::XMFLOAT4 mainCol{ 1.f, 1.f, 1.f, 0.65f };

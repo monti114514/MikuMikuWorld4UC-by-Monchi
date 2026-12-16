@@ -204,7 +204,6 @@ namespace MikuMikuWorld
 	void ScoreEditor::uninitialize()
 	{
 		context.audio.uninitializeAudioEngine();
-		timeline.background.dispose();
 	}
 
 	void ScoreEditor::update()

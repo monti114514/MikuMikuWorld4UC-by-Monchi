@@ -6,6 +6,7 @@
 #include "stb_image.h"
 #include <filesystem>
 #include <fstream>
+#include <utility>
 
 using namespace IO;
 
@@ -40,7 +41,27 @@ namespace MikuMikuWorld
 
 	void Texture::bind() const { glBindTexture(GL_TEXTURE_2D, glID); }
 
-	void Texture::dispose() const { glDeleteTextures(1, &glID); }
+	Texture::~Texture()
+	{
+		if (glID)
+			glDeleteTextures(1, &glID);
+	}
+
+	Texture::Texture(Texture&& other) noexcept { *this = std::move(other); }
+
+	Texture& Texture::operator=(Texture&& other) noexcept
+	{
+		if (this != &other)
+		{
+			std::swap(glID, other.glID);
+			width = other.width;
+			height = other.height;
+			name = std::move(other.name);
+			filename = std::move(other.filename);
+			sprites = std::move(other.sprites);
+		}
+		return *this;
+	}
 
 	void Texture::readSprites(const std::string& filename)
 	{
@@ -85,6 +106,6 @@ namespace MikuMikuWorld
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, (GLint)magFilter);
 
 		glBindTexture(GL_TEXTURE_2D, 0);
-		free(data);
+		stbi_image_free(data);
 	}
 }

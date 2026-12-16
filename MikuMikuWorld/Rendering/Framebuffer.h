@@ -5,9 +5,9 @@ namespace MikuMikuWorld
 	class Framebuffer
 	{
 	  private:
-		unsigned int fbo;
-		unsigned int rbo;
-		unsigned int buffer;
+		unsigned int fbo{};
+		unsigned int rbo{};
+		unsigned int buffer{};
 		unsigned int width;
 		unsigned int height;
 
@@ -16,11 +16,12 @@ namespace MikuMikuWorld
 
 	  public:
 		Framebuffer(unsigned int w, unsigned int h);
-		Framebuffer();
+		~Framebuffer();
+		Framebuffer(const Framebuffer&) = delete;
+		Framebuffer& operator=(const Framebuffer&) = delete;
 
 		void clear();
 		void bind();
-		void dispose();
 		void resize(unsigned int w, unsigned int h);
 
 		unsigned int getWidth() const;

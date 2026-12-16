@@ -11,7 +11,7 @@ using namespace nlohmann;
 namespace MikuMikuWorld
 {
 	std::vector<Texture> ResourceManager::textures;
-	std::vector<Shader*> ResourceManager::shaders;
+	std::vector<std::unique_ptr<Shader>> ResourceManager::shaders;
 	std::vector<SpriteTransform> ResourceManager::spriteTransforms;
 
 	int ResourceManager::nextParticleId{ 1 };
@@ -32,8 +32,7 @@ namespace MikuMikuWorld
 				return;
 		}
 
-		Texture tex(filename, minFilter, magFilter);
-		textures.push_back(tex);
+		textures.emplace_back(filename, minFilter, magFilter);
 	}
 
 	int ResourceManager::getTexture(const std::string& name)
@@ -56,8 +55,7 @@ namespace MikuMikuWorld
 
 	void ResourceManager::loadShader(const std::string& filename)
 	{
-		Shader* s = new Shader(IO::File::getFilenameWithoutExtension(filename), filename);
-		shaders.push_back(s);
+		shaders.push_back(std::make_unique<Shader>(IO::File::getFilenameWithoutExtension(filename), filename));
 	}
 
 	int ResourceManager::getShader(const std::string& name)
@@ -130,7 +128,6 @@ namespace MikuMikuWorld
 		{
 			if (textures[i].getID() == texID)
 			{
-				textures[i].dispose();
 				textures.erase(textures.begin() + i);
 				return;
 			}

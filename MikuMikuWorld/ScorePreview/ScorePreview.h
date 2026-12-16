@@ -28,7 +28,6 @@ namespace MikuMikuWorld
 
 	public:
 		ScorePreviewBackground();
-		~ScorePreviewBackground();
 
 		void setBrightness(float value);
 		void update(Renderer* renderer, const Jacket& jacket);

@@ -7,7 +7,12 @@ namespace MikuMikuWorld
 {
 	Framebuffer::Framebuffer(unsigned int w, unsigned int h) : width{ w }, height{ h } { setup(); }
 
-	Framebuffer::Framebuffer() {}
+	Framebuffer::~Framebuffer()
+	{
+		glDeleteFramebuffers(1, &fbo);
+		glDeleteRenderbuffers(1, &rbo);
+		glDeleteTextures(1, &buffer);
+	}
 
 	unsigned int Framebuffer::getWidth() const { return width; }
 
@@ -26,14 +31,6 @@ namespace MikuMikuWorld
 	{
 		glBindFramebuffer(GL_FRAMEBUFFER, fbo);
 		glViewport(0, 0, width, height);
-	}
-
-	void Framebuffer::dispose()
-	{
-		glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo);
-		glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT,
-		                  GL_NEAREST);
-		glBindFramebuffer(GL_FRAMEBUFFER, 0);
 	}
 
 	void Framebuffer::resize(unsigned int w, unsigned int h)

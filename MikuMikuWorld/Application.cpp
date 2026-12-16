@@ -90,9 +90,16 @@ namespace MikuMikuWorld
 
 	void Application::dispose()
 	{
-		if (initialized)
+		// Release gallery, preview and shared GL objects while the context is current.
+		if (editor)
 		{
 			editor->uninitialize();
+			editor.reset();
+		}
+		ResourceManager::textures.clear();
+		ResourceManager::shaders.clear();
+		if (initialized)
+		{
 			imgui->shutdown();
 			glfwDestroyWindow(window);
 			glfwTerminate();

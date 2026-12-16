@@ -15,11 +15,7 @@ namespace MikuMikuWorld
 	void Background::load(const std::string& filename)
 	{
 		this->filename = filename;
-		if (texture)
-		{
-			texture->dispose();
-			texture = nullptr;
-		}
+		texture.reset();
 
 		if (filename.empty() || !IO::File::exists(filename))
 			return;
@@ -87,7 +83,7 @@ namespace MikuMikuWorld
 		if (w < 1 || h < 1)
 			return;
 
-		Shader* blur = ResourceManager::shaders[s];
+		Shader* blur = ResourceManager::shaders[s].get();
 		blur->use();
 		blur->setMatrix4("projection", DirectX::XMMatrixOrthographicRH(w, -h, 0.001f, 100));
 
@@ -134,18 +130,4 @@ namespace MikuMikuWorld
 
 	bool Background::isDirty() const { return dirty; }
 
-	void Background::dispose()
-	{
-		if (framebuffer)
-		{
-			framebuffer->dispose();
-			framebuffer = nullptr;
-		}
-
-		if (texture)
-		{
-			texture->dispose();
-			texture = nullptr;
-		}
-	}
 }

@@ -1,5 +1,6 @@
 #pragma once
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 #include <json.hpp>
@@ -16,7 +17,7 @@ namespace MikuMikuWorld
 	{
 	public:
 		static std::vector<Texture> textures;
-		static std::vector<Shader*> shaders;
+		static std::vector<std::unique_ptr<Shader>> shaders;
 		static std::vector<SpriteTransform> spriteTransforms;
 
 		static void loadTexture(const std::string& filename, TextureFilterMode minFilter = TextureFilterMode::Linear, TextureFilterMode magFilter = TextureFilterMode::Linear);

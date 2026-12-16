@@ -71,8 +71,8 @@ namespace MikuMikuWorld
 		static int pteShaderId = ResourceManager::getShader("particles");
 		if (shaderId == -1 || pteShaderId == -1) return;
 
-		Shader* shader = ResourceManager::shaders[shaderId];
-		Shader* pteShader = ResourceManager::shaders[pteShaderId];
+		Shader* shader = ResourceManager::shaders[shaderId].get();
+		Shader* pteShader = ResourceManager::shaders[pteShaderId].get();
 		shader->use();
 
 		float width  = size.x, height = size.y;

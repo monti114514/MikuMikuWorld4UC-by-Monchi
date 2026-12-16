@@ -16,11 +16,7 @@ namespace MikuMikuWorld
 	void Jacket::load(const std::string& filename)
 	{
 		this->filename = filename;
-		if (texture)
-		{
-			texture->dispose();
-			texture = nullptr;
-		}
+		texture.reset();
 
 		if (filename.empty() || !IO::File::exists(filename))
 			return;
@@ -30,11 +26,7 @@ namespace MikuMikuWorld
 
 	void Jacket::clear()
 	{
-		if (texture)
-		{
-			texture->dispose();
-			texture = nullptr;
-		}
+		texture.reset();
 
 		filename = "";
 	}

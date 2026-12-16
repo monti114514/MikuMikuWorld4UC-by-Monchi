@@ -955,7 +955,7 @@ namespace MikuMikuWorld
 		if (size.y < 10 || size.x < 10)
 			return;
 
-		Shader* shader = ResourceManager::shaders[0];
+		Shader* shader = ResourceManager::shaders[0].get();
 		shader->use();
 		shader->setMatrix4("projection", camera.getOffCenterOrthographicProjection(
 		                                     0, size.x, position.y, position.y + size.y));

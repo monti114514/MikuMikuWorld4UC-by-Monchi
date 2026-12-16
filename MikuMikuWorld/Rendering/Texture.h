@@ -28,11 +28,13 @@ namespace MikuMikuWorld
 	  private:
 		std::string name;
 		std::string filename;
-		int width;
-		int height;
-		unsigned int glID;
+		int width{};
+		int height{};
+		unsigned int glID{};
 
 		Sprite parseSprite(const IO::File& f, const std::string& line);
+		void read(const std::string& filename, TextureFilterMode minFilter, TextureFilterMode magFilter);
+		void readSprites(const std::string& filename);
 
 	  public:
 		std::vector<Sprite> sprites;
@@ -40,6 +42,11 @@ namespace MikuMikuWorld
 		Texture(const std::string& filename, TextureFilterMode min, TextureFilterMode mag);
 		Texture(const std::string& filename, TextureFilterMode filter);
 		Texture(const std::string& filename);
+		~Texture();
+		Texture(const Texture&) = delete;
+		Texture& operator=(const Texture&) = delete;
+		Texture(Texture&& other) noexcept;
+		Texture& operator=(Texture&& other) noexcept;
 
 		inline int getWidth() const { return width; }
 		inline int getHeight() const { return height; }
@@ -48,10 +55,5 @@ namespace MikuMikuWorld
 		inline const std::string& getFilename() const { return filename; }
 
 		void bind() const;
-		void dispose() const;
-		void read(const std::string& filename,
-		          TextureFilterMode minFilter = TextureFilterMode::Linear,
-		          TextureFilterMode magFilter = TextureFilterMode::Linear);
-		void readSprites(const std::string& filename);
 	};
 }

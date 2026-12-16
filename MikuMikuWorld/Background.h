@@ -34,7 +34,6 @@ namespace MikuMikuWorld
 		void load(const std::string& filename);
 		void resize(Vector2 target);
 		void process(Renderer* renderer);
-		void dispose();
 
 		std::string getFilename() const;
 
