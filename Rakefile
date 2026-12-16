@@ -95,7 +95,7 @@ task "build:updates" do
   sh File.join(ENV.fetch("SystemRoot"), "Microsoft.NET/Framework64/v4.0.30319/csc.exe").tr("/", "\\"),
      "/nologo", "/target:exe", "/platform:x64", "/reference:System.IO.Compression.dll,System.Web.Extensions.dll",
      '/out:x64\UpdaterTests.exe', 'MikuMikuWorld\Updater\Packages.cs', 'MikuMikuWorld\Updater\EditorStartup.cs',
-     'tests\UpdaterTests.cs'
+     'MikuMikuWorld\Updater\UpdateTransaction.cs', 'tests\UpdaterTests.cs'
   sh 'x64\UpdaterTests.exe', "build"
 end
 

@@ -28,6 +28,8 @@ int main()
 			mmw::Application::windowState.afterUpdate = true;
 			argc = 1;
 		}
+		else if (mmw::AppUpdate::recoverPending())
+			return 0;
 		mmw::Result result = app.initialize(dir);
 
 		if (!result.isOk())

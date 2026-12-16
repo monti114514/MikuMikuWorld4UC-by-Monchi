@@ -1,4 +1,4 @@
-#define CPPHTTPLIB_OPENSSL_SUPPORT 1
+﻿#define CPPHTTPLIB_OPENSSL_SUPPORT 1
 #include <cpp-httplib/httplib.h>
 #include "AppUpdate.h"
 #include "Version.h"
@@ -135,24 +135,15 @@ namespace MikuMikuWorld::AppUpdate
 		removeRunningUpdater();
 	}
 
-	bool launch(const Release& release, bool japanese)
+	static bool runUpdater(const std::filesystem::path& root, const std::wstring& args)
 	{
-		if (!newerStableTag(release.tag) || !validHash(release.sha256) ||
-		    std::find(packages.begin(), packages.end(), release.asset) == packages.end())
-			return false;
-		const auto root = appDirectory();
-		if (root.empty()) return false;
 		const auto updater = root / L"MikuMikuWorld.Updater.exe";
 		// Run a separate copy so the installed updater can itself be replaced.
 		const auto running = root / L"MikuMikuWorld.Updater.running.exe";
 		removeRunningUpdater();
 		if (!CopyFileW(updater.c_str(), running.c_str(), TRUE)) return false;
 
-		std::wstring command = L"\"" + running.wstring() + L"\" " + std::to_wstring(GetCurrentProcessId()) +
-		    L" " + std::wstring(release.tag.begin(), release.tag.end()) +
-		    L" " + std::wstring(release.asset.begin(), release.asset.end()) +
-		    L" " + std::wstring(release.sha256.begin(), release.sha256.end()) +
-		    (japanese ? L" ja" : L" en");
+		std::wstring command = L"\"" + running.wstring() + L"\" " + std::to_wstring(GetCurrentProcessId()) + L" " + args;
 		STARTUPINFOW startup{ sizeof(STARTUPINFOW) };
 		PROCESS_INFORMATION process{};
 		if (!CreateProcessW(running.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr,
@@ -164,6 +155,35 @@ namespace MikuMikuWorld::AppUpdate
 		CloseHandle(process.hThread);
 		CloseHandle(process.hProcess);
 		return true;
+	}
+
+	bool recoverPending()
+	{
+		const auto root = appDirectory();
+		if (root.empty() || GetFileAttributesW((root / L".mmw-update.pending").c_str()) == INVALID_FILE_ATTRIBUTES)
+			return false;
+		// The updater waits for this process to release the executable and its DLLs.
+		if (!runUpdater(root, L"--recover"))
+		{
+			const bool japanese = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_JAPANESE;
+			MessageBoxW(nullptr, japanese
+				? L"更新中か、復旧を開始できません。.mmw-update フォルダを残し、しばらくしてから再起動してください。"
+				: L"Update in progress or recovery unavailable. Keep the .mmw-update folders and retry.",
+				L"MikuMikuWorld", MB_ICONWARNING);
+		}
+		return true;
+	}
+
+	bool launch(const Release& release, bool japanese)
+	{
+		const auto root = appDirectory();
+		if (root.empty() || !newerStableTag(release.tag) || !validHash(release.sha256) ||
+		    std::find(packages.begin(), packages.end(), release.asset) == packages.end())
+			return false;
+		return runUpdater(root, std::wstring(release.tag.begin(), release.tag.end()) +
+		    L" " + std::wstring(release.asset.begin(), release.asset.end()) +
+		    L" " + std::wstring(release.sha256.begin(), release.sha256.end()) +
+		    (japanese ? L" ja" : L" en"));
 	}
 
 	void openReleases()

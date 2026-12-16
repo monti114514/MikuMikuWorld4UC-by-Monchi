@@ -61,7 +61,7 @@ namespace MikuMikuWorld.Updater
                    relative.StartsWith("res/", StringComparison.Ordinal);
         }
 
-        static string Destination(string root, string relative)
+        internal static string Destination(string root, string relative)
         {
             // Only application-owned paths may be replaced. Never extract an archive by entry name.
             if (!IsApplicationFile(relative)) throw new InvalidDataException(relative);
@@ -195,48 +195,5 @@ namespace MikuMikuWorld.Updater
             return staged;
         }
 
-        // Stage on the installation volume. Keep previous files until startup is confirmed.
-        internal static void Apply(string root, string work, List<string> staged, Action restart)
-        {
-            var applied = new Stack<string>();
-            try
-            {
-                foreach (string file in staged.OrderBy(f => f == Editor))
-                {
-                    string target = Destination(root, file);
-                    Directory.CreateDirectory(Path.GetDirectoryName(target));
-                    if (File.Exists(target))
-                    {
-                        string backup = Path.Combine(work, "old", file);
-                        Directory.CreateDirectory(Path.GetDirectoryName(backup));
-                        File.Move(target, backup);
-                    }
-                    applied.Push(file);
-                    File.Move(Path.Combine(work, "new", file), target);
-                }
-                restart();
-            }
-            catch (Exception cause)
-            {
-                var errors = new List<Exception>();
-                foreach (string file in applied)
-                {
-                    try
-                    {
-                        string target = Destination(root, file);
-                        string backup = Path.Combine(work, "old", file);
-                        File.Delete(target);
-                        if (File.Exists(backup)) File.Move(backup, target);
-                    }
-                    catch (Exception e) { errors.Add(e); }
-                }
-                if (errors.Count != 0)
-                {
-                    errors.Insert(0, cause);
-                    throw new AggregateException(work, errors);
-                }
-                throw;
-            }
-        }
     }
 }

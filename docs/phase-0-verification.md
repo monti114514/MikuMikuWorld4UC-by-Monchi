@@ -69,7 +69,7 @@ C++ の x64 ツールと Windows SDK、プロジェクトの `Depends` を用意
 ```powershell
 $dist = '.\build'
 New-Item -ItemType Directory -Force -Path .\x64\tests | Out-Null
-& "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /platform:x64 '/reference:System.IO.Compression.dll,System.Web.Extensions.dll' /out:x64\tests\UpdaterTests.exe MikuMikuWorld\Updater\Packages.cs MikuMikuWorld\Updater\EditorStartup.cs tests\UpdaterTests.cs
+& "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /platform:x64 '/reference:System.IO.Compression.dll,System.Web.Extensions.dll' /out:x64\tests\UpdaterTests.exe MikuMikuWorld\Updater\Packages.cs MikuMikuWorld\Updater\EditorStartup.cs MikuMikuWorld\Updater\UpdateTransaction.cs tests\UpdaterTests.cs
 if ($LASTEXITCODE -ne 0) { throw 'UpdaterTests build failed' }
 & .\x64\tests\UpdaterTests.exe $dist
 if ($LASTEXITCODE -ne 0) { throw 'UpdaterTests failed' }

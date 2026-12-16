@@ -25,8 +25,45 @@ internal static class UpdaterTests
         throw new Exception("Expected " + typeof(T).Name);
     }
 
+    static void CheckRecovery(string root, string work, string self)
+    {
+        // Stop a separate updater before it can confirm startup or unwind.
+        const string added = "res/textures/defaults/notes1.png";
+        string editor = Path.Combine(root, Packages.Editor);
+        string before = Packages.Hash(editor);
+        string incoming = Path.Combine(work, "new");
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(incoming, added)));
+        File.WriteAllText(Path.Combine(incoming, added), "new skin");
+        File.WriteAllText(Path.Combine(incoming, Packages.Editor), "new editor");
+        var child = new ProcessStartInfo(self, "--interrupt") { UseShellExecute = false, WorkingDirectory = work };
+        using (var process = Process.Start(child))
+        {
+            process.WaitForExit();
+            Require(process.ExitCode == 42, "Interrupted updater did not reach startup");
+        }
+        string pending = Path.Combine(root, UpdateTransaction.Pending);
+        Require(File.Exists(pending), "Missing recovery plan");
+        string skin = Path.Combine(root, added);
+        File.WriteAllText(skin, "edited after interruption");
+        Expect<IOException>(() => UpdateTransaction.Recover(root));
+        Require(File.ReadAllText(skin) == "edited after interruption" && File.ReadAllText(editor) == "new editor",
+                "Changed files must stop recovery before any write");
+        File.WriteAllText(skin, "new skin");
+        UpdateTransaction.Recover(root);
+        UpdateTransaction.Recover(root);
+        Require(!File.Exists(pending) && !File.Exists(skin) && Packages.Hash(editor) == before,
+                "Interrupted update was not restored");
+    }
+
     static void Main(string[] args)
     {
+        if (args[0] == "--interrupt")
+        {
+            string work = Environment.CurrentDirectory;
+            UpdateTransaction.Install(Directory.GetParent(work).FullName, work,
+                new List<string> { "res/textures/defaults/notes1.png", Packages.Editor }, () => Environment.Exit(42));
+            return;
+        }
         if (args[0] == "--exit") return;
         if (args[0] == "--ready")
         {
@@ -51,7 +88,8 @@ internal static class UpdaterTests
         Require(Packages.TagVersion("v1.2.3") == new Version(1, 2, 3, 0), "Three-part tag");
         Expect<InvalidDataException>(() => Packages.TagVersion("v1.2.3-preview"));
 
-        string root = Path.Combine(Path.GetTempPath(), "MMW test " + Guid.NewGuid().ToString("N"));
+        // Leave room for the full updater workspace name even under long CI temp paths.
+        string root = Path.Combine(Path.GetTempPath(), "MMW " + Guid.NewGuid().ToString("N").Substring(0, 16));
         Directory.CreateDirectory(root);
         try
         {
@@ -79,7 +117,8 @@ internal static class UpdaterTests
                 downloads.Add(name);
                 File.Copy(Path.Combine(dist, name), dest);
             };
-            Func<string> workspace = () => Directory.CreateDirectory(Path.Combine(root, Guid.NewGuid().ToString("N"))).FullName;
+            Func<string> workspace = () => Directory.CreateDirectory(Path.Combine(root, ".mmw-update-" + Guid.NewGuid().ToString("N"))).FullName;
+            CheckRecovery(root, workspace(), self);
             var cancel = CancellationToken.None;
             Expect<InvalidDataException>(() => Packages.Prepare(root, workspace(), version, new string('0', 64), download, cancel));
             Expect<InvalidDataException>(() => Packages.Prepare(root, workspace(), version, hash,
@@ -104,7 +143,7 @@ internal static class UpdaterTests
 
             string work = workspace();
             var staged = Packages.Prepare(root, work, version, hash, download, cancel);
-            Expect<IOException>(() => Packages.Apply(root, work, staged, () =>
+            Expect<IOException>(() => UpdateTransaction.Install(root, work, staged, () =>
                 EditorStartup.StartAndConfirm(new ProcessStartInfo(self, "--exit"))));
             Require(Packages.Hash(editor) == oldHash, "Original application was not restored");
             Require(files.Where(f => f.Path != Packages.Editor).All(f => !File.Exists(Path.Combine(root, f.Path))), "New files left behind");
@@ -112,7 +151,7 @@ internal static class UpdaterTests
             work = workspace();
             staged = Packages.Prepare(root, work, version, hash, download, cancel);
             bool restarted = false;
-            Packages.Apply(root, work, staged, () =>
+            UpdateTransaction.Install(root, work, staged, () =>
                 restarted = EditorStartup.StartAndConfirm(new ProcessStartInfo(self, "--ready")));
             Require(restarted && files.All(f => Packages.Hash(Path.Combine(root, f.Path)) == f.Sha256), "Installed files differ");
             Expect<InvalidDataException>(() => Packages.Prepare(root, workspace(), version, hash, download, cancel));
@@ -128,7 +167,7 @@ internal static class UpdaterTests
             Require(new HashSet<string>(staged).SetEquals(new[] { Packages.Editor, translation }), "Unexpected files staged");
             Require(new HashSet<string>(downloads).SetEquals(new[] { Packages.IndexName, "mmw-update-editor.zip", "mmw-update-i18n.zip" }), "Unchanged groups fetched");
             using (File.Open(editor, FileMode.Open, FileAccess.Read, FileShare.None))
-                Expect<IOException>(() => Packages.Apply(root, work, staged, () => { throw new Exception("should not restart"); }));
+                Expect<IOException>(() => UpdateTransaction.Install(root, work, staged, () => { throw new Exception("should not restart"); }));
             Require(File.ReadAllText(language) == "old language", "Partial install not rolled back");
 
             foreach (string asset in new[] { "MMW4UC-by-Monchi.zip", "MikuMikuWorld.zip" })
@@ -151,7 +190,7 @@ internal static class UpdaterTests
                 staged = Packages.Prepare(root, work, version, Packages.Hash(zip),
                     (name, dest, limit) => File.Copy(zip, dest), cancel, asset);
                 Require(new HashSet<string>(staged).SetEquals(new[] { Packages.Editor, translation }), "Incorrect ZIP update");
-                Packages.Apply(root, work, staged, () => { });
+                UpdateTransaction.Install(root, work, staged, () => { });
                 Require(Packages.EditorVersion(editor) == version, "ZIP version");
                 File.Copy(Assembly.GetExecutingAssembly().Location, editor, true);
                 File.WriteAllText(language, "old language");

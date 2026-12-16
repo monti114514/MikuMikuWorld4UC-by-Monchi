@@ -78,12 +78,53 @@ namespace MikuMikuWorld.Updater
                    { WorkingDirectory = Root, UseShellExecute = false };
         }
 
+        static void RestoreInterruptedUpdate(int pid)
+        {
+            try
+            {
+                if (pid > 0) WaitForEditor(pid);
+                if (!File.Exists(Path.Combine(Root, UpdateTransaction.Pending))) return;
+                UpdateTransaction.Recover(Root);
+                MessageBox.Show(Text("An interrupted update was rolled back. The previous version will open.",
+                    "中断された更新を取り消しました。更新前のバージョンを起動します。"), "MikuMikuWorld");
+                using (var previous = Process.Start(RestartInfo()))
+                    if (previous == null) throw new IOException(Packages.Editor);
+            }
+            catch (Exception error)
+            {
+                MessageBox.Show(Text("Recovery could not finish. Keep the .mmw-update folders in ",
+                    "復旧を完了できませんでした。.mmw-update フォルダを残してください。\n") + Root + "\n\n" + error.Message,
+                    "MikuMikuWorld", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
         [STAThread]
         static void Main(string[] args)
         {
-            int pid;
+            // Double-clicking the recovery copy must not roll back a live installation.
+            string name = @"Local\MMW4UC.Update." + Root.ToUpperInvariant().Replace('\\', '/');
+            bool created;
+            using (var guard = new Mutex(false, name, out created))
+                if (created) Run(args);
+        }
+
+        static void Run(string[] args)
+        {
+            int pid = 0;
+            if ((args.Length == 2 && Int32.TryParse(args[0], out pid) && args[1] == "--recover") ||
+                (args.Length == 0 && AppDomain.CurrentDomain.FriendlyName == "MikuMikuWorld.Updater.running.exe"))
+            {
+                japanese = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ja";
+                RestoreInterruptedUpdate(pid);
+                return;
+            }
             if (args.Length != 5 || !Int32.TryParse(args[0], out pid)) return;
             japanese = args[4] == "ja";
+            if (File.Exists(Path.Combine(Root, UpdateTransaction.Pending)))
+            {
+                RestoreInterruptedUpdate(pid);
+                return;
+            }
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
@@ -126,7 +167,7 @@ namespace MikuMikuWorld.Updater
                         button.Enabled = false;
                         label.Text = Text("Installing and restarting…", "更新して再起動しています…");
                         bar.Style = ProgressBarStyle.Marquee;
-                        await Task.Run(() => Packages.Apply(Root, work, staged, () => {
+                        await Task.Run(() => UpdateTransaction.Install(Root, work, staged, () => {
                             keepBackup = !EditorStartup.StartAndConfirm(RestartInfo());
                         }));
                         if (keepBackup)

@@ -13,5 +13,6 @@ namespace MikuMikuWorld::AppUpdate
 	Release check();
 	void finish();
 	bool launch(const Release& release, bool japanese);
+	bool recoverPending();
 	void openReleases();
 }
