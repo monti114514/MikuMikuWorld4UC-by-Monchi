@@ -25,6 +25,15 @@ jobs:
       - name: Build
         run: |
           msbuild /p:Configuration=Debug /p:Platform=x64
+      - name: Run editor and resource tests
+        shell: cmd
+        run: scripts\Run-Tests.cmd
+      - name: Setup Ruby for package tests
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: 3.3
+      - name: Test update packages against a temporary installation
+        run: rake 'build:copy[Debug]' build:updates
   check:
     permissions:
       contents: write

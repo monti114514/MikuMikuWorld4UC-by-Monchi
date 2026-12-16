@@ -25,9 +25,12 @@ task "build:msbuild" do
   sh "msbuild /p:Configuration=Release /p:Platform=x64"
 end
 
-task "build:copy" do
+task "build:copy", [:configuration] do |_, args|
   require "fileutils"
 
+  configuration = args[:configuration] || "Release"
+  abort "Unknown build configuration" unless %w[Debug Release].include?(configuration)
+  source = "x64/#{configuration}"
   puts "Building build/"
 
   FileUtils.rm_rf "build"
@@ -35,15 +38,14 @@ task "build:copy" do
   dest = "build/MikuMikuWorld"
   FileUtils.mkdir_p dest
   %w[MikuMikuWorld.exe MikuMikuWorld.Updater.exe libcrypto-3-x64.dll libssl-3-x64.dll].each do |file|
-    FileUtils.cp "x64/Release/#{file}", dest
+    FileUtils.cp "#{source}/#{file}", dest
   end
   FileUtils.cp_r "MikuMikuWorld/res", dest
   %w[ffmpeg.exe README.txt].each do |file|
-    next unless File.file?("x64/Release/tools/#{file}")
+    next unless File.file?("#{source}/tools/#{file}")
     FileUtils.mkdir_p "#{dest}/tools"
-    FileUtils.cp "x64/Release/tools/#{file}", "#{dest}/tools"
+    FileUtils.cp "#{source}/tools/#{file}", "#{dest}/tools"
   end
-  FileUtils.cp "x64/Release/MikuMikuWorld.pdb", "build/__YOU_DONT_NEED_THIS__.pdb"
 end
 
 task "build:installer" do
