@@ -103,7 +103,7 @@ namespace MikuMikuWorld
 		int currentMeasure = accumulateMeasures(context.currentTick, TICKS_PER_BEAT, context.score.timeSignatures);
 		const TimeSignature& ts = context.score.timeSignatures[findTimeSignature(currentMeasure, context.score.timeSignatures)];
 		const Tempo& tempo = getTempoAt(context.currentTick, context.score.tempoChanges);
-		const float speed = cache.empty() ? 1.0f : cache.front().nodeAtTime(currentTm).baseSpeed;
+		const float speed = cache.empty() ? 1.0f : cache[currentLayer].nodeAtTime(currentTm).baseSpeed;
 
 		char rhythmString[256];
 		snprintf(rhythmString, sizeof(rhythmString), "%02d:%02d:%02d|%.2fs|%d/%d|%g BPM|%.2fx",
