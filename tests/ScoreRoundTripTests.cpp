@@ -300,6 +300,19 @@ int main()
 	assert(ScoreSerializeController::toSerializeFormat("chart.MCHMMWS") == SerializeFormat::MonchiNativeFormat);
 	assert(ScoreSerializeController::toSerializeFormat("chart.JSON.Gz") == SerializeFormat::LvlDataFormat);
 	assert(ScoreSerializeController::toSerializeFormat("s") == SerializeFormat::FormatCount);
+	for (const auto& info : scoreFormats())
+	{
+		assert(findScoreFormat(info.format) == &info);
+		assert(ScoreSerializeController::toSerializeFormat(info.defaultExtension) == info.format);
+		if (info.alternateExtension)
+			assert(ScoreSerializeController::toSerializeFormat(info.alternateExtension) == info.format);
+		assert(info.create(true) && info.create(false));
+		assert(info.showInExport == (info.format == SerializeFormat::SusFormat ||
+		                             info.format == SerializeFormat::LvlDataFormat));
+	}
+	assert(ScoreSerializeController::getFormatDefaultExtension(SerializeFormat::NativeFormat) == "mchmmws");
+	assert(ScoreSerializeController::getFormatDefaultExtension(SerializeFormat::LvlDataFormat) == "json.gz");
+	assert(!findScoreFormat(static_cast<SerializeFormat>(-1)));
 	NativeScoreSerializer native;
 	SusSerializer sus;
 	PySekaiEngine engine;

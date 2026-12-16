@@ -1,5 +1,8 @@
 #include "ScoreSerializer.h"
-#include "../../Localization.h"
+#include "NativeScoreSerializer.h"
+#include "SonolusSerializer.h"
+#include "SusSerializer.h"
+#include "UscSerializer.h"
 #include "../../Constants.h"
 #include "../../IO.h"
 #include "../../File.h"
@@ -9,86 +12,84 @@
 
 namespace MikuMikuWorld
 {
-	SerializeFormat
-	ScoreSerializeController::toSerializeFormat(const std::string_view& filename)
+	const ScoreFormats& scoreFormats()
+	{
+		// Resolve the file dialog filters on first use, after global initialization.
+		using Format = SerializeFormat;
+		using Serializer = std::unique_ptr<ScoreSerializer>;
+		static const ScoreFormats formats{{
+			{ Format::MonchiNativeFormat, IO::mchMmwsFilter, MCH_MMWS_EXTENSION, nullptr, true, false,
+			  NativeScoreSerializer::canSerialize, [](bool) -> Serializer {
+				  return std::make_unique<NativeScoreSerializer>(NativeScoreFormat::Monchi);
+			  } },
+			{ Format::UntitledChartsNativeFormat, IO::ucMmwsFilter, UC_MMWS_EXTENSION, nullptr, true, false,
+			  NativeScoreSerializer::canSerialize, [](bool) -> Serializer {
+				  return std::make_unique<NativeScoreSerializer>(NativeScoreFormat::UntitledCharts);
+			  } },
+			{ Format::NativeFormat, IO::mmwsFilter, MMWS_EXTENSION, CC_MMWS_EXTENSION, true, false,
+			  NativeScoreSerializer::canSerialize, [](bool) -> Serializer {
+				  return std::make_unique<NativeScoreSerializer>();
+			  } },
+			{ Format::SusFormat, IO::susFilter, SUS_EXTENSION, nullptr, false, true,
+			  SusSerializer::canSerialize, [](bool) -> Serializer {
+				  return std::make_unique<SusSerializer>();
+			  } },
+			{ Format::UscFormat, IO::uscFilter, USC_EXTENSION, nullptr, false, false,
+			  UscSerializer::canSerialize, [](bool minify) -> Serializer {
+				  return std::make_unique<UscSerializer>(minify);
+			  } },
+			{ Format::LvlDataFormat, IO::lvlDatFilter, GZ_JSON_EXTENSION, JSON_EXTENSION, false, true,
+			  PySekaiEngine::canSerialize, [](bool minify) -> Serializer {
+				  return std::make_unique<SonolusSerializer>(
+				      std::make_unique<PySekaiEngine>(), minify, !minify);
+			  } },
+		}};
+		return formats;
+	}
+
+	std::string ScoreFormatInfo::displayName() const
+	{
+		return filter.filterName + " (" + filter.filterType + ")";
+	}
+
+	const ScoreFormatInfo* findScoreFormat(SerializeFormat format)
+	{
+		for (const auto& info : scoreFormats())
+			if (info.format == format)
+				return &info;
+		return nullptr;
+	}
+
+	SerializeFormat ScoreSerializeController::toSerializeFormat(const std::string_view& filename)
 	{
 		std::string lower(filename);
 		std::transform(lower.begin(), lower.end(), lower.begin(),
 		               [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-		const auto hasExtension = [&](std::string_view extension) { return IO::endsWith(lower, extension); };
-		if (hasExtension(MCH_MMWS_EXTENSION))
-		{
-			return SerializeFormat::MonchiNativeFormat;
-		}
-		else if (hasExtension(UC_MMWS_EXTENSION))
-		{
-			return SerializeFormat::UntitledChartsNativeFormat;
-		}
-		else if (hasExtension(MMWS_EXTENSION) || hasExtension(CC_MMWS_EXTENSION))
-		{
-			return SerializeFormat::NativeFormat;
-		}
-		else if (hasExtension(SUS_EXTENSION))
-		{
-			return SerializeFormat::SusFormat;
-		}
-		else if (hasExtension(USC_EXTENSION))
-		{
-			return SerializeFormat::UscFormat;
-		}
-		else if (hasExtension(JSON_EXTENSION) || hasExtension(GZ_JSON_EXTENSION))
-		{
-			return SerializeFormat::LvlDataFormat;
-		}
+		for (const auto& info : scoreFormats())
+			if (IO::endsWith(lower, info.defaultExtension) ||
+			    (info.alternateExtension && IO::endsWith(lower, info.alternateExtension)))
+				return info.format;
 		return SerializeFormat::FormatCount;
 	}
 
 	bool ScoreSerializeController::isValidFormat(SerializeFormat format)
 	{
-		return static_cast<int>(format) >= 0 &&
-		       static_cast<int>(format) < static_cast<int>(SerializeFormat::FormatCount);
+		return findScoreFormat(format) != nullptr;
 	}
 
 	IO::FileDialogFilter ScoreSerializeController::getFormatFilter(SerializeFormat format)
 	{
-		switch (format)
-		{
-		case SerializeFormat::MonchiNativeFormat:
-			return IO::mchMmwsFilter;
-		case SerializeFormat::UntitledChartsNativeFormat:
-			return IO::ucMmwsFilter;
-		case SerializeFormat::NativeFormat:
-			return IO::mmwsFilter;
-		case SerializeFormat::SusFormat:
-			return IO::susFilter;
-		case SerializeFormat::UscFormat:
-			return IO::uscFilter;
-		case SerializeFormat::LvlDataFormat:
-			return IO::lvlDatFilter;
-		default:
-			return IO::allFilter;
-		}
+		const auto* info = findScoreFormat(format);
+		return info ? info->filter : IO::allFilter;
 	}
 
 	std::string ScoreSerializeController::getFormatDefaultExtension(SerializeFormat format)
 	{
-		switch (format)
-		{
-		case SerializeFormat::MonchiNativeFormat:
-			return "mchmmws";
-		case SerializeFormat::UntitledChartsNativeFormat:
-			return "unchmmws";
-		case SerializeFormat::NativeFormat:
-			return "mchmmws";
-		case SerializeFormat::SusFormat:
-			return "sus";
-		case SerializeFormat::UscFormat:
-			return "usc";
-		case SerializeFormat::LvlDataFormat:
-			return "json.gz";
-		default:
-			return "";
-		}
+		const auto* info = findScoreFormat(format);
+		if (!info)
+			return {};
+		// Legacy files are read-only. Default new saves to the current native format.
+		return (format == SerializeFormat::NativeFormat ? MCH_MMWS_EXTENSION : info->defaultExtension) + 1;
 	}
 
 	Score& ScoreSerializeController::getScore() { return score; }

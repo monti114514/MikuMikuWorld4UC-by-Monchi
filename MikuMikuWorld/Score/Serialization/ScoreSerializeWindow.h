@@ -7,7 +7,6 @@ namespace MikuMikuWorld
 {
 	class DefaultScoreSerializeController : public ScoreSerializeController
 	{
-		static bool isSerializable(SerializeFormat format, const Score& score);
 		void createSerializer();
 		void resetSusCompatibilityState();
 		bool prepareSusCompatibilityReport();
@@ -21,7 +20,6 @@ namespace MikuMikuWorld
 
 	  private:
 		std::unique_ptr<ScoreSerializer> serializer;
-		std::vector<bool> serializable;
 		SerializeFormat selectedFormat{ -1 };
 		SusCompatibilityReport susCompatibilityReport;
 		bool susCompatibilityReportReady{ false };

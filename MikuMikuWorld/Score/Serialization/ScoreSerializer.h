@@ -2,6 +2,7 @@
 
 #include "../../Score.h"
 #include "../../File.h"
+#include <array>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -28,6 +29,24 @@ namespace MikuMikuWorld
 		LvlDataFormat,
 		FormatCount
 	};
+
+	struct ScoreFormatInfo
+	{
+		SerializeFormat format;
+		const IO::FileDialogFilter& filter;
+		const char* defaultExtension;
+		const char* alternateExtension;
+		bool native;
+		bool showInExport;
+		bool (*canSerialize)(const Score&);
+		std::unique_ptr<ScoreSerializer> (*create)(bool minify);
+
+		std::string displayName() const;
+	};
+
+	using ScoreFormats = std::array<ScoreFormatInfo, static_cast<size_t>(SerializeFormat::FormatCount)>;
+	const ScoreFormats& scoreFormats();
+	const ScoreFormatInfo* findScoreFormat(SerializeFormat format);
 
 	enum class SerializeResult
 	{

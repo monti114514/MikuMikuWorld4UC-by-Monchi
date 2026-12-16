@@ -3,10 +3,7 @@
 
 #include "../../AudioTrackUtils.h"
 #include "../../File.h"
-#include "NativeScoreSerializer.h"
 #include "SusSerializer.h"
-#include "UscSerializer.h"
-#include "SonolusSerializer.h"
 
 #include "../../Localization.h"
 #include "../../ApplicationConfiguration.h"
@@ -16,20 +13,28 @@
 
 namespace MikuMikuWorld
 {
-	static constexpr size_t FORMAT_COUNT = static_cast<size_t>(SerializeFormat::FormatCount);
-
-	static const std::array<std::string, FORMAT_COUNT> FORMAT_NAMES = {
-		IO::formatString("%s (%s)", IO::mchMmwsFilter.filterName.c_str(), MCH_MMWS_EXTENSION),
-		IO::formatString("%s (%s)", IO::ucMmwsFilter.filterName.c_str(), UC_MMWS_EXTENSION),
-		IO::formatString("%s (%s)", IO::mmwsFilter.filterName.c_str(), "*.mchmmws;*.unchmmws;*.ccmmws;*.mmws"),
-		IO::formatString("%s (%s)", IO::susFilter.filterName.c_str(), SUS_EXTENSION),
-		IO::formatString("%s (%s)", IO::uscFilter.filterName.c_str(), USC_EXTENSION),
-		IO::lvlDatFilter.filterName,
-	};
-
-	static constexpr std::array<size_t, FORMAT_COUNT> EXPORT_AVAILABILITY = {
-		false, false, false, true, false, true
-	};
+	static bool selectFormat(const ScoreFormatInfo& info, SerializeFormat& selected, bool enabled)
+	{
+		const bool active = selected == info.format;
+		if (active)
+		{
+			const ImVec4 color = UI::accentColors[config.accentColor];
+			ImGui::PushStyleColor(ImGuiCol_Header, color);
+			ImGui::PushStyleColor(ImGuiCol_HeaderHovered, generateDarkColor(color));
+			ImGui::PushStyleColor(ImGuiCol_HeaderActive, generateHighlightColor(color));
+		}
+		ImGui::BeginDisabled(!enabled);
+		const bool changed = ImGui::Selectable(info.displayName().c_str(), active) && !active;
+		ImGui::EndDisabled();
+		if (active)
+		{
+			ImGui::PopStyleColor(3);
+			ImGui::SetItemDefaultFocus();
+		}
+		if (changed)
+			selected = info.format;
+		return changed;
+	}
 
 	static std::string formatSusIssue(const SusCompatibilityIssue& issue)
 	{
@@ -123,9 +128,6 @@ namespace MikuMikuWorld
 	DefaultScoreSerializeController::DefaultScoreSerializeController(Score score)
 	{
 		this->score = std::move(score);
-
-		for (size_t i = 0; i < FORMAT_COUNT; i++)
-			serializable.push_back(isSerializable(static_cast<SerializeFormat>(i), this->score));
 	}
 
 	DefaultScoreSerializeController::DefaultScoreSerializeController(Score score,
@@ -136,61 +138,18 @@ namespace MikuMikuWorld
 		createSerializer();
 	}
 
-	bool DefaultScoreSerializeController::isSerializable(SerializeFormat format, const Score& score)
-	{
-		switch (format)
-		{
-		case SerializeFormat::MonchiNativeFormat:
-			return NativeScoreSerializer::canSerialize(score);
-		case SerializeFormat::UntitledChartsNativeFormat:
-			return NativeScoreSerializer::canSerialize(score);
-		case SerializeFormat::NativeFormat:
-			return NativeScoreSerializer::canSerialize(score);
-		case SerializeFormat::SusFormat:
-			return true;
-		case SerializeFormat::UscFormat:
-			return UscSerializer::canSerialize(score);
-		case SerializeFormat::LvlDataFormat:
-			return PySekaiEngine::canSerialize(score);
-		default:
-			return false;
-		}
-	}
-
 	void DefaultScoreSerializeController::createSerializer()
 	{
-		SerializeFormat format = toSerializeFormat(filename);
-		switch (format)
+		selectedFormat = toSerializeFormat(filename);
+		const auto* info = findScoreFormat(selectedFormat);
+		if (!info)
 		{
-		case SerializeFormat::MonchiNativeFormat:
-			serializer = std::make_unique<NativeScoreSerializer>(NativeScoreFormat::Monchi);
-			break;
-		case SerializeFormat::UntitledChartsNativeFormat:
-			serializer =
-			    std::make_unique<NativeScoreSerializer>(NativeScoreFormat::UntitledCharts);
-			break;
-		case SerializeFormat::NativeFormat:
-			serializer = std::make_unique<NativeScoreSerializer>();
-			break;
-		case SerializeFormat::SusFormat:
-			serializer = std::make_unique<SusSerializer>();
-			break;
-		case SerializeFormat::UscFormat:
-			serializer = std::make_unique<UscSerializer>(config.minifyOutput);
-			break;
-		case SerializeFormat::LvlDataFormat:
-			serializer = std::make_unique<SonolusSerializer>(
-			    std::make_unique<PySekaiEngine>(), config.minifyOutput, !config.minifyOutput);
-			break;
-		default:
 			errorMessage = "No serializer found!";
 			serializer.reset();
 			return;
 		}
-
-		if (format == SerializeFormat::MonchiNativeFormat ||
-		    format == SerializeFormat::UntitledChartsNativeFormat ||
-		    format == SerializeFormat::NativeFormat)
+		serializer = info->create(config.minifyOutput);
+		if (info->native)
 			scoreFilename = filename;
 	}
 
@@ -235,46 +194,26 @@ namespace MikuMikuWorld
 	{
 		if (serializer && !filename.empty())
 		{
-			SerializeFormat format = toSerializeFormat(filename);
-			if (format == SerializeFormat::SusFormat && !susCompatibilityAccepted)
+			if (!prepareSusCompatibilityReport())
 			{
-				if (!susCompatibilityReportReady)
+				if (!ImGui::IsPopupOpen("###sus_export_compatibility"))
+					ImGui::OpenPopup("###sus_export_compatibility");
+				switch (drawSusCompatibilityPopup(susCompatibilityReport))
 				{
-					susCompatibilityReport = SusSerializer::getCompatibilityReport(score);
-					susCompatibilityReportReady = true;
-					if (!susCompatibilityReport.hasErrors() &&
-					    !susCompatibilityReport.hasWarnings())
-					{
-						susCompatibilityAccepted = true;
-					}
-					else
-					{
-						ImGui::OpenPopup("###sus_export_compatibility");
-					}
+				case SusCompatibilityPopupResult::Continue:
+					susCompatibilityAccepted = true;
+					break;
+				case SusCompatibilityPopupResult::Cancel:
+					return SerializeResult::Cancel;
+				case SusCompatibilityPopupResult::None:
+					break;
 				}
-
-				if (!susCompatibilityAccepted)
-				{
-					if (!ImGui::IsPopupOpen("###sus_export_compatibility"))
-						ImGui::OpenPopup("###sus_export_compatibility");
-
-					switch (drawSusCompatibilityPopup(susCompatibilityReport))
-					{
-					case SusCompatibilityPopupResult::Continue:
-						susCompatibilityAccepted = true;
-						break;
-					case SusCompatibilityPopupResult::Cancel:
-						return SerializeResult::Cancel;
-					case SusCompatibilityPopupResult::None:
-						break;
-					}
-					return SerializeResult::None;
-				}
+				return SerializeResult::None;
 			}
 
 			try
 			{
-				if (format == SerializeFormat::LvlDataFormat && AudioTrackUtils::hasAudioTrackEdits(score))
+				if (selectedFormat == SerializeFormat::LvlDataFormat && AudioTrackUtils::hasAudioTrackEdits(score))
 				{
 					score.metadata.musicOffset =
 					    AudioTrackUtils::getRenderedTimelineStartMs(score, score.metadata.musicOffset);
@@ -341,33 +280,14 @@ namespace MikuMikuWorld
 				if (ImGui::BeginListBox("###score_format_list",
 				                        { avail.x, avail.y - btnHeight - style.ItemSpacing.y * 2 }))
 				{
-					for (int i = 0; i < FORMAT_NAMES.size(); ++i)
+					for (const auto& info : scoreFormats())
 					{
-						if (!EXPORT_AVAILABILITY[i])
+						if (!info.showInExport)
 							continue;
-						bool isSelected = (static_cast<int>(selectedFormat) == i);
-						if (isSelected)
-						{
-							const ImVec4 color = UI::accentColors[config.accentColor];
-							const ImVec4 darkColor = generateDarkColor(color);
-							const ImVec4 lightColor = generateHighlightColor(color);
-							ImGui::PushStyleColor(ImGuiCol_Header, color);
-							ImGui::PushStyleColor(ImGuiCol_HeaderHovered, darkColor);
-							ImGui::PushStyleColor(ImGuiCol_HeaderActive, lightColor);
-						}
-						ImGui::BeginDisabled(!serializable[i]);
-						if (ImGui::Selectable(FORMAT_NAMES[i].data(), isSelected))
-						{
-							if (selectedFormat != static_cast<SerializeFormat>(i))
-								resetSusCompatibilityState();
-							selectedFormat = static_cast<SerializeFormat>(i);
-						}
-						ImGui::EndDisabled();
-						if (isSelected)
-						{
-							ImGui::PopStyleColor(3);
-							ImGui::SetItemDefaultFocus();
-						}
+						// Let the SUS dialog explain incompatibilities instead of disabling the entry.
+						const bool enabled = info.format == SerializeFormat::SusFormat || info.canSerialize(score);
+						if (selectFormat(info, selectedFormat, enabled))
+							resetSusCompatibilityState();
 					}
 					ImGui::EndListBox();
 				}
@@ -433,33 +353,17 @@ namespace MikuMikuWorld
 
 	void DefaultScoreDeserializeController::createDeserializer()
 	{
-		switch (selectedFormat)
+		const auto* info = findScoreFormat(selectedFormat);
+		if (!info)
 		{
-		case SerializeFormat::MonchiNativeFormat:
-		case SerializeFormat::UntitledChartsNativeFormat:
-		case SerializeFormat::NativeFormat:
-			deserializer = std::make_unique<NativeScoreSerializer>();
-			break;
-		case SerializeFormat::SusFormat:
-			deserializer = std::make_unique<SusSerializer>();
-			break;
-		case SerializeFormat::UscFormat:
-			deserializer = std::make_unique<UscSerializer>();
-			break;
-		case SerializeFormat::LvlDataFormat:
-			deserializer = std::make_unique<SonolusSerializer>(std::make_unique<PySekaiEngine>());
-			break;
-		default:
 			deserializer.reset();
 			filename.clear();
 			errorMessage = "No deserializer found!";
 			return;
 		}
-
-		if (selectedFormat == SerializeFormat::MonchiNativeFormat ||
-		    selectedFormat == SerializeFormat::UntitledChartsNativeFormat ||
-		    selectedFormat == SerializeFormat::NativeFormat)
-			this->scoreFilename = filename;
+		deserializer = info->create(true);
+		if (info->native)
+			scoreFilename = filename;
 	}
 
 	SerializeResult DefaultScoreDeserializeController::update()
@@ -511,26 +415,8 @@ namespace MikuMikuWorld
 				if (ImGui::BeginListBox("###score_format_list",
 				                        { avail.x, avail.y - btnHeight - style.ItemSpacing.y * 2 }))
 				{
-					for (int i = 0; i < FORMAT_NAMES.size(); ++i)
-					{
-						bool isSelected = (static_cast<int>(selectedFormat) == i);
-						if (isSelected)
-						{
-							const ImVec4 color = UI::accentColors[config.accentColor];
-							const ImVec4 darkColor = generateDarkColor(color);
-							const ImVec4 lightColor = generateHighlightColor(color);
-							ImGui::PushStyleColor(ImGuiCol_Header, color);
-							ImGui::PushStyleColor(ImGuiCol_HeaderHovered, darkColor);
-							ImGui::PushStyleColor(ImGuiCol_HeaderActive, lightColor);
-						}
-						if (ImGui::Selectable(FORMAT_NAMES[i].data(), isSelected))
-							selectedFormat = static_cast<SerializeFormat>(i);
-						if (isSelected)
-						{
-							ImGui::PopStyleColor(3);
-							ImGui::SetItemDefaultFocus();
-						}
-					}
+					for (const auto& info : scoreFormats())
+						selectFormat(info, selectedFormat, true);
 					ImGui::EndListBox();
 				}
 
