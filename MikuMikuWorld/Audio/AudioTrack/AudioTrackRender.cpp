@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <unordered_map>
 #include <vector>
 
 namespace MikuMikuWorld::AudioTrackUtils
@@ -51,12 +52,16 @@ namespace MikuMikuWorld::AudioTrackUtils
 
 		struct DecodedClip
 		{
-			AudioClip clip;
-			Audio::SoundBuffer source;
+			const AudioClip& clip;
+			const Audio::SoundBuffer& source;
 			float sourceEndMs{};
 		};
 
+		// Buffer references stay valid across unordered_map rehashes. Scope the
+		// cache to one render so a replaced source is picked up on the next edit.
+		std::unordered_map<std::string, Audio::SoundBuffer> sources;
 		std::vector<DecodedClip> decodedClips;
+		decodedClips.reserve(score.audioTrack.clips.size());
 		float renderStartMs = std::numeric_limits<float>::max();
 		float renderEndMs = -std::numeric_limits<float>::max();
 		uint32_t sampleRate = 0;
@@ -68,11 +73,14 @@ namespace MikuMikuWorld::AudioTrackUtils
 			if (sourceFile.empty())
 				return Result(ResultStatus::Error, "Missing source for audio clip");
 
-			DecodedClip decoded;
-			decoded.clip = clip;
-			Result result = Audio::decodeAudioFile(sourceFile, decoded.source);
-			if (!result.isOk())
-				return Result(ResultStatus::Error, sourceFile + "\n" + result.getMessage());
+			auto [it, inserted] = sources.try_emplace(sourceFile);
+			if (inserted)
+			{
+				Result result = Audio::decodeAudioFile(sourceFile, it->second);
+				if (!result.isOk())
+					return Result(ResultStatus::Error, sourceFile + "\n" + result.getMessage());
+			}
+			DecodedClip decoded{ clip, it->second, getClipSourceEndMs(clip, it->second) };
 
 			if (sampleRate == 0)
 			{
@@ -86,7 +94,6 @@ namespace MikuMikuWorld::AudioTrackUtils
 				              "Audio clips must use the same sample rate and channel count");
 			}
 
-			decoded.sourceEndMs = getClipSourceEndMs(decoded.clip, decoded.source);
 			const float sourceDurationMs =
 			    std::max(0.0f, decoded.sourceEndMs - decoded.clip.sourceStartMs);
 			if (sourceDurationMs <= 0.0f)
@@ -94,7 +101,7 @@ namespace MikuMikuWorld::AudioTrackUtils
 
 			renderStartMs = std::min(renderStartMs, decoded.clip.timelineStartMs);
 			renderEndMs = std::max(renderEndMs, decoded.clip.timelineStartMs + sourceDurationMs);
-			decodedClips.push_back(std::move(decoded));
+			decodedClips.push_back(decoded);
 		}
 
 		if (decodedClips.empty() || renderEndMs <= renderStartMs || sampleRate == 0 || channelCount == 0)
@@ -111,10 +118,13 @@ namespace MikuMikuWorld::AudioTrackUtils
 			const uint64_t sourceStartFrame =
 			    static_cast<uint64_t>(std::max(0.0f, clip.sourceStartMs) / 1000.0f *
 			                          decoded.source.sampleRate);
-			const uint64_t sourceEndFrame =
-			    static_cast<uint64_t>(decoded.sourceEndMs / 1000.0f * decoded.source.sampleRate);
+			const uint64_t sourceEndFrame = std::min<uint64_t>(
+			    decoded.source.frameCount,
+			    static_cast<uint64_t>(decoded.sourceEndMs / 1000.0f * decoded.source.sampleRate));
 			const uint64_t destinationStartFrame =
 			    static_cast<uint64_t>((clip.timelineStartMs - renderStartMs) / 1000.0f * sampleRate);
+			if (sourceStartFrame >= sourceEndFrame || destinationStartFrame >= outputFrames)
+				continue;
 			const uint64_t frameCount =
 			    std::min<uint64_t>(sourceEndFrame - sourceStartFrame,
 			                       outputFrames - destinationStartFrame);
