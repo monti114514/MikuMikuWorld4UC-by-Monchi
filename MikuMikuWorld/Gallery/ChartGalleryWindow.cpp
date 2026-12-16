@@ -11,6 +11,11 @@ namespace MikuMikuWorld
 	{
 		if (!open)
 		{
+			if (scanIterator != std::filesystem::recursive_directory_iterator{})
+			{
+				scanIterator = {};
+				hasAutoScanned = false;
+			}
 			refreshOnOpen = true;
 			return;
 		}
@@ -25,12 +30,13 @@ namespace MikuMikuWorld
 			}
 			recentLoaded = true;
 		}
+		loadedJacketThisFrame = false;
 		refreshRecentItems(config.recentFiles);
 	
 		if (!hasAutoScanned && !searchPaths.empty()) {
 			scanSearchPaths();
-			hasAutoScanned = true;
 		}
+		advanceLoading();
 	
 		ImGuiViewport* viewport = ImGui::GetMainViewport();
 		ImGui::SetNextWindowPos(viewport->WorkPos);

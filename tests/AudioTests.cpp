@@ -38,11 +38,14 @@ static void makeWav(const fs::path& file, ma_uint32 rate)
 
 static void checkDecode(const fs::path& path)
 {
+	const auto seconds = Audio::audioDurationSeconds(path.u8string());
+	assert(seconds > 0);
 	Audio::SoundBuffer buffer;
 	for (int i = 0; i < 8; ++i)
 	{
 		assert(Audio::decodeAudioFile(path.u8string(), buffer).isOk());
 		assert(buffer.isValid());
+		assert(std::abs(seconds - static_cast<double>(buffer.frameCount) / buffer.sampleRate) < 0.001);
 		buffer.dispose();
 		assert(!buffer.isValid());
 	}
@@ -91,6 +94,7 @@ int main(int argc, char** argv)
 		std::ofstream(broken) << "bad audio file";
 		Audio::SoundBuffer buffer;
 		assert(!Audio::decodeAudioFile(broken.u8string(), buffer).isOk());
+		assert(Audio::audioDurationSeconds(broken.u8string()) == 0);
 		assert(!buffer.isValid());
 		assert(fs::remove(broken));
 	}

@@ -8,6 +8,8 @@
 #include <unordered_map>
 #include <filesystem>
 #include <future>
+#include <deque>
+#include <unordered_set>
 #include <cstdint>
 
 namespace MikuMikuWorld
@@ -39,6 +41,11 @@ namespace MikuMikuWorld
 	private:
 		bool recentLoaded = false;
 		bool hasAutoScanned = false;
+		std::filesystem::recursive_directory_iterator scanIterator;
+		size_t nextSearchPath = 0;
+		std::unordered_set<std::string> scannedPaths;
+		std::deque<std::weak_ptr<GalleryItem>> pendingRecent, pendingLocal;
+		bool loadedJacketThisFrame = false;
 		int activeTab = 0;
 
 		std::vector<std::string> searchPaths;
@@ -55,6 +62,7 @@ namespace MikuMikuWorld
 		std::unordered_map<std::string, GalleryChartState> galleryStates;
 		std::vector<std::shared_ptr<GalleryItem>> recentItems;
 		std::vector<std::shared_ptr<GalleryItem>> localItems;
+		std::unordered_map<std::string, std::shared_ptr<GalleryItem>> filedItems;
 		std::vector<std::string> loadedRecentFiles;
 		bool refreshOnOpen = true;
 		std::unique_ptr<Texture> defaultIcon = nullptr;
@@ -76,7 +84,9 @@ namespace MikuMikuWorld
 
 		void loadGalleryData();
 		void saveGalleryData();
-		std::shared_ptr<GalleryItem> loadItemInfo(const std::string& filepath);
+		std::shared_ptr<GalleryItem> queueItem(const std::string& filepath, bool recent);
+		void loadItemInfo(const std::shared_ptr<GalleryItem>& item);
+		void advanceLoading();
 		void drawGrid(std::vector<std::shared_ptr<GalleryItem>>& itemsToDraw, const char* gridId, bool recent = false);
 		void refreshRecentItems(const std::vector<std::string>& recentFiles);
 		void sortItems(std::vector<std::shared_ptr<GalleryItem>>& items);

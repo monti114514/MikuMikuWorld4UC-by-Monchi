@@ -49,6 +49,35 @@ namespace Audio
 		effectiveSampleRate = 0;
 	}
 
+	double audioDurationSeconds(const std::string& filename)
+	{
+		// Ask the decoder for a frame count without allocating a song-sized PCM buffer.
+		const auto path = IO::mbToWideStr(filename);
+		if (_wcsicmp(std::filesystem::path(path).extension().c_str(), L".ogg") == 0)
+		{
+			// Vorbis needs a seekable stream to read the final granule position.
+			std::unique_ptr<FILE, decltype(&fclose)> file(_wfopen(path.c_str(), L"rb"), &fclose);
+			if (!file)
+				return 0;
+			auto* vorbis = stb_vorbis_open_file(file.get(), false, nullptr, nullptr);
+			if (!vorbis)
+				return 0;
+			const auto frames = stb_vorbis_stream_length_in_samples(vorbis);
+			const auto rate = stb_vorbis_get_info(vorbis).sample_rate;
+			stb_vorbis_close(vorbis);
+			return rate ? static_cast<double>(frames) / rate : 0;
+		}
+
+		ma_decoder decoder{};
+		if (ma_decoder_init_file_w(path.c_str(), nullptr, &decoder) != MA_SUCCESS)
+			return 0;
+		ma_uint64 frames{};
+		const auto result = ma_decoder_get_length_in_pcm_frames(&decoder, &frames);
+		const auto rate = decoder.outputSampleRate;
+		ma_decoder_uninit(&decoder);
+		return result == MA_SUCCESS && rate ? static_cast<double>(frames) / rate : 0;
+	}
+
 	mmw::Result decodeAudioFile(std::string filename, SoundBuffer& sound)
 	{
 		if (!IO::File::exists(filename))

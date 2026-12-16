@@ -1,6 +1,7 @@
 #include "ChartGalleryWindow.h"
 #include "../IconsFontAwesome5.h"
 #include "../Localization.h"
+#include "../Score/Serialization/ScoreSerializer.h"
 #include <algorithm>
 #include <cstring>
 namespace
@@ -233,29 +234,46 @@ void ChartGalleryWindow::drawMainContent()
 			drawGrid(displayItems, "LocalGrid");
 		}
 
-		if (activeTab == 2) {
-			std::vector<std::shared_ptr<GalleryItem>> favs;
-			for (auto& it : recentItems) if (it->isFavorite) favs.push_back(it);
-			for (auto& it : localItems) if (it->isFavorite) {
-				if (std::find_if(favs.begin(), favs.end(), [&](auto& f){return f->filepath == it->filepath;}) == favs.end()) favs.push_back(it);
+		if (activeTab >= 2)
+		{
+			const bool favorites = activeTab == 2;
+			std::vector<std::shared_ptr<GalleryItem>> items;
+			std::unordered_set<std::string> included;
+			auto matches = [&](const GalleryChartState& state) {
+				return favorites ? state.isFavorite : state.folder == filterFolder;
+			};
+			for (const auto* source : { &recentItems, &localItems })
+			{
+				for (const auto& item : *source)
+				{
+					auto state = galleryStates.find(item->filepath);
+					if (state != galleryStates.end() && matches(state->second) && included.insert(item->filepath).second)
+						items.push_back(item);
+				}
 			}
-			ImGui::Spacing(); ImGui::Text("%s", getString("gallery_favorites")); ImGui::Separator(); ImGui::Spacing();
-			drawGrid(favs, "FavoritesGrid");
-		}
 
-		if (activeTab >= 3) {
-			std::vector<std::shared_ptr<GalleryItem>> fItems;
-			for (auto& it : recentItems) if (it->folder == filterFolder) fItems.push_back(it);
-			for (auto& it : localItems) if (it->folder == filterFolder) {
-				if (std::find_if(fItems.begin(), fItems.end(), [&](auto& f){return f->filepath == it->filepath;}) == fItems.end()) fItems.push_back(it);
+			// Favorites and folder membership outlive Recent, including after a restart.
+			for (const auto& [path, state] : galleryStates)
+			{
+				if (!matches(state) || included.count(path))
+					continue;
+				auto [entry, inserted] = filedItems.try_emplace(path);
+				std::error_code ec;
+				if (inserted && findScoreFormat(ScoreSerializeController::toSerializeFormat(path)) &&
+				    std::filesystem::is_regular_file(std::filesystem::u8path(path), ec))
+					entry->second = queueItem(path, false);
+				if (entry->second)
+					items.push_back(entry->second);
 			}
-			
-			std::string displayFilter = filterFolder;
-			if (filterFolder == "Team Projects") displayFilter = getString("gallery_team_projects");
-			else if (filterFolder == "Personal") displayFilter = getString("gallery_personal");
-			
-			ImGui::Spacing(); ImGui::Text("%s", displayFilter.c_str()); ImGui::Separator(); ImGui::Spacing();
-			drawGrid(fItems, "CustomGrid");
+
+			std::string title = favorites ? getString("gallery_favorites") : filterFolder;
+			if (filterFolder == "Team Projects") title = getString("gallery_team_projects");
+			else if (filterFolder == "Personal") title = getString("gallery_personal");
+			ImGui::Spacing();
+			ImGui::TextUnformatted(title.c_str());
+			ImGui::Separator();
+			ImGui::Spacing();
+			drawGrid(items, favorites ? "FavoritesGrid" : "CustomGrid");
 		}
 		ImGui::Dummy(ImVec2(0.0f, 24.0f));
 	}

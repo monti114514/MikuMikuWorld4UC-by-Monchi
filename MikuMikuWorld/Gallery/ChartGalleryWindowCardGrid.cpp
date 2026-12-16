@@ -47,6 +47,19 @@ namespace MikuMikuWorld
 			ImGui::BeginGroup(); 
 			ImVec2 cursorPos = ImGui::GetCursorScreenPos();
 			ImGui::Dummy(ImVec2(cardWidth, cardHeight));
+			if (ImGui::IsItemVisible() && !loadedJacketThisFrame && !item->texture && item->jacketModifiedTime)
+			{
+				loadedJacketThisFrame = true;
+				try
+				{
+					item->texture = std::make_shared<Texture>(item->jacketPath);
+				}
+				catch (const std::exception& e)
+				{
+					item->jacketModifiedTime = 0;
+					item->loadError = e.what();
+				}
+			}
 			ImDrawList* drawList = ImGui::GetWindowDrawList();
 
 			drawList->AddRectFilled(cursorPos, ImVec2(cursorPos.x + cardWidth, cursorPos.y + cardHeight), IM_COL32(35, 35, 35, 255), 5.0f);

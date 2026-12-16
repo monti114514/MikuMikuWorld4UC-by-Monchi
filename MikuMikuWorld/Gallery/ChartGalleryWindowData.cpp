@@ -90,7 +90,7 @@ namespace
 
 namespace MikuMikuWorld
 {
-std::shared_ptr<GalleryItem> ChartGalleryWindow::loadItemInfo(const std::string& filepath)
+	std::shared_ptr<GalleryItem> ChartGalleryWindow::queueItem(const std::string& filepath, bool recent)
 	{
 		auto item = std::make_shared<GalleryItem>();
 		item->filepath = filepath;
@@ -101,7 +101,13 @@ std::shared_ptr<GalleryItem> ChartGalleryWindow::loadItemInfo(const std::string&
 		item->author = "-";
 		item->folder = "-";
 		getFileTimes(filepath, item->createdTime, item->modifiedTime);
+		(recent ? pendingRecent : pendingLocal).emplace_back(item);
+		return item;
+	}
 
+	void ChartGalleryWindow::loadItemInfo(const std::shared_ptr<GalleryItem>& item)
+	{
+		const auto& filepath = item->filepath;
 		if (galleryStates.count(filepath)) {
 			item->isFavorite = galleryStates[filepath].isFavorite;
 			item->folder = galleryStates[filepath].folder;
@@ -123,31 +129,25 @@ std::shared_ptr<GalleryItem> ChartGalleryWindow::loadItemInfo(const std::string&
 			item->audioModifiedTime = modifiedTimeOf(item->audioPath);
 			if (item->audioModifiedTime)
 			{
-				Audio::SoundBuffer buffer;
-				auto result = Audio::decodeAudioFile(item->audioPath, buffer);
-				if (result.isOk())
+				const double seconds = Audio::audioDurationSeconds(item->audioPath);
+				if (seconds > 0)
 				{
-					const double seconds = static_cast<double>(buffer.frameCount) / buffer.sampleRate;
 					const int minutes = static_cast<int>(seconds / 60);
 					std::ostringstream timeStream;
 					timeStream << std::setfill('0') << std::setw(2) << minutes << ":"
 					           << std::setw(6) << std::fixed << std::setprecision(3) << seconds - minutes * 60;
 					item->lengthStr = timeStream.str();
-					buffer.dispose();
 				}
 			}
 
 			item->jacketPath = mediaPath(filepath, tempScore.metadata.jacketFile);
 			item->jacketModifiedTime = modifiedTimeOf(item->jacketPath);
-			if (item->jacketModifiedTime)
-				item->texture = std::make_shared<Texture>(item->jacketPath);
 		}
 		catch (const std::exception& e)
 		{
 			item->loadError = e.what();
 			item->title = getString("error_load_score_file");
 		}
-		return item;
 	}
 
 	void ChartGalleryWindow::invalidateRecentItem(const std::string& path)
@@ -164,6 +164,7 @@ std::shared_ptr<GalleryItem> ChartGalleryWindow::loadItemInfo(const std::string&
 			return;
 		refreshOnOpen = false;
 		loadedRecentFiles = recentFiles;
+		filedItems.clear();
 
 		std::unordered_map<std::string, std::shared_ptr<GalleryItem>> previous;
 		for (const auto& item : recentItems)
@@ -185,7 +186,11 @@ std::shared_ptr<GalleryItem> ChartGalleryWindow::loadItemInfo(const std::string&
 					continue;
 				}
 			}
-			recentItems.push_back(loadItemInfo(path));
+			auto fresh = queueItem(path, true);
+			recentItems.push_back(fresh);
+			for (auto& local : localItems)
+				if (local->filepath == path)
+					local = fresh;
 		}
 	}
 
@@ -259,6 +264,7 @@ void ChartGalleryWindow::removeDeletedItemFromLists(const std::string& filepath)
 		recentItems.erase(std::remove_if(recentItems.begin(), recentItems.end(), removePredicate), recentItems.end());
 		localItems.erase(std::remove_if(localItems.begin(), localItems.end(), removePredicate), localItems.end());
 		galleryStates.erase(filepath);
+		filedItems.erase(filepath);
 		saveGalleryData();
 	}
 
@@ -281,25 +287,60 @@ void ChartGalleryWindow::deleteFolder(int index)
 		saveGalleryData();
 	}
 
-void ChartGalleryWindow::scanSearchPaths()
+	void ChartGalleryWindow::scanSearchPaths()
 	{
 		localItems.clear();
-		try {
-			for (const auto& pathStr : searchPaths) {
-				std::wstring wp = IO::mbToWideStr(pathStr);
-				if (std::filesystem::exists(wp)) {
-					for (const auto& e : std::filesystem::recursive_directory_iterator(wp)) {
-						if (e.is_regular_file()) {
-							const auto file = e.path().u8string();
-							const auto* format = findScoreFormat(ScoreSerializeController::toSerializeFormat(file));
-							if (format && format->native) {
-								localItems.push_back(loadItemInfo(file));
-							}
-						}
-					}
-				}
+		pendingLocal.clear();
+		filedItems.clear();
+		scannedPaths.clear();
+		scanIterator = {};
+		nextSearchPath = 0;
+		hasAutoScanned = true;
+	}
+
+	void ChartGalleryWindow::advanceLoading()
+	{
+		// The serializers share editor state. Keep them on the UI thread, one chart per frame.
+		namespace fs = std::filesystem;
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(2);
+		while (std::chrono::steady_clock::now() < deadline)
+		{
+			std::error_code ec;
+			if (scanIterator == fs::recursive_directory_iterator{})
+			{
+				if (nextSearchPath >= searchPaths.size())
+					break;
+				const auto& root = searchPaths[nextSearchPath++];
+				scanIterator = fs::recursive_directory_iterator(fs::u8path(root), fs::directory_options::skip_permission_denied, ec);
+				continue;
 			}
-		} catch (...) {}
+
+			const auto entry = *scanIterator;
+			scanIterator.increment(ec);
+			if (!entry.is_regular_file(ec))
+				continue;
+			const auto path = entry.path().u8string();
+			const auto* format = findScoreFormat(ScoreSerializeController::toSerializeFormat(path));
+			if (!format || !format->native || !scannedPaths.insert(IO::File::normalizedPath(path)).second)
+				continue;
+
+			auto recent = std::find_if(recentItems.begin(), recentItems.end(), [&](const auto& item) {
+				return item->filepath == path;
+			});
+			localItems.push_back(recent == recentItems.end() ? queueItem(path, false) : *recent);
+		}
+
+		while (!pendingRecent.empty() || !pendingLocal.empty())
+		{
+			auto& pendingInfo = pendingRecent.empty() ? pendingLocal : pendingRecent;
+			auto item = pendingInfo.front().lock();
+			pendingInfo.pop_front();
+			if (item)
+			{
+				loadItemInfo(item);
+				break;
+			}
+		}
 	}
 
 bool ChartGalleryWindow::addSearchPath(const std::string& path)

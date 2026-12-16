@@ -63,6 +63,7 @@ namespace Audio
 	constexpr std::array<std::string_view, 4> supportedFileFormats = { ".mp3", ".wav", ".flac",
 		                                                               ".ogg" };
 
+	double audioDurationSeconds(const std::string& filename);
 	MikuMikuWorld::Result decodeAudioFile(std::string filename, SoundBuffer& sound);
 	bool isSupportedFileFormat(const std::string_view& fileExtension);
 
