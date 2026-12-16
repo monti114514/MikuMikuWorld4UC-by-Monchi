@@ -254,7 +254,7 @@ namespace MikuMikuWorld
 	{
 		context.history.finishInactiveEdit(ImGui::GetActiveID());
 
-		galleryWindow.update(context.workingData.filename);
+		galleryWindow.update(openedScorePath);
 
 		if (galleryWindow.pendingCreateNew) {
 			Application::windowState.resetting = true;
@@ -445,7 +445,7 @@ namespace MikuMikuWorld
 	void ScoreEditor::openRecentScore(const std::string& filename)
 	{
 		// Re-selecting the chart in the gallery should preserve edits and history.
-		if (IO::File::sameFile(filename, context.workingData.filename))
+		if (IO::File::sameFile(filename, openedScorePath))
 			return;
 
 		Application::windowState.shouldPickScore = false;
@@ -453,8 +453,11 @@ namespace MikuMikuWorld
 		Application::windowState.resetting = true;
 	}
 
-	size_t ScoreEditor::updateRecentFilesList(const std::string& entry)
+	void ScoreEditor::recordOpenedScore(const std::string& entry)
 	{
+		openedScorePath = entry;
+		if (entry.empty())
+			return;
 		const auto normalizedEntry = IO::File::normalizedPath(entry);
 		const size_t filenamePos = normalizedEntry.find_last_of('/');
 		const std::string filename =
@@ -462,17 +465,13 @@ namespace MikuMikuWorld
 
 		if (normalizedEntry.find("/auto_save/") != std::string::npos ||
 		    filename.rfind("auto_save_", 0) == 0)
-		{
-			return config.recentFiles.size();
-		}
+			return;
 
 		config.removeRecentFile(entry);
 		config.recentFiles.insert(config.recentFiles.begin(), entry);
 
 		while (config.recentFiles.size() > maxRecentFilesEntries)
 			config.recentFiles.pop_back();
-
-		return config.recentFiles.size();
 	}
 
 	void ScoreEditor::create()
@@ -483,6 +482,7 @@ namespace MikuMikuWorld
 		context.scorePreviewDrawData.clear();
 		context.selectedLayer = 0;
 		context.workingData = {};
+		openedScorePath.clear();
 		context.history.clear();
 		context.scoreStats.reset();
 		context.audio.disposeMusic();
@@ -622,7 +622,7 @@ namespace MikuMikuWorld
 			NativeScoreSerializer(getNativeFormatForFilename(filename)).save(context.score, filename, exists);
 
 			context.workingData.filename = filename;
-			updateRecentFilesList(filename);
+			recordOpenedScore(filename);
 			galleryWindow.invalidateRecentItem(filename);
 			UI::setWindowTitle(IO::File::getFilename(filename));
 			context.history.markSaved();

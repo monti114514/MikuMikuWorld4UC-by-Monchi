@@ -33,6 +33,8 @@ namespace MikuMikuWorld
 
 		Stopwatch autoSaveTimer;
 		std::string autoSavePath;
+		// Imported charts have a source path even when they need Save As.
+		std::string openedScorePath;
 		bool showImGuiDemoWindow;
 
 		bool save(std::string filename, const std::string& requestedPath);
@@ -53,7 +55,7 @@ namespace MikuMikuWorld
 		void open();
 		void loadScore(std::string filename, const std::string& music = {});
 		void loadMusic(std::string filename);
-		size_t updateRecentFilesList(const std::string& entry);
+		void recordOpenedScore(const std::string& entry);
 		void exportScore();
 		bool saveAs();
 		bool trySave(std::string);

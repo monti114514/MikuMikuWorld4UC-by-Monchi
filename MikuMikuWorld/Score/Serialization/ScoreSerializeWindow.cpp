@@ -480,8 +480,7 @@ namespace MikuMikuWorld
 			UI::setWindowTitle((context.workingData.filename.size()
 			                        ? IO::File::getFilename(context.workingData.filename)
 			                        : windowUntitled));
-			if (!controller->getFilename().empty())
-				editor.updateRecentFilesList(controller->getFilename());
+			editor.recordOpenedScore(controller->getFilename());
 			if (!droppedMusic.empty() && droppedMusic != context.workingData.musicFilename)
 				editor.loadMusic(droppedMusic);
 
