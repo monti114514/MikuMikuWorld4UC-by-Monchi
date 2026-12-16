@@ -195,7 +195,7 @@ namespace MikuMikuWorld.Updater
             return staged;
         }
 
-        // Stage on the installation volume. Keep the previous files until the replacement starts.
+        // Stage on the installation volume. Keep previous files until startup is confirmed.
         internal static void Apply(string root, string work, List<string> staged, Action restart)
         {
             var applied = new Stack<string>();

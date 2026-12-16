@@ -72,11 +72,10 @@ namespace MikuMikuWorld.Updater
             }
         }
 
-        static void Restart()
+        static ProcessStartInfo RestartInfo()
         {
-            using (var editor = Process.Start(new ProcessStartInfo(Path.Combine(Root, Packages.Editor), "--after-update")
-                   { WorkingDirectory = Root, UseShellExecute = false }))
-                if (editor == null) throw new IOException(Packages.Editor);
+            return new ProcessStartInfo(Path.Combine(Root, Packages.Editor), "--after-update")
+                   { WorkingDirectory = Root, UseShellExecute = false };
         }
 
         [STAThread]
@@ -127,7 +126,13 @@ namespace MikuMikuWorld.Updater
                         button.Enabled = false;
                         label.Text = Text("Installing and restarting…", "更新して再起動しています…");
                         bar.Style = ProgressBarStyle.Marquee;
-                        await Task.Run(() => Packages.Apply(Root, work, staged, Restart));
+                        await Task.Run(() => Packages.Apply(Root, work, staged, () => {
+                            keepBackup = !EditorStartup.StartAndConfirm(RestartInfo());
+                        }));
+                        if (keepBackup)
+                            MessageBox.Show(form, Text("Editor startup could not be confirmed. Backups are in ",
+                                "起動完了を確認できなかったため、バックアップを残しました。\n") + work, form.Text,
+                                MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     }
                     catch (Exception ex)
                     {
@@ -141,7 +146,11 @@ namespace MikuMikuWorld.Updater
                         }
                         if (canRestart && !keepBackup)
                         {
-                            try { Restart(); }
+                            try
+                            {
+                                using (var previous = Process.Start(RestartInfo()))
+                                    if (previous == null) throw new IOException(Packages.Editor);
+                            }
                             catch (Exception error) { MessageBox.Show(form, error.Message, form.Text); }
                         }
                     }

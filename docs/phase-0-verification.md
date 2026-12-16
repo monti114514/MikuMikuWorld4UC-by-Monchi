@@ -64,12 +64,12 @@ C++ の x64 ツールと Windows SDK、プロジェクトの `Depends` を用意
 
 [UpdaterTests](../tests/UpdaterTests.cs) を現行の [Packages.cs](../MikuMikuWorld/Updater/Packages.cs) と再コンパイルし、保管済みの v2.0.1 配布用データで **163ファイル・11パッケージ** の検査に合格した。更新対象の選別、ZIP 2種類、キャンセル、再起動処理の例外・ファイルロック時の復旧、利用者ファイルの保持を含む。実アプリの起動完了や更新中の電源断は対象外。
 
-再実行には `MikuMikuWorld\` と、それを基に作った `mmw-update.json` および `mmw-update-*.zip` を同じ配布作業ディレクトリに用意する。以下ではその場所を `build` とする。インストール先を変更せず一時領域で検証する。
+現行テストの再実行には、既定スキンを `res/textures/defaults/` に収めた新しい `MikuMikuWorld\` と、それを基に作った `mmw-update.json` および `mmw-update-*.zip` を同じ配布作業ディレクトリに用意する。以下ではその場所を `build` とする。インストール先を変更せず一時領域で検証する。
 
 ```powershell
 $dist = '.\build'
 New-Item -ItemType Directory -Force -Path .\x64\tests | Out-Null
-& "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /platform:x64 '/reference:System.IO.Compression.dll,System.Web.Extensions.dll' /out:x64\tests\UpdaterTests.exe MikuMikuWorld\Updater\Packages.cs tests\UpdaterTests.cs
+& "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /platform:x64 '/reference:System.IO.Compression.dll,System.Web.Extensions.dll' /out:x64\tests\UpdaterTests.exe MikuMikuWorld\Updater\Packages.cs MikuMikuWorld\Updater\EditorStartup.cs tests\UpdaterTests.cs
 if ($LASTEXITCODE -ne 0) { throw 'UpdaterTests build failed' }
 & .\x64\tests\UpdaterTests.exe $dist
 if ($LASTEXITCODE -ne 0) { throw 'UpdaterTests failed' }

@@ -1,5 +1,6 @@
 ﻿#include "Application.h"
 #include "ApplicationConfiguration.h"
+#include "AppUpdate.h"
 #include "Colors.h"
 #include "IO.h"
 #include "Localization.h"
@@ -306,6 +307,11 @@ namespace MikuMikuWorld
 
 		imgui->draw(window);
 		glfwSwapBuffers(window);
+		if (windowState.afterUpdate)
+		{
+			windowState.afterUpdate = false;
+			AppUpdate::finish();
+		}
 	}
 
 	void Application::loadResources()

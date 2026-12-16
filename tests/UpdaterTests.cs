@@ -1,6 +1,7 @@
 using MikuMikuWorld.Updater;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -26,6 +27,21 @@ internal static class UpdaterTests
 
     static void Main(string[] args)
     {
+        if (args[0] == "--exit") return;
+        if (args[0] == "--ready")
+        {
+            string token = Environment.GetEnvironmentVariable("MMW4UC_UPDATE_TOKEN");
+            using (var ready = EventWaitHandle.OpenExisting(@"Local\MMW4UC.Ready." + token))
+                ready.Set();
+            return;
+        }
+        if (args[0] == "--slow")
+        {
+            Thread.Sleep(500);
+            return;
+        }
+        string self = Assembly.GetExecutingAssembly().Location;
+        Require(!EditorStartup.StartAndConfirm(new ProcessStartInfo(self, "--slow"), 0), "Unconfirmed startup");
         string dist = Path.GetFullPath(args[0]);
         string index = Path.Combine(dist, Packages.IndexName);
         string hash = Packages.Hash(index);
@@ -88,14 +104,16 @@ internal static class UpdaterTests
 
             string work = workspace();
             var staged = Packages.Prepare(root, work, version, hash, download, cancel);
-            Expect<IOException>(() => Packages.Apply(root, work, staged, () => { throw new IOException("restart failed"); }));
+            Expect<IOException>(() => Packages.Apply(root, work, staged, () =>
+                EditorStartup.StartAndConfirm(new ProcessStartInfo(self, "--exit"))));
             Require(Packages.Hash(editor) == oldHash, "Original application was not restored");
             Require(files.Where(f => f.Path != Packages.Editor).All(f => !File.Exists(Path.Combine(root, f.Path))), "New files left behind");
 
             work = workspace();
             staged = Packages.Prepare(root, work, version, hash, download, cancel);
             bool restarted = false;
-            Packages.Apply(root, work, staged, () => restarted = true);
+            Packages.Apply(root, work, staged, () =>
+                restarted = EditorStartup.StartAndConfirm(new ProcessStartInfo(self, "--ready")));
             Require(restarted && files.All(f => Packages.Hash(Path.Combine(root, f.Path)) == f.Sha256), "Installed files differ");
             Expect<InvalidDataException>(() => Packages.Prepare(root, workspace(), version, hash, download, cancel));
 

@@ -106,7 +106,7 @@ namespace MikuMikuWorld::AppUpdate
 		return std::filesystem::path(path).parent_path();
 	}
 
-	void finish()
+	static void removeRunningUpdater()
 	{
 		const auto root = appDirectory();
 		if (root.empty()) return;
@@ -116,6 +116,23 @@ namespace MikuMikuWorld::AppUpdate
 			if (DeleteFileW(running.c_str()) || GetLastError() == ERROR_FILE_NOT_FOUND) return;
 			Sleep(50);
 		}
+	}
+
+	void finish()
+	{
+		// The updater waits for the first rendered frame before discarding its backup.
+		wchar_t token[33]{};
+		if (GetEnvironmentVariableW(L"MMW4UC_UPDATE_TOKEN", token, 33) == 32)
+		{
+			SetEnvironmentVariableW(L"MMW4UC_UPDATE_TOKEN", nullptr);
+			std::wstring name = std::wstring(L"Local\\MMW4UC.Ready.") + token;
+			if (HANDLE ready = OpenEventW(EVENT_MODIFY_STATE, FALSE, name.c_str()))
+			{
+				SetEvent(ready);
+				CloseHandle(ready);
+			}
+		}
+		removeRunningUpdater();
 	}
 
 	bool launch(const Release& release, bool japanese)
@@ -128,7 +145,7 @@ namespace MikuMikuWorld::AppUpdate
 		const auto updater = root / L"MikuMikuWorld.Updater.exe";
 		// Run a separate copy so the installed updater can itself be replaced.
 		const auto running = root / L"MikuMikuWorld.Updater.running.exe";
-		finish();
+		removeRunningUpdater();
 		if (!CopyFileW(updater.c_str(), running.c_str(), TRUE)) return false;
 
 		std::wstring command = L"\"" + running.wstring() + L"\" " + std::to_wstring(GetCurrentProcessId()) +
