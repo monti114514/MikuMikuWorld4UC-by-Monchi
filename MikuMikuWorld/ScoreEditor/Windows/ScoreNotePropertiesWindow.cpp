@@ -3,6 +3,7 @@
 #include "../../Constants.h"
 #include "../../NoteTypes.h"
 #include "ScoreContext.h"
+#include "HiSpeedEdit.h"
 #include "../../UI.h"
 #include "../../Utilities.h"
 
@@ -36,7 +37,7 @@ namespace MikuMikuWorld
 		{
 			if (context.selectedMetaEvents.size() > 1)
 			{
-				ImGui::Text("%s", "Multiple meta events selected.");
+				ImGui::Text("%s", getString("multi_meta"));
 				return;
 			}
 
@@ -193,6 +194,10 @@ namespace MikuMikuWorld
 			return;
 		}
 
+		if (numSelected > 1)
+			ImGui::TextWrapped(getString("selection_count"), (int)context.selectedNotes.size(),
+			                   (int)context.selectedHiSpeedChanges.size());
+
 		int selectedTick;
 		int selectedLayer;
 		try
@@ -218,21 +223,36 @@ namespace MikuMikuWorld
 		{
 			UI::beginPropertyColumns();
 
-			double beat = selectedTick / static_cast<float>(TICKS_PER_BEAT);
-			
-			UI::propertyLabel(getString("beat"));
-			ImGui::SetNextItemWidth(-1);
+			bool mixedTick = false, mixedLayer = false;
+			auto inspect = [&](const auto& item) {
+				mixedTick |= item.tick != selectedTick;
+				mixedLayer |= item.layer != selectedLayer;
+			};
+			if (numSelected > 1)
+			{
+				for (auto id : context.selectedNotes) inspect(context.score.notes.at(id));
+				for (auto id : context.selectedHiSpeedChanges) inspect(context.score.hiSpeedChanges.at(id));
+			}
+			double beat = selectedTick / static_cast<double>(TICKS_PER_BEAT);
 
 			double step = 4.0 / (currentDivision > 0 ? currentDivision : 4);
 			double step_fast = step * 4.0;
 			
-			bool beatChanged = ImGui::InputDouble(IO::concat("##", getString("beat")).c_str(), &beat, step, step_fast, "%.3f");
-			ImGui::NextColumn();
+			bool beatChanged = false;
+			if (mixedTick)
+				beatChanged = UI::addMixedNumberProperty(getString("beat"), beat);
+			else
+			{
+				UI::propertyLabel(getString("beat"));
+				beatChanged = ImGui::InputDouble("##beat", &beat, step, step_fast, "%.3f");
+				ImGui::NextColumn();
+			}
 
 			if (beatChanged)
-				selectedTick = static_cast<int>(std::round(beat * TICKS_PER_BEAT));
+				selectedTick = (int)std::clamp(std::round(beat * TICKS_PER_BEAT), 0.0, (double)INT_MAX);
 			const bool tickChanged = config.showTickInProperties &&
-			                         UI::addIntProperty(getString("tick"), selectedTick);
+			    (mixedTick ? UI::addMixedNumberProperty(getString("tick"), selectedTick)
+			               : UI::addIntProperty(getString("tick"), selectedTick));
 			if (beatChanged || tickChanged)
 			{
 				beginChange();
@@ -243,13 +263,13 @@ namespace MikuMikuWorld
 			}
 
 			UI::propertyLabel(getString("layer"));
-			const std::string layer_name = context.score.layers[selectedLayer].name;
+			const std::string layer_name = mixedLayer ? getString("mixed_values") : context.score.layers[selectedLayer].name;
 			if (ImGui::BeginCombo(IO::concat("##", getString("layer")).c_str(), layer_name.c_str()))
 			{
 				for (int i = 0; i < context.score.layers.size(); i++)
 				{
 					auto& layer = context.score.layers[i];
-					bool selected = selectedLayer == i;
+					bool selected = !mixedLayer && selectedLayer == i;
 					if (ImGui::Selectable(layer.name.c_str(), selected))
 					{
 						beginChange();
@@ -298,6 +318,10 @@ namespace MikuMikuWorld
 			}
 
 			Note note = context.score.notes.at(*context.selectedNotes.begin());
+			auto mixed = [&](auto member) {
+				return std::any_of(context.selectedNotes.begin(), context.selectedNotes.end(),
+				    [&](id_t id) { return context.score.notes.at(id).*member != note.*member; });
+			};
 			bool widthChanged = false;
 			if (ImGui::CollapsingHeader(
 			        IO::concat(ICON_FA_COG, getString("note_properties_note"), " ").c_str(),
@@ -305,7 +329,8 @@ namespace MikuMikuWorld
 			{
 				UI::beginPropertyColumns();
 
-				if (UI::addFloatProperty(getString("lane"), note.lane, "%.2f"))
+				if (mixed(&Note::lane) ? UI::addMixedNumberProperty(getString("lane"), note.lane)
+				                         : UI::addFloatProperty(getString("lane"), note.lane, "%.2f"))
 				{
 					beginChange();
 					for (auto& id : context.selectedNotes)
@@ -314,7 +339,8 @@ namespace MikuMikuWorld
 					}
 				}
 
-				if (UI::addFloatProperty(getString("width"), note.width, "%.2f"))
+				if (mixed(&Note::width) ? UI::addMixedNumberProperty(getString("width"), note.width)
+				                         : UI::addFloatProperty(getString("width"), note.width, "%.2f"))
 				{
 					beginChange();
 					widthChanged = true;
@@ -367,7 +393,7 @@ namespace MikuMikuWorld
 					{
 						if (note.getType() == NoteType::Hold || note.getType() == NoteType::HoldEnd)
 						{
-							if (UI::addCheckboxProperty(getString("trace"), note.friction))
+							if (UI::addCheckboxProperty(getString("trace"), note.friction, mixed(&Note::friction)))
 							{
 								beginChange();
 								for (auto& id : context.selectedNotes)
@@ -380,7 +406,7 @@ namespace MikuMikuWorld
 								}
 							}
 						}
-						if (UI::addCheckboxProperty(getString("critical"), note.critical))
+						if (UI::addCheckboxProperty(getString("critical"), note.critical, mixed(&Note::critical)))
 						{
 							beginChange();
 							context.score.notes.at(hold.start.ID).critical = note.critical;
@@ -417,7 +443,7 @@ namespace MikuMikuWorld
 						    });
 
 						if (selectingAnyDummy &&
-						    UI::addCheckboxProperty(getString("dummy"), note.dummy))
+						    UI::addCheckboxProperty(getString("dummy"), note.dummy, mixed(&Note::dummy)))
 						{
 							beginChange();
 							for (auto& id : context.selectedNotes)
@@ -434,7 +460,7 @@ namespace MikuMikuWorld
 					{
 						if (UI::addFlickSelectPropertyWithNone(getString("flick"), note.flick,
 						                                       flickDirectionKeys,
-						                                       arrayLength(flickDirectionKeys)))
+						                                       arrayLength(flickDirectionKeys), mixed(&Note::flick)))
 						{
 							beginChange();
 							context.score.notes.at(note.ID).flick = note.flick;
@@ -453,7 +479,7 @@ namespace MikuMikuWorld
 			}
 			else
 			{
-				if (UI::addCheckboxProperty(getString("trace"), note.friction))
+				if (UI::addCheckboxProperty(getString("trace"), note.friction, mixed(&Note::friction)))
 				{
 					beginChange();
 					for (auto& id : context.selectedNotes)
@@ -465,7 +491,7 @@ namespace MikuMikuWorld
 						}
 					}
 				}
-				if (UI::addCheckboxProperty(getString("critical"), note.critical))
+				if (UI::addCheckboxProperty(getString("critical"), note.critical, mixed(&Note::critical)))
 				{
 					beginChange();
 					for (auto& id : context.selectedNotes)
@@ -475,7 +501,7 @@ namespace MikuMikuWorld
 				}
 				if (UI::addFlickSelectPropertyWithNone(getString("flick"), note.flick,
 				                                       flickDirectionKeys,
-				                                       arrayLength(flickDirectionKeys)))
+				                                       arrayLength(flickDirectionKeys), mixed(&Note::flick)))
 				{
 					beginChange();
 					for (auto& id : context.selectedNotes)
@@ -488,7 +514,7 @@ namespace MikuMikuWorld
 					}
 				}
 
-				if (UI::addCheckboxProperty(getString("dummy"), note.dummy))
+				if (UI::addCheckboxProperty(getString("dummy"), note.dummy, mixed(&Note::dummy)))
 				{
 					beginChange();
 					for (auto& id : context.selectedNotes)
@@ -501,7 +527,7 @@ namespace MikuMikuWorld
 				}
 			}
 
-			bool hasEditableSoundEffect = false;
+			bool hasEditableSoundEffect = false, mixedSound = false;
 			SoundEffectType soundEffect = note.soundEffect;
 			for (auto id : context.selectedNotes)
 			{
@@ -510,12 +536,14 @@ namespace MikuMikuWorld
 					continue;
 				if (!hasEditableSoundEffect)
 					soundEffect = n.soundEffect;
+					else if (n.soundEffect != soundEffect)
+						mixedSound = true;
 				hasEditableSoundEffect = true;
 			}
 
 			if (hasEditableSoundEffect &&
 			    UI::addSelectProperty(getString("sound_effect"), soundEffect,
-			                          soundEffectTypes, arrayLength(soundEffectTypes)))
+			                          soundEffectTypes, arrayLength(soundEffectTypes), mixedSound))
 			{
 				beginChange();
 				for (auto& id : context.selectedNotes)
@@ -727,43 +755,37 @@ namespace MikuMikuWorld
 		}
 		if (context.selectedHiSpeedChanges.size() >= 1)
 		{
-			bool speedEdited = false;
-			HiSpeedChange& editHiSpeed =
-			    context.score.hiSpeedChanges.at(*context.selectedHiSpeedChanges.begin());
-			float speed = editHiSpeed.speed;
-			float skip = editHiSpeed.skips;
-			auto ease = editHiSpeed.ease;
-			bool hideNotes = editHiSpeed.hideNotes;
+			HiSpeedEdit edit;
+			auto input = context.score.hiSpeedChanges.at(*context.selectedHiSpeedChanges.begin());
+			auto mixed = [&](auto member) {
+				return std::any_of(context.selectedHiSpeedChanges.begin(), context.selectedHiSpeedChanges.end(),
+				    [&](id_t id) { return context.score.hiSpeedChanges.at(id).*member != input.*member; });
+			};
 			if (ImGui::CollapsingHeader(
 			        IO::concat(ICON_FA_FAST_FORWARD, getString("note_properties_hi_speed"), " ")
 			            .c_str(),
 			        ImGuiTreeNodeFlags_DefaultOpen))
 			{
 				UI::beginPropertyColumns();
-				speedEdited |= UI::addFloatProperty(getString("hi_speed_speed"), speed, "%.3f");
-				speedEdited |=
-				    UI::addSelectProperty(getString("hi_speed_ease"), ease, hiSpeedEaseNames,
-				                          arrayLength(hiSpeedEaseNames));
-
-				speedEdited |=
-				    UI::addFloatProperty(getString("hi_speed_skip_beat"), skip, 
-					IO::formatString("%%.3f %s", getString("beat")).c_str());
-
-				speedEdited |= UI::addCheckboxProperty(getString("hi_speed_hide_notes"), hideNotes);
+				edit.speed = mixed(&HiSpeedChange::speed)
+				    ? UI::addMixedNumberProperty(getString("hi_speed_speed"), input.speed)
+				    : UI::addFloatProperty(getString("hi_speed_speed"), input.speed, "%.3f");
+				edit.ease = UI::addSelectProperty(getString("hi_speed_ease"), input.ease, hiSpeedEaseNames,
+				                                  arrayLength(hiSpeedEaseNames), mixed(&HiSpeedChange::ease));
+				edit.skips = mixed(&HiSpeedChange::skips)
+				    ? UI::addMixedNumberProperty(getString("hi_speed_skip_beat"), input.skips)
+				    : UI::addFloatProperty(getString("hi_speed_skip_beat"), input.skips,
+				                           IO::formatString("%%.3f %s", getString("beat")).c_str());
+				edit.hideNotes = UI::addCheckboxProperty(getString("hi_speed_hide_notes"),
+				                                         input.hideNotes, mixed(&HiSpeedChange::hideNotes));
 				UI::endPropertyColumns();
 			}
 
-			if (speedEdited)
+			if (edit.changed())
 			{
 				beginChange();
-				for (auto& id : context.selectedHiSpeedChanges)
-				{
-					HiSpeedChange& hiSpeed = context.score.hiSpeedChanges.at(id);
-					hiSpeed.speed = speed;
-					hiSpeed.skips = skip;
-					hiSpeed.ease = ease;
-					hiSpeed.hideNotes = hideNotes;
-				}
+				for (auto id : context.selectedHiSpeedChanges)
+					edit.apply(context.score.hiSpeedChanges.at(id), input);
 			}
 		}
 

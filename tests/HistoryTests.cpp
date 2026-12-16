@@ -1,12 +1,29 @@
 // Standalone CPU test. Link HistoryManager, AudioTrackUtils, Note, Score and Tempo.
 #include "AudioTrackUtils.h"
 #include "ScoreEditor/Context/HistoryManager.h"
+#include "ScoreEditor/Context/HiSpeedEdit.h"
 #include <cassert>
 
 using namespace MikuMikuWorld;
 
 int main()
 {
+	{
+		HiSpeedChange a{ 1, 0, 1.0f };
+		HiSpeedChange b{ 2, 480, 3.0f, 2, 1.5f, static_cast<HiSpeedEaseType>(1) };
+		HiSpeedEdit edit;
+		assert(!edit.changed());
+		edit.hideNotes = true;
+		a.hideNotes = true;
+		edit.apply(b, a);
+		assert(b.hideNotes && b.speed == 3.0f && b.skips == 1.5f && b.ease != a.ease);
+		edit = {};
+		edit.speed = true;
+		a.hideNotes = false;
+		edit.apply(b, a);
+		assert(b.speed == 1.0f && b.hideNotes && b.skips == 1.5f && b.ease != a.ease);
+		assert(b.ID == 2 && b.tick == 480 && b.layer == 2);
+	}
 	Score first;
 	AudioTrackUtils::ensureDefaultAudioTrack(first, "music.wav", 0, 10000);
 	first.metadata.musicFile = "music.wav";

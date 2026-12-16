@@ -7,6 +7,9 @@
 #include "Localization.h"
 #include "NoteTypes.h"
 #include <vector>
+#include <charconv>
+#include <cmath>
+#include <type_traits>
 
 #define APP_NAME "MikuMikuWorld for UntitledCharts by Monchi"
 
@@ -91,7 +94,7 @@ namespace MikuMikuWorld
 		static void addDragFloatProperty(const char* label, float& val, const char* format);
 		static void addPercentSliderProperty(const char* label, float& val);
 		static bool addFractionProperty(const char* label, int& numerator, int& denominator);
-		static bool addCheckboxProperty(const char* label, bool& val);
+		static bool addCheckboxProperty(const char* label, bool& val, bool mixed = false);
 		static int addFileProperty(const char* label, std::string& val);
 		static void addMultilineString(const char* label, std::string& val);
 		static void tooltip(const char* label);
@@ -132,162 +135,54 @@ namespace MikuMikuWorld
 			addReadOnlyProperty(label, val.c_str());
 		}
 
-		/// <summary>
-		/// For use with sequential enums only
-		/// </summary>
+		// A heterogeneous selection has no representative value to step from.
+		template <typename T>
+		static bool addMixedNumberProperty(const char* label, T& value)
+		{
+			propertyLabel(label);
+			char text[64]{};
+			bool changed = ImGui::InputTextWithHint(labelID(label), getString("mixed_values"),
+			                                       text, sizeof(text), ImGuiInputTextFlags_CharsDecimal);
+			ImGui::NextColumn();
+			if (!changed || !*text) return false;
+			T parsed{};
+			auto end = text + strlen(text);
+			auto result = std::from_chars(text, end, parsed);
+			if (result.ec != std::errc{} || result.ptr != end || !std::isfinite(parsed)) return false;
+			value = parsed;
+			return true;
+		}
+
 		template <typename T>
 		static bool addSelectProperty(const char* label, T& value, const char* const* items,
-		                              int count)
+		                              int count, bool mixed = false,
+		                              int first = std::is_same_v<T, FlickType> ? (int)FlickType::Default : 0)
 		{
 			propertyLabel(label);
-
-			std::string id("##");
-			id.append(label);
-
 			bool edited = false;
-
-			std::string curr = getString(items[(int)value]);
-			if (!curr.size())
-				curr = items[(int)value];
-			if (ImGui::BeginCombo(id.c_str(), curr.c_str()))
+			const int index = static_cast<int>(value);
+			const char* preview = mixed ? getString("mixed_values")
+			    : index >= 0 && index < count ? getString(items[index]) : "";
+			if (ImGui::BeginCombo(labelID(label), preview))
 			{
-				for (int i = 0; i < count; ++i)
+				for (int i = first; i < count; ++i)
 				{
-					const bool selected = (int)value == i;
-					std::string str = getString(items[i]);
-					if (!str.size())
-						str = items[i];
-
-					if (ImGui::Selectable(str.c_str(), selected))
+					if (ImGui::Selectable(getString(items[i]), !mixed && index == i))
 					{
-						value = (T)i;
+						value = static_cast<T>(i);
 						edited = true;
 					}
 				}
-
 				ImGui::EndCombo();
 			}
-
 			ImGui::NextColumn();
-
-			return edited;
-		}
-
-		// we need to get proper translated names for the colors
-		template <>
-		static bool addSelectProperty<GuideColor>(const char* label, GuideColor& value,
-		                                          const char* const* items, int count)
-		{
-			propertyLabel(label);
-
-			std::string id("##");
-			id.append(label);
-
-			bool edited = false;
-
-			std::string curr = items[(int)value];
-			if (!curr.size())
-				curr = items[(int)value];
-			const std::string translated_str = getString(curr.c_str());
-			if (ImGui::BeginCombo(id.c_str(), translated_str.c_str()))
-			{
-				for (int i = (int)GuideColor::Neutral; i < count; ++i)
-				{
-					const bool selected = (int)value == i;
-					std::string str = getString(items[i]);
-					if (!str.size())
-						str = items[i];
-
-					if (ImGui::Selectable(str.c_str(), selected))
-					{
-						value = (GuideColor)i;
-						edited = true;
-					}
-				}
-
-				ImGui::EndCombo();
-			}
-
-			ImGui::NextColumn();
-
-			return edited;
-		}
-
-		// we don't want FlickType::None to appear in the selection
-		template <>
-		static bool addSelectProperty<FlickType>(const char* label, FlickType& value,
-		                                         const char* const* items, int count)
-		{
-			propertyLabel(label);
-
-			std::string id("##");
-			id.append(label);
-
-			bool edited = false;
-
-			std::string curr = getString(items[(int)value]);
-			if (!curr.size())
-				curr = items[(int)value];
-			if (ImGui::BeginCombo(id.c_str(), curr.c_str()))
-			{
-				for (int i = (int)FlickType::Default; i < count; ++i)
-				{
-					const bool selected = (int)value == i;
-					std::string str = getString(items[i]);
-					if (!str.size())
-						str = items[i];
-
-					if (ImGui::Selectable(str.c_str(), selected))
-					{
-
-						value = (FlickType)i;
-						edited = true;
-					}
-				}
-
-				ImGui::EndCombo();
-			}
-
-			ImGui::NextColumn();
-
 			return edited;
 		}
 
 		static bool addFlickSelectPropertyWithNone(const char* label, FlickType& value,
-		                                           const char* const* items, int count)
+		                                          const char* const* items, int count, bool mixed = false)
 		{
-			propertyLabel(label);
-
-			std::string id("##");
-			id.append(label);
-
-			bool edited = false;
-
-			std::string curr = getString(items[(int)value]);
-			if (!curr.size())
-				curr = items[(int)value];
-			if (ImGui::BeginCombo(id.c_str(), curr.c_str()))
-			{
-				for (int i = (int)FlickType::None; i < count; ++i)
-				{
-					const bool selected = (int)value == i;
-					std::string str = getString(items[i]);
-					if (!str.size())
-						str = items[i];
-
-					if (ImGui::Selectable(str.c_str(), selected))
-					{
-						value = (FlickType)i;
-						edited = true;
-					}
-				}
-
-				ImGui::EndCombo();
-			}
-
-			ImGui::NextColumn();
-
-			return edited;
+			return addSelectProperty(label, value, items, count, mixed, (int)FlickType::None);
 		}
 	};
 }

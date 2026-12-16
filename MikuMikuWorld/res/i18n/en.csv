@@ -463,3 +463,6 @@ sus_issue_hold_fade,Holds with unsupported fade settings will be skipped in SUS 
 sus_issue_channel_capacity,SUS supports up to 36 overlapping holds and 36 overlapping guides
 sus_issue_hold_step_layer,Hold Step Layer is not saved in SUS
 sus_issue_hold_ease,Holds with unsupported easing settings will be skipped in SUS export
+mixed_values,Multiple values
+selection_count,Selected notes %d / Hi-speeds %d
+multi_meta,Select one event at a time to edit it.

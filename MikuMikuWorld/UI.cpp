@@ -288,11 +288,15 @@ namespace MikuMikuWorld
 		return edit;
 	}
 
-	bool UI::addCheckboxProperty(const char* label, bool& val)
+	bool UI::addCheckboxProperty(const char* label, bool& val, bool mixed)
 	{
 		propertyLabel(label);
 
-		bool edited = ImGui::Checkbox(labelID(label), &val);
+		if (mixed) ImGui::PushItemFlag(ImGuiItemFlags_MixedValue, true);
+		bool checked = !mixed && val;
+		bool edited = ImGui::Checkbox(labelID(label), &checked);
+		if (mixed) ImGui::PopItemFlag();
+		if (edited) val = checked;
 		ImGui::NextColumn();
 
 		return edited;
