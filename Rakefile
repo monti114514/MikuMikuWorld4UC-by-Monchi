@@ -92,42 +92,47 @@ end
 
 task "build" => %w[build:msbuild build:copy build:installer build:zip build:updates]
 
-task "check:translation" do
-  def list_keys(file)
-    file
-      .split("\n")
-      .filter_map do |line|
-        next nil if line.start_with?("#")
-        next nil unless line.include?(",")
-        line.split(",")[0]
-      end
-  end
-
-  files = Dir.children("./MikuMikuWorld/res/i18n")
-  template = File.read("./MikuMikuWorld/res/i18n/.template.csv")
-  template_keys = list_keys(template)
-
-  coverages = {}
-  files.each do |file|
-    next if file == ".template.csv"
-
-    puts "== #{file}"
-    keys = list_keys(File.read("./MikuMikuWorld/res/i18n/#{file}"))
-    missing_keys = template_keys - keys
-    if missing_keys.size > 0
-      puts "missing keys:"
-      puts "  " + missing_keys.join(", ")
+def translation_entries(path, strict: false)
+  entries = {}
+  File.foreach(path, encoding: "bom|utf-8").with_index(1) do |line, number|
+    line = line.strip
+    next if line.empty? || line.start_with?("#")
+    key, value = line.split(",", 2).map(&:strip)
+    if strict
+      abort "#{path}:#{number}: invalid entry" if key.empty? || value.nil?
+      abort "#{path}:#{number}: duplicate key #{key}" if entries.key?(key)
     end
-    coverage =
-      ((1 - missing_keys.size.to_f / template_keys.size) * 100).round(2)
-    puts "Coverage: #{coverage}%"
-    coverages[file.split(".")[0]] = coverage
+    entries[key] = value if value
   end
-  if (output_file = ENV["GITHUB_OUTPUT"])
-    puts "Writing to GITHUB_OUTPUT"
-    pp coverages
-    coverages.each do |lang, coverage|
-      File.write(output_file, "coverage_#{lang}=#{coverage}\n", mode: "a+")
+  entries
+end
+
+task "check:translation" do
+  dir = "./MikuMikuWorld/res/i18n"
+  keys = translation_entries("#{dir}/.template.csv", strict: true).keys
+  abort "Empty translation template" if keys.empty?
+  required = %w[en ja]
+  reference = nil
+  languages = Dir.glob("#{dir}/*.csv").map { |file| File.basename(file, ".csv") }
+  (required | languages).each do |lang|
+    path = "#{dir}/#{lang}.csv"
+    entries = translation_entries(path, strict: required.include?(lang))
+    missing = keys.select { |key| entries[key].to_s.empty? }
+    if required.include?(lang)
+      extra = entries.keys - keys
+      abort "#{path}: missing or empty: #{missing.join(', ')}" unless missing.empty?
+      abort "#{path}: unknown: #{extra.join(', ')}" unless extra.empty?
+      # Compare printf arguments in call order, ignoring escaped percent signs.
+      formats = entries.transform_values { |value| value.gsub("%%", "").scan(/%[-+0# .*0-9]*[hljztL]*[a-zA-Z]/) }
+      reference ||= formats
+      keys.each do |key|
+        abort "#{path}: incompatible format for #{key}" unless formats[key] == reference[key]
+      end
+    end
+    coverage = (100.0 * (keys.size - missing.size) / keys.size).round(2)
+    puts "#{lang}: #{coverage}%"
+    if (output = ENV["GITHUB_OUTPUT"])
+      File.write(output, "coverage_#{lang}=#{coverage}\n", mode: "a")
     end
   end
 end

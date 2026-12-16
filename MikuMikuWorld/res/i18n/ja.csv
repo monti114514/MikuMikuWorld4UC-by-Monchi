@@ -271,7 +271,6 @@ confirm, 決定
 layers, レイヤー
 layer_name, 名前
 create_layer, レイヤーを作成
-confirm, 決定
 show_all_layers, 全てのレイヤーを表示
 layer_rename, 名前を変更
 layer_up, 上に移動
@@ -291,7 +290,6 @@ waypoint_name,しおり
 action, コマンド
 keys, キー
 add, 追加
-cmd_key_listen, 入力待ち中…
 new_chart, 新規
 toggle_playback, 再生/一時停止
 cancel_paste, ペーストをキャンセル
@@ -323,7 +321,6 @@ holds_alpha, ロングノーツの不透明度
 guides_alpha, ガイドノーツの不透明度
 mirror_score, ミラー譜面
 preview_draw_toolbar, プレビューツールバーを描く
-background_brightnes, 背景の明るさ
 stage_opacity, レーンの不透明度
 stage_cover, ステージカバー（縦方向）
 visuals, ノーツ設定
@@ -331,13 +328,7 @@ flicks_animation, フリックの方向のアニメーション
 holds_animation, スライドホールド時のアニメーション
 simultaneous_lines, 同時押しライン
 
-action, コマンド
-keys, キー
-add, 追加
-remove, 削除
-none, 無し
 cmd_key_listen, 入力待ち中
-key_config, キーコンフィグ
 
 # レイヤー・しおり関連
 new_layer, 新規レイヤー

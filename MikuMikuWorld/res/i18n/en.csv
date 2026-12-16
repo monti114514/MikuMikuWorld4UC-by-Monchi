@@ -279,7 +279,6 @@ confirm,Confirm
 layers,Layers
 layer_name,Name
 create_layer,Create Layer
-confirm,Confirm
 show_all_layers,Show All Layers
 layer_rename,Layer Rename
 layer_up,Move Up
@@ -329,7 +328,6 @@ fullscreen_preview,Full-Screen Preview
 notes_speed,Notes Speed
 mirror_score,Mirror Score
 preview_draw_toolbar,Draw Preview Toolbar
-background_brightnes,Background Brightness
 stage_opacity,Stage Opacity
 stage_cover,Stage Cover (Vertical)
 visuals,Visuals
@@ -338,13 +336,6 @@ holds_animation,Hold Animations
 simultaneous_lines,Simultaneous Lines
 holds_alpha,Hold Opacity
 guides_alpha,Guide Opacity
-action,Action
-keys,Keys
-add,Add
-remove,Remove
-none,None
-cmd_key_listen,Waiting for input...
-key_config,Key Config
 
 # Layers & Waypoints
 new_layer,New Layer
