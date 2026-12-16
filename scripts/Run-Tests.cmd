@@ -51,6 +51,7 @@ cl /nologo /c /std:c++17 /utf-8 /permissive- /MD /O2 /Gy /EHsc /MP4 /UNDEBUG ^
   %dep%\glad\src\glad.c ..\..\tests\ResourceTests.cpp ^
   %score%\ScoreSerializer.cpp %score%\NativeScoreSerializer.cpp %score%\SusSerializer.cpp %score%\SusExporter.cpp ^
   %score%\SusParser.cpp %score%\Sonolus.cpp %score%\SonolusSerializer.cpp %score%\UscSerializer.cpp ^
+  %score%\PySekaiExport.cpp %score%\PySekaiImport.cpp ^
   %src%\ApplicationConfiguration.cpp %src%\InputBinding.cpp %src%\NotesPreset.cpp %src%\jsonIO.cpp ^
   %context%\PasteData.cpp ..\..\tests\StorageTests.cpp ^
   %src%\Audio\Sound.cpp %src%\Audio\AudioTrack\AudioTrackRender.cpp %dep%\stb_vorbis\stb_vorbis.c ^
@@ -67,7 +68,7 @@ call :run LocalizationTests %io% || exit /b 1
 call :run ResourceTests %io% NoteSkin.obj Texture.obj Framebuffer.obj Sprite.obj glad.obj || exit /b 1
 call :run StorageTests %model% %io% ApplicationConfiguration.obj InputBinding.obj NotesPreset.obj jsonIO.obj PasteData.obj || exit /b 1
 call :run PreviewTimingTests %model% PreviewData.obj PreviewEngine.obj Sprite.obj || exit /b 1
-call :run ScoreRoundTripTests %model% %io% BinaryReader.obj BinaryWriter.obj ScoreSerializer.obj NativeScoreSerializer.obj SusSerializer.obj SusExporter.obj SusParser.obj Sonolus.obj SonolusSerializer.obj UscSerializer.obj || exit /b 1
+call :run ScoreRoundTripTests %model% %io% BinaryReader.obj BinaryWriter.obj ScoreSerializer.obj NativeScoreSerializer.obj SusSerializer.obj SusExporter.obj SusParser.obj Sonolus.obj SonolusSerializer.obj PySekaiExport.obj PySekaiImport.obj UscSerializer.obj || exit /b 1
 exit /b 0
 
 :run

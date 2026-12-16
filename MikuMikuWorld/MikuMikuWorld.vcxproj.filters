@@ -151,6 +151,18 @@
     <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimeline.cpp">
       <Filter>ScoreEditor\Timeline</Filter>
     </ClCompile>
+    <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimelineInput.cpp">
+      <Filter>ScoreEditor\Timeline</Filter>
+    </ClCompile>
+    <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimelineDrawing.cpp">
+      <Filter>ScoreEditor\Timeline</Filter>
+    </ClCompile>
+    <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimelineHiSpeed.cpp">
+      <Filter>ScoreEditor\Timeline</Filter>
+    </ClCompile>
+    <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimelineNotes.cpp">
+      <Filter>ScoreEditor\Timeline</Filter>
+    </ClCompile>
     <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimelineAudio.cpp">
       <Filter>ScoreEditor\Timeline</Filter>
     </ClCompile>
@@ -167,6 +179,12 @@
       <Filter>ScoreEditor\Timeline</Filter>
     </ClCompile>
     <ClCompile Include="ScoreEditor\Context\ScoreContext.cpp">
+      <Filter>ScoreEditor\Context</Filter>
+    </ClCompile>
+    <ClCompile Include="ScoreEditor\Context\ScoreContextClipboard.cpp">
+      <Filter>ScoreEditor\Context</Filter>
+    </ClCompile>
+    <ClCompile Include="ScoreEditor\Context\ScoreContextTransforms.cpp">
       <Filter>ScoreEditor\Context</Filter>
     </ClCompile>
     <ClCompile Include="ScoreEditor\Context\ScoreContextHistory.cpp">
@@ -197,6 +215,12 @@
       <Filter>IO</Filter>
     </ClCompile>
     <ClCompile Include="Score\Serialization\SonolusSerializer.cpp">
+      <Filter>Score\Serialization</Filter>
+    </ClCompile>
+    <ClCompile Include="Score\Serialization\PySekaiExport.cpp">
+      <Filter>Score\Serialization</Filter>
+    </ClCompile>
+    <ClCompile Include="Score\Serialization\PySekaiImport.cpp">
       <Filter>Score\Serialization</Filter>
     </ClCompile>
     <ClCompile Include="Score\Serialization\Sonolus.cpp">
@@ -473,6 +497,9 @@
       <Filter>Audio</Filter>
     </ClInclude>
     <ClInclude Include="Score\Serialization\SonolusSerializer.h">
+      <Filter>Score\Serialization</Filter>
+    </ClInclude>
+    <ClInclude Include="Score\Serialization\SonolusDebug.h">
       <Filter>Score\Serialization</Filter>
     </ClInclude>
     <ClInclude Include="Score\Serialization\Sonolus.h">

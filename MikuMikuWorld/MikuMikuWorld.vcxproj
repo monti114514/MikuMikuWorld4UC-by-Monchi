@@ -235,12 +235,18 @@
     <ClCompile Include="ResourceManager.cpp" />
     <ClCompile Include="Score.cpp" />
     <ClCompile Include="ScoreEditor\Context\ScoreContext.cpp" />
+    <ClCompile Include="ScoreEditor\Context\ScoreContextClipboard.cpp" />
+    <ClCompile Include="ScoreEditor\Context\ScoreContextTransforms.cpp" />
     <ClCompile Include="ScoreEditor\Context\ScoreContextHistory.cpp" />
     <ClCompile Include="ScoreEditor\Context\ScoreContextMetaEvents.cpp" />
     <ClCompile Include="ScoreEditor\Windows\ScoreEditorDebugWindow.cpp" />
     <ClCompile Include="ScoreEditor\Windows\ScoreEditorDialogs.cpp" />
     <ClCompile Include="ScoreEditor\Windows\ScoreNotePropertiesWindow.cpp" />
     <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimeline.cpp" />
+    <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimelineInput.cpp" />
+    <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimelineDrawing.cpp" />
+    <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimelineHiSpeed.cpp" />
+    <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimelineNotes.cpp" />
     <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimelineAudio.cpp" />
     <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimelineGeometry.cpp" />
     <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimelineMetaEvents.cpp" />
@@ -259,6 +265,8 @@
     <ClCompile Include="ScoreStats.cpp" />
     <ClCompile Include="Score\Serialization\Sonolus.cpp" />
     <ClCompile Include="Score\Serialization\SonolusSerializer.cpp" />
+    <ClCompile Include="Score\Serialization\PySekaiExport.cpp" />
+    <ClCompile Include="Score\Serialization\PySekaiImport.cpp" />
     <ClCompile Include="Stopwatch.cpp" />
     <ClCompile Include="Score\Serialization\SusExporter.cpp" />
     <ClCompile Include="Score\Serialization\SusParser.cpp" />
@@ -341,6 +349,7 @@
     <ClInclude Include="ScoreStats.h" />
     <ClInclude Include="Score\Serialization\Sonolus.h" />
     <ClInclude Include="Score\Serialization\SonolusSerializer.h" />
+    <ClInclude Include="Score\Serialization\SonolusDebug.h" />
     <ClInclude Include="Stopwatch.h" />
     <ClInclude Include="Score\Serialization\SUS.h" />
     <ClInclude Include="Score\Serialization\SusExporter.h" />
