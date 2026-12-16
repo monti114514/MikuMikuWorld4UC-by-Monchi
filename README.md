@@ -32,7 +32,17 @@ The latest version can be downloaded from the [releases page](https://github.com
 
 When the editor finds a new stable release at startup, choose **Update and restart**. The editor prompts you to save unsaved work before closing. Canceling the save also cancels the update. Choose **Later** to check again at the next launch.
 
-Both installed and portable copies keep settings, window layouts, presets and autosaves in the same folder. The updater downloads only packages containing changes, or the full ZIP for releases distributed as a single archive. It replaces only changed files. Back up any custom replacements for bundled images or sounds before updating.
+Both installed and portable copies keep settings, window layouts, presets, autosaves and the custom skins described below. The updater downloads only packages containing changes, or the full ZIP for releases distributed as a single archive. It replaces only changed files. Back up any other modified images or sounds before updating.
 
 For the first upgrade from a version without automatic updates, close the editor and run the installer in the same folder or extract the new ZIP and copy the contents of the folder containing `MikuMikuWorld.exe` and `MikuMikuWorld.Updater.exe` over your existing installation. Keep the old installation in place. The editor downloads `mmw-update-*.zip` and `mmw-update.json` automatically.
+
+## Note skins
+
+Keep existing custom images in `res/textures/` and sprite layouts in `res/textures/spr/`. If only the original v2.0.0 or v2.0.1 files remain, the editor uses the latest defaults.
+
+1. Copy the PNG you want to change from `res/textures/defaults/` up one level into `res/textures/`. Keep the filename and edit the copy. Supported names are `notes1`, `notes2`, `notes3`, `longNoteLine`, `stage`, `touchLine_eff` and `guideColors`.
+2. To change sprite coordinates, also copy the matching `defaults/spr/*.txt` into `res/textures/spr/` and edit the copy.
+3. Restart the editor. To restore the defaults, move your custom PNG and TXT files elsewhere and restart.
+
+Updates replace files inside `defaults/`. Avoid editing those files or replacing the entire `res` folder with an old skin pack. If an image or layout fails to load, the editor keeps your file and uses the bundled fallback.
 

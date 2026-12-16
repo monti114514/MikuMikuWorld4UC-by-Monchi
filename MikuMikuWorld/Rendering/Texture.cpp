@@ -1,11 +1,13 @@
 #include "../File.h"
-#include "../IO.h"
+#include "../NoteSkin.h"
 #include "Texture.h"
 #include <glad/glad.h>
-#include "GLFW/glfw3.h"
 #include "stb_image.h"
 #include <filesystem>
 #include <fstream>
+#include <memory>
+#include <sstream>
+#include <stdexcept>
 #include <utility>
 
 using namespace IO;
@@ -19,19 +21,19 @@ namespace MikuMikuWorld
 
 	Texture::Texture(const std::string& filename, TextureFilterMode min, TextureFilterMode mag)
 	{
-		this->filename = filename;
-		name = File::getFilenameWithoutExtension(filename);
 		read(filename, min, mag);
+	}
 
-		std::string sprSheet = File::getFilepath(filename) + "spr/" + name + ".txt";
-		if (File::exists(sprSheet))
-		{
-			readSprites(sprSheet);
-		}
-		else
-		{
-			sprites.push_back(Sprite(name, 0, 0, width, height));
-		}
+	Texture::Texture(const NoteSkinTexture& skin)
+	{
+		constexpr auto filter = TextureFilterMode::Linear;
+		if (read(skin.image, filter, filter, &skin))
+			return;
+
+		if (skin.image != skin.defaultImage && read(skin.defaultImage, filter, filter, &skin))
+			return;
+
+		throw std::runtime_error("Missing or invalid note skin image or sprite layout: " + skin.defaultImage);
 	}
 
 	Texture::Texture(const std::string& filename, TextureFilterMode filter)
@@ -63,42 +65,64 @@ namespace MikuMikuWorld
 		return *this;
 	}
 
-	void Texture::readSprites(const std::string& filename)
+	bool Texture::readSprites(const std::string& path, size_t required)
 	{
-		File f(filename, FileMode::Read);
-		std::vector<std::string> lines = f.readAllLines();
-		f.close();
-
-		for (auto& line : lines)
+		std::ifstream input(std::filesystem::u8path(path));
+		std::vector<Sprite> parsed;
+		std::string line;
+		while (std::getline(input, line))
 		{
-			line = trim(line);
-			if (!isComment(line, "#") && line.size())
-				sprites.push_back(parseSprite(f, line));
+			std::istringstream row(line);
+			row >> std::ws;
+			if (row.eof() || row.peek() == '#')
+				continue;
+
+			int x, y, w, h;
+			char a, b, c;
+			if (!(row >> x >> a >> y >> b >> w >> c >> h) || a != ',' || b != ',' || c != ',' ||
+			    x < 0 || y < 0 || w <= 0 || h <= 0 || x > width - w || y > height - h)
+				return false;
+			parsed.emplace_back(name, x, y, w, h);
 		}
+		if (input.bad() || parsed.size() < required)
+			return false;
+
+		sprites = std::move(parsed);
+		return true;
 	}
 
-	Sprite Texture::parseSprite(const File& f, const std::string& line)
+	bool Texture::read(const std::string& path, TextureFilterMode minFilter, TextureFilterMode magFilter,
+	                   const NoteSkinTexture* skin)
 	{
-		std::vector<std::string> values = split(line, ",");
-		int x = atoi(values[0].c_str());
-		int y = atoi(values[1].c_str());
-		int w = atoi(values[2].c_str());
-		int h = atoi(values[3].c_str());
+		filename = path;
+		name = File::getFilenameWithoutExtension(path);
+		stbi_set_flip_vertically_on_load(0);
+		std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> data(
+		    stbi_load(path.c_str(), &width, &height, nullptr, 4), &stbi_image_free);
 
-		return Sprite(name, x, y, w, h);
-	}
+		if (skin)
+		{
+			if (!data)
+				return false;
+			const auto& layout = path == skin->image ? skin->layout : skin->defaultLayout;
+			if (!readSprites(layout, skin->requiredSprites) &&
+			    (layout == skin->defaultLayout || !readSprites(skin->defaultLayout, skin->requiredSprites)))
+				return false;
+		}
+		else
+		{
+			if (!data)
+				width = height = 1;
+			const auto layout = File::getFilepath(path) + "spr/" + name + ".txt";
+			if (!File::exists(layout) || !readSprites(layout, 1))
+				sprites.emplace_back(name, 0, 0, width, height);
+		}
 
-	void Texture::read(const std::string& filename, TextureFilterMode minFilter,
-	                   TextureFilterMode magFilter)
-	{
 		glGenTextures(1, &glID);
 		glBindTexture(GL_TEXTURE_2D, glID);
-
-		int nrChannels;
-		stbi_set_flip_vertically_on_load(0);
-		auto data = stbi_load(filename.c_str(), &width, &height, &nrChannels, 4);
-
-		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
+		const unsigned char blank[4]{};
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+		             data ? data.get() : blank);
 		glGenerateMipmap(GL_TEXTURE_2D);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
@@ -106,6 +130,6 @@ namespace MikuMikuWorld
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, (GLint)magFilter);
 
 		glBindTexture(GL_TEXTURE_2D, 0);
-		stbi_image_free(data);
+		return true;
 	}
 }

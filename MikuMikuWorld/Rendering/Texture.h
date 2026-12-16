@@ -7,6 +7,8 @@
 
 namespace MikuMikuWorld
 {
+	struct NoteSkinTexture;
+
 	enum class WrapMode
 	{
 		Clamp,
@@ -32,9 +34,9 @@ namespace MikuMikuWorld
 		int height{};
 		unsigned int glID{};
 
-		Sprite parseSprite(const IO::File& f, const std::string& line);
-		void read(const std::string& filename, TextureFilterMode minFilter, TextureFilterMode magFilter);
-		void readSprites(const std::string& filename);
+		bool read(const std::string& path, TextureFilterMode minFilter, TextureFilterMode magFilter,
+		          const NoteSkinTexture* skin = nullptr);
+		bool readSprites(const std::string& path, size_t required);
 
 	  public:
 		std::vector<Sprite> sprites;
@@ -42,6 +44,7 @@ namespace MikuMikuWorld
 		Texture(const std::string& filename, TextureFilterMode min, TextureFilterMode mag);
 		Texture(const std::string& filename, TextureFilterMode filter);
 		Texture(const std::string& filename);
+		explicit Texture(const NoteSkinTexture& skin);
 		~Texture();
 		Texture(const Texture&) = delete;
 		Texture& operator=(const Texture&) = delete;

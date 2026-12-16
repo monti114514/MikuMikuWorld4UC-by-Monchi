@@ -3,6 +3,7 @@
 #include "Colors.h"
 #include "IO.h"
 #include "Localization.h"
+#include "NoteSkin.h"
 #include "ResourceManager.h"
 #include "Utilities.h"
 #include "Version.h"
@@ -314,13 +315,8 @@ namespace MikuMikuWorld
 		ResourceManager::loadShader(appDir + "res\\shaders\\particles");
 		ResourceManager::loadTransforms(appDir + "res\\effect\\transform.txt");
 		const std::string texturesDir = appDir + "res\\textures\\";
-		ResourceManager::loadTexture(texturesDir + "stage.png");
-		ResourceManager::loadTexture(texturesDir + "notes1.png");
-		ResourceManager::loadTexture(texturesDir + "notes2.png");
-		ResourceManager::loadTexture(texturesDir + "notes3.png");
-		ResourceManager::loadTexture(texturesDir + "longNoteLine.png");
-		ResourceManager::loadTexture(texturesDir + "touchLine_eff.png");
-		ResourceManager::loadTexture(texturesDir + "guideColors.png");
+		for (const auto& skin : resolveNoteSkin(texturesDir))
+			ResourceManager::textures.emplace_back(skin);
 
 		ResourceManager::loadTexture(texturesDir + "timeline_select.png");
 		ResourceManager::loadTexture(texturesDir + "timeline_tap.png");

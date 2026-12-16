@@ -36,6 +36,9 @@
     <ClCompile Include="Utilities.cpp">
       <Filter>Misc</Filter>
     </ClCompile>
+    <ClCompile Include="NoteSkin.cpp">
+      <Filter>Rendering\Texture</Filter>
+    </ClCompile>
     <ClCompile Include="Note.cpp">
       <Filter>Score\Notes</Filter>
     </ClCompile>
@@ -310,6 +313,9 @@
     </ClInclude>
     <ClInclude Include="ImGui\imstb_truetype.h">
       <Filter>Imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="NoteSkin.h">
+      <Filter>Rendering\Texture</Filter>
     </ClInclude>
     <ClInclude Include="Note.h">
       <Filter>Score\Notes</Filter>

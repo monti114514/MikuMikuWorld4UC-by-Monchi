@@ -50,6 +50,11 @@ namespace MikuMikuWorld.Updater
 
         static bool IsApplicationFile(string relative)
         {
+            // Existing installs use these paths for custom skins. Only defaults/ is shipped.
+            if (Regex.IsMatch(relative, @"\Ares/textures/(spr/|(?:notes[123]|longNoteLine|stage|touchLine_eff|guideColors)\.png\z)",
+                              RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                return false;
+
             return relative == Editor || relative == "MikuMikuWorld.Updater.exe" ||
                    relative == "libcrypto-3-x64.dll" || relative == "libssl-3-x64.dll" ||
                    relative == "tools/ffmpeg.exe" || relative == "tools/README.txt" ||

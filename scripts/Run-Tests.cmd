@@ -47,6 +47,8 @@ cl /nologo /c /std:c++17 /utf-8 /permissive- /MD /O2 /Gy /EHsc /MP4 /UNDEBUG ^
   %src%\Language.cpp %src%\Localization.cpp %src%\MathUtils.cpp %src%\Tempo.cpp ^
   %src%\Score.cpp %src%\Note.cpp %context%\HistoryManager.cpp %src%\Audio\AudioTrack\AudioTrackUtils.cpp ^
   %preview%\PreviewData.cpp %preview%\PreviewEngine.cpp %src%\Rendering\Sprite.cpp ^
+  %src%\NoteSkin.cpp %src%\Rendering\Texture.cpp %src%\Rendering\Framebuffer.cpp ^
+  %dep%\glad\src\glad.c ..\..\tests\ResourceTests.cpp ^
   %score%\ScoreSerializer.cpp %score%\NativeScoreSerializer.cpp %score%\SusSerializer.cpp %score%\SusExporter.cpp ^
   %score%\SusParser.cpp %score%\Sonolus.cpp %score%\SonolusSerializer.cpp %score%\UscSerializer.cpp ^
   %src%\ApplicationConfiguration.cpp %src%\InputBinding.cpp %src%\NotesPreset.cpp %src%\jsonIO.cpp ^
@@ -62,6 +64,7 @@ set "io=IO.obj File.obj Language.obj Localization.obj language.res %dep%\zlib\li
 call :run HistoryTests %model% HistoryManager.obj AudioTrackUtils.obj || exit /b 1
 call :run AudioTests %model% %io% Sound.obj AudioTrackRender.obj AudioTrackExport.obj stb_vorbis.obj || exit /b 1
 call :run LocalizationTests %io% || exit /b 1
+call :run ResourceTests %io% NoteSkin.obj Texture.obj Framebuffer.obj Sprite.obj glad.obj || exit /b 1
 call :run StorageTests %model% %io% ApplicationConfiguration.obj InputBinding.obj NotesPreset.obj jsonIO.obj PasteData.obj || exit /b 1
 call :run PreviewTimingTests %model% PreviewData.obj PreviewEngine.obj Sprite.obj || exit /b 1
 call :run ScoreRoundTripTests %model% %io% BinaryReader.obj BinaryWriter.obj ScoreSerializer.obj NativeScoreSerializer.obj SusSerializer.obj SusExporter.obj SusParser.obj Sonolus.obj SonolusSerializer.obj UscSerializer.obj || exit /b 1

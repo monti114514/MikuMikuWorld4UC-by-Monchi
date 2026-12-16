@@ -219,6 +219,7 @@
     <ClCompile Include="ScoreEditor\Windows\LayersWindow.cpp" />
     <ClCompile Include="Score\Serialization\NativeScoreSerializer.cpp" />
     <ClCompile Include="Note.cpp" />
+    <ClCompile Include="NoteSkin.cpp" />
     <ClCompile Include="OpenGlLoader.cpp" />
     <ClCompile Include="NotesPreset.cpp" />
     <ClCompile Include="ScorePreview\PreviewData.cpp" />
@@ -312,6 +313,7 @@
     <ClInclude Include="Score\Serialization\NativeScoreSerializer.h" />
     <ClInclude Include="Score\Serialization\AutoSave.h" />
     <ClInclude Include="Note.h" />
+    <ClInclude Include="NoteSkin.h" />
     <ClInclude Include="NoteTypes.h" />
     <ClInclude Include="NotesPreset.h" />
     <ClInclude Include="ScorePreview\PreviewData.h" />

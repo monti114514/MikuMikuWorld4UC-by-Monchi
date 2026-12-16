@@ -40,8 +40,15 @@ internal static class UpdaterTests
         try
         {
             var files = release.Packages.SelectMany(p => p.Files).ToList();
+            var skins = new[] { "notes1", "notes2", "notes3", "longNoteLine", "stage", "touchLine_eff", "guideColors" }
+                .SelectMany(name => new[] { name + ".png", "spr/" + name + ".txt" }).ToArray();
+            foreach (string skin in skins)
+                Require(files.Any(f => f.Path == "res/textures/defaults/" + skin), "Missing bundled skin " + skin);
             var userFiles = new[] { "app_config.json", "imgui_config.ini", "library/preset.json",
-                                    "auto_save/chart.mchmmws", "charts/demo.usc", "res/textures/custom.png" };
+                                    "auto_save/chart.mchmmws", "charts/demo.usc" }
+                .Concat(skins.Select(s => "res/textures/" + s)).ToArray();
+            Require(!files.Select(f => f.Path).Intersect(userFiles, StringComparer.OrdinalIgnoreCase).Any(),
+                    "A legacy updater would overwrite user files");
             foreach (string user in userFiles)
             {
                 string path = Path.Combine(root, user);
@@ -68,7 +75,8 @@ internal static class UpdaterTests
 
             var file = files[0];
             string original = file.Path;
-            foreach (var invalid in new[] { "app_config.json", "library/preset.json", "res/../app_config.json", "res/..\\chart", "C:/test" })
+            foreach (var invalid in new[] { "app_config.json", "library/preset.json", "res/../app_config.json", "res/..\\chart", "C:/test",
+                                            "res/textures/NOTES1.PNG", "res/textures/spr/notes2.txt" })
             {
                 file.Path = invalid;
                 string badIndex = Path.Combine(workspace(), Packages.IndexName);
@@ -118,7 +126,7 @@ internal static class UpdaterTests
                         using (var output = archive.CreateEntry(prefix + path).Open())
                             input.CopyTo(output);
                     }
-                    foreach (string path in userFiles.Take(5))
+                    foreach (string path in userFiles)
                         archive.CreateEntry(prefix + path);
                 }
                 work = workspace();

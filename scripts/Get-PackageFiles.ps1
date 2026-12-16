@@ -6,6 +6,10 @@ $root = (Resolve-Path -LiteralPath $Source).Path.TrimEnd('\')
 Get-ChildItem -LiteralPath $root -Recurse -File -Force | Sort-Object FullName | ForEach-Object {
     $path = $_.FullName.Substring($root.Length + 1).Replace('\', '/')
     $group = switch -Regex ($path) {
+        # v2.0.x updaters overwrite any file present in an archive. Keep user skins out of all releases.
+        '^res/textures/(spr/|(notes[123]|longNoteLine|stage|touchLine_eff|guideColors)\.png$)' {
+            throw "User skin path in release staging area: $path. Use a clean build with textures/defaults/."
+        }
         '^MikuMikuWorld\.exe$' { 'editor'; break }
         '^MikuMikuWorld\.Updater\.exe$' { 'updater'; break }
         '^lib(crypto|ssl)-3-x64\.dll$' { 'openssl'; break }
