@@ -26,6 +26,7 @@ jobs:
         shell: powershell
         run: choco install nsis -y
       - name: Build
+        id: build
         run: |
           rake build
 
@@ -38,5 +39,5 @@ jobs:
         with:
           prerelease: ${{ steps.version.outputs.prerelease }}
           body: ${{ steps.version.outputs.body }}
-          files: |
-            ./build/*.*
+          files: ${{ steps.build.outputs.assets }}
+          fail_on_unmatched_files: true

@@ -33,7 +33,8 @@ task "build:copy", [:configuration] do |_, args|
   source = "x64/#{configuration}"
   puts "Building build/"
 
-  FileUtils.rm_rf "build"
+  # A previous staging folder may also hold a user's working copy or release notes.
+  abort "Move the previous build/ directory aside before packaging" if File.exist?("build") && !Dir.empty?("build")
   # Never package local settings, presets, autosaves or other files from a used installation.
   dest = "build/MikuMikuWorld"
   FileUtils.mkdir_p dest
@@ -78,9 +79,14 @@ task "build:installer" do
   sh %("#{makensis}" installer.nsi)
 end
 
+portable_zip = "MMW4UC-by-Monchi.zip"
+
 task "build:zip" do
-  puts "Building zip"
-  sh "7z a -tzip MikuMikuWorld.zip MikuMikuWorld", { chdir: "build" }
+  # 7-Zip adds to existing archives, which could reintroduce old skin paths.
+  abort "Archive already exists: #{portable_zip}" if File.exist?("build/#{portable_zip}")
+  sh "powershell.exe", "-NoProfile", "-NonInteractive", "-File", "scripts/Get-PackageFiles.ps1",
+     "-Source", "build/MikuMikuWorld", "-ValidateOnly"
+  sh "7z a -tzip #{portable_zip} MikuMikuWorld", { chdir: "build" }
 end
 
 task "build:updates" do
@@ -93,7 +99,26 @@ task "build:updates" do
   sh 'x64\UpdaterTests.exe', "build"
 end
 
-task "build" => %w[build:msbuild build:copy build:installer build:zip build:updates]
+desc "List manual downloads and updater assets without building or changing Git"
+task "release:files" do
+  require "json"
+  index = "mmw-update.json"
+  manifest = JSON.parse(File.binread("build/#{index}"))
+  packages = manifest.fetch("Packages").map { |package| package.fetch("Name") }
+  abort "Unexpected package name" unless packages.all? { |name| name.match?(/\Ammw-update-[a-z0-9]+\.zip\z/) }
+  manual = [portable_zip]
+  installer = "mmw4uc-#{app_version}-setup.exe"
+  manual << installer if File.file?("build/#{installer}")
+  updater = [index] + packages.sort
+  files = (manual + updater).map { |name| "build/#{name}" }
+  files.each { |file| abort "Missing asset: #{file}" unless File.file?(file) }
+  puts "Manual downloads", manual, "In-app updates", updater
+  if (output = ENV["GITHUB_OUTPUT"])
+    File.open(output, "a") { |f| f.puts "assets<<EOF", files, "EOF" }
+  end
+end
+
+task "build" => %w[build:msbuild build:copy build:installer build:zip build:updates release:files]
 
 def translation_entries(path, strict: false)
   entries = {}
@@ -158,21 +183,7 @@ task "update", [:version] do |t, args|
   end
   File.write("./MikuMikuWorld/Version.h", header)
 
-  changelog_path = ".update-changelog"
-  changelog = File.exist?(changelog_path) ? File.read(changelog_path).strip : ""
-
-  commit_message = if changelog.empty?
-    "release: v#{version_raw}"
-  else
-    <<~MSG.strip
-      release: v#{version_raw}
-
-      #{changelog}
-    MSG
-  end
-
-  sh %Q(git commit --allow-empty -am "#{commit_message.gsub('"', '\"')}")
-  sh %Q(git tag -f v#{version_raw})
+  puts "Updated Version.h. Review and commit the change before creating a release tag."
 end
 
 task "action:version" do
@@ -201,7 +212,7 @@ task "action:version" do
 
     prerelease = "false"
     release_body = <<~BODY
-      Download "mmw4uc-#{version_raw}-setup.exe" or "MikuMikuWorld.zip".
+      Download "mmw4uc-#{version_raw}-setup.exe" or "#{portable_zip}".
       The mmw-update-* files and mmw-update.json are for the in-app updater.
 
       Full Changelog: #{prev_tag}..#{tag}

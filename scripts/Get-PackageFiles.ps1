@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Source)
+param([Parameter(Mandatory)][string]$Source, [switch]$ValidateOnly)
 
 # Use one allowlist for updater archives and the installer's removal list.
 $ErrorActionPreference = 'Stop'
@@ -18,5 +18,7 @@ Get-ChildItem -LiteralPath $root -Recurse -File -Force | Sort-Object FullName | 
         '^tools/(ffmpeg\.exe|README\.txt)$' { 'tools'; break }
         default { throw "Unexpected file in update package: $path" }
     }
-    [pscustomobject]@{ FullName = $_.FullName; Relative = $path; GroupName = $group }
+    if (!$ValidateOnly) {
+        [pscustomobject]@{ FullName = $_.FullName; Relative = $path; GroupName = $group }
+    }
 }
