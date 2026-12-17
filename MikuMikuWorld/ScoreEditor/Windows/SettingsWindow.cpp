@@ -88,7 +88,10 @@ namespace MikuMikuWorld
 			if (ImGui::BeginPopup("##custom_color"))
 			{
 				ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {gap, gap});
-				ImGui::TextUnformatted(getString("custom_color"));
+				{
+					Typography::Scope heading(Typography::Role::Emphasis);
+					ImGui::TextUnformatted(getString("custom_color"));
+				}
 				ImGui::Spacing();
 				ImGui::SetNextItemWidth(232 * scale);
 				float rgb[] = {p.userColor.r, p.userColor.g, p.userColor.b};
@@ -173,7 +176,7 @@ namespace MikuMikuWorld
 
 		void drawNumber(P& p, const Setting& item, float width)
 		{
-			const float font = ImGui::GetFontSize();
+			const float scale = Layout::unit();
 			const auto kind = item.control;
 			const bool percent = kind == Control::Percent || kind == Control::Opacity;
 			const bool slider = kind != Control::Multiplier;
@@ -187,9 +190,9 @@ namespace MikuMikuWorld
 			float& target = p.*std::get<float P::*>(item.field);
 			const float factor = percent ? 100.0f : 1.0f;
 			float value = target * factor;
-			const float field = std::min(width, 5.5f * font);
+			const float field = std::min(width, 88 * scale);
 			bool changed = false;
-			if (slider && width > field + 4 * font)
+			if (slider && width > field + 64 * scale)
 			{
 				changed = drawSlider(value, lo, hi, width - field - ImGui::GetStyle().ItemSpacing.x,
 				                     kind == Control::Time ? "%.0f" : format);
@@ -203,13 +206,13 @@ namespace MikuMikuWorld
 		void drawControl(P& p, const Setting& item, float width, bool& backgroundChanged)
 		{
 			const float frame = ImGui::GetFrameHeight();
-			const float font = ImGui::GetFontSize();
+			const float scale = Layout::unit();
 			const float gap = ImGui::GetStyle().ItemSpacing.x;
 			const float x = ImGui::GetCursorPosX();
 			switch (item.control)
 			{
 			case Control::Toggle:
-				ImGui::SetCursorPosX(x + std::max(0.f, width - 1.125f * 1.85f * font));
+				ImGui::SetCursorPosX(x + std::max(0.f, width - 18 * 1.85f * scale));
 				UI::toggleSwitch("##switch", p.*std::get<bool P::*>(item.field));
 				break;
 			case Control::Pixels:
@@ -219,7 +222,7 @@ namespace MikuMikuWorld
 				const bool pixels = item.control == Control::Pixels;
 				const bool height = member == &P::notesHeight;
 				int value = height && p.matchNotesSizeToTimeline ? p.timelineWidth : p.*member;
-				const float field = std::min(width, 5.5f * font);
+				const float field = std::min(width, 88 * scale);
 				ImGui::SetCursorPosX(x + width - field);
 				if (UI::numberField("##number", ImGuiDataType_S32, &value, "%d", pixels ? "px" : "", field))
 				{
@@ -230,8 +233,8 @@ namespace MikuMikuWorld
 				break;
 			}
 			case Control::Language:
-				ImGui::SetCursorPosX(x + std::max(0.f, width - 11.f * font));
-				drawLanguage(p, std::min(width, 11.f * font));
+				ImGui::SetCursorPosX(x + std::max(0.f, width - 198 * scale));
+				drawLanguage(p, std::min(width, 198 * scale));
 				break;
 			case Control::Theme:
 			case Control::Profile:
@@ -308,6 +311,7 @@ namespace MikuMikuWorld
 			if (shift)
 			{
 				ImGui::SameLine();
+				Typography::Scope caption(Typography::Role::Caption);
 				const auto a = ImGui::GetCursorScreenPos();
 				const float y = a.y + (frame - 20 * scale) / 2;
 				const ImVec2 lo{a.x, y}, hi{a.x + ImGui::CalcTextSize("Shift").x + 12 * scale, y + 20 * scale};
@@ -365,8 +369,11 @@ namespace MikuMikuWorld
 			ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {18 * scale, 18 * scale});
 			if (ImGui::BeginPopupModal(popup, nullptr, modalFlags))
 			{
-				ImGui::Text(getString("prefs_reset_prompt"), getString(tabs[static_cast<int>(target)]));
-				ImGui::TextUnformatted(getString("prefs_reset_note"));
+				{
+					Typography::Scope heading(Typography::Role::Section);
+					ImGui::Text(getString("prefs_reset_prompt"), getString(tabs[static_cast<int>(target)]));
+				}
+				ImGui::TextColored(Layout::muted(), "%s", getString("prefs_reset_note"));
 				ImGui::Spacing();
 				if (ImGui::Button(getString("cancel")) ||
 				    (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsWindowAppearing()))
@@ -380,30 +387,6 @@ namespace MikuMikuWorld
 				ImGui::EndPopup();
 			}
 			ImGui::PopStyleVar(2);
-		}
-
-		void drawPendingBadge(const P& draft, float available)
-		{
-			const bool previewing = draft.baseTheme != config.baseTheme || draft.accentColor != config.accentColor ||
-			                        draft.userColor != config.userColor || draft.masterVolume != config.masterVolume ||
-			                        draft.bgmVolume != config.bgmVolume || draft.seVolume != config.seVolume;
-			const float scale = Layout::unit();
-			const auto start = ImGui::GetCursorScreenPos();
-			const float cy = start.y + ImGui::GetFrameHeight() / 2;
-			const auto tint = Layout::tone(IM_COL32(145,70,10,255), IM_COL32(255,198,143,255));
-			const char* label = getString(previewing ? "prefs_previewing" : "prefs_dirty");
-			if (ImGui::CalcTextSize(label).x + 32 * scale > available) label = getString("prefs_dirty");
-			const float width = ImGui::CalcTextSize(label).x + 32 * scale;
-			auto* draw = ImGui::GetWindowDrawList();
-			if (width <= available)
-			{
-				draw->AddRectFilled({start.x, cy - 12 * scale}, {start.x + width, cy + 12 * scale},
-				                    ImGui::GetColorU32(ImLerp(Layout::panel(), tint, 0.12f)), 12 * scale);
-				draw->AddText({start.x + 21 * scale, cy - ImGui::GetFontSize() / 2}, ImGui::GetColorU32(tint), label);
-			}
-			draw->AddCircleFilled({start.x + 11 * scale, cy}, 3 * scale, ImGui::GetColorU32(tint));
-			ImGui::Dummy({std::min(available, width), ImGui::GetFrameHeight()});
-			UI::tooltip(getString(previewing ? "prefs_preview_hint" : "prefs_dirty"));
 		}
 	}
 
@@ -497,7 +480,7 @@ namespace MikuMikuWorld
 
 		auto* viewport = ImGui::GetMainViewport();
 		const auto base = viewport->WorkPos;
-		const float scale = std::max(0.5f, viewport->DpiScale);
+		const float scale = Layout::unit();
 		const float w = std::max(1.f, viewport->WorkSize.x);
 		const float h = std::max(1.f, viewport->WorkSize.y);
 		const ImVec2 minimum{std::min(w, 480 * scale), std::min(h, 355 * scale)};
@@ -565,7 +548,9 @@ namespace MikuMikuWorld
 		auto* draw = ImGui::GetWindowDrawList();
 		draw->AddText({start.x + scale * 4, start.y + 6 * scale}, ImGui::GetColorU32(Layout::muted()),
 		              ICON_FA_SLIDERS_H);
-		Layout::headingText({start.x + 26 * scale, start.y + 6 * scale}, getString("settings"));
+		auto* title = Typography::font(Typography::Role::Title);
+		const ImVec2 titlePos{start.x + 26 * scale, start.y + (frame - title->FontSize) / 2};
+		draw->AddText(title, title->FontSize, titlePos, ImGui::GetColorU32(ImGuiCol_Text), getString("settings"));
 
 		ImGui::SameLine();
 		if (Layout::quietButton(ICON_FA_TIMES, {frame, frame})) requestClose = true;
@@ -573,19 +558,27 @@ namespace MikuMikuWorld
 
 		ImGui::SetCursorPos({margin - 6 * scale, frame + 12 * scale});
 		float total = 0;
-		for (auto key : tabs) total += ImGui::CalcTextSize(getString(key)).x + 26 * scale;
+		float tabWidths[IM_ARRAYSIZE(tabs)]{};
+		auto* emphasis = Typography::font(Typography::Role::Emphasis);
+		for (int i = 0; i < IM_ARRAYSIZE(tabs); ++i)
+		{
+			const auto label = getString(tabs[i]);
+			const float strong = emphasis->CalcTextSizeA(emphasis->FontSize, FLT_MAX, 0, label).x;
+			tabWidths[i] = std::max(strong, ImGui::CalcTextSize(label).x) + 26 * scale;
+			total += tabWidths[i];
+		}
 		const float fit = std::min(1.f, (width - gap * 3) / total);
 		for (int i = 0; i < IM_ARRAYSIZE(tabs); ++i)
 		{
 			const char* label = getString(tabs[i]);
 			if (i) ImGui::SameLine();
-			const float tabWidth = (ImGui::CalcTextSize(label).x + 26 * scale) * fit;
+			const float tabWidth = tabWidths[i] * fit;
 			if (UI::sectionTab(label, page == (Page)i, tabWidth))
 			{
 				page = (Page)i;
 				stopListening();
 			}
-			if (ImGui::CalcTextSize(label).x + gap * 2 > tabWidth) UI::tooltip(label);
+			if (tabWidths[i] - 26 * scale + gap * 2 > tabWidth) UI::tooltip(label);
 		}
 		ImGui::Separator();
 		const float footer = frame + 24 * scale;
@@ -608,8 +601,11 @@ namespace MikuMikuWorld
 		                                 + padding * 2 + gap : ImGui::CalcTextSize(closeText).x + 4 * gap;
 		if (dirty)
 		{
-			ImGui::SetCursorPos({margin, footerY});
-			drawPendingBadge(draft, std::max(0.f, width - actionWidth - gap));
+			const float textWidth = title->CalcTextSizeA(title->FontSize, FLT_MAX, 0, getString("settings")).x;
+			const ImVec2 dot{titlePos.x + textWidth + 10 * scale, start.y + frame / 2};
+			draw->AddCircleFilled(dot, 3 * scale, ImGui::GetColorU32(ImLerp(Layout::accent(), Layout::ink(), 0.25f)));
+			if (!nested && ImGui::IsMouseHoveringRect(titlePos, {dot.x + gap, start.y + frame}))
+				ImGui::SetTooltip("%s", getString("prefs_dirty"));
 		}
 
 		ImGui::SetCursorPos({actual.x - actionWidth - margin, footerY});
@@ -633,7 +629,10 @@ namespace MikuMikuWorld
 		}
 		if (ImGui::BeginPopupModal(confirm, nullptr, modalFlags))
 		{
-			ImGui::TextUnformatted(getString("prefs_confirm"));
+			{
+				Typography::Scope heading(Typography::Role::Section);
+				ImGui::TextUnformatted(getString("prefs_confirm"));
+			}
 			ImGui::Spacing();
 			const bool back = ImGui::Button(getString("prefs_continue")) || (escape && !ImGui::IsWindowAppearing());
 			ImGui::SameLine();

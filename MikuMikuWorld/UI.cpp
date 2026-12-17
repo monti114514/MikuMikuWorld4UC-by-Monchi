@@ -1,4 +1,5 @@
 #include "UI.h"
+#include "Typography.h"
 #include "Utilities.h"
 #include "Colors.h"
 #include "Tempo.h"
@@ -157,7 +158,7 @@ namespace MikuMikuWorld
 
 	bool UI::toggleSwitch(const char* id, bool& value)
 	{
-		const float h = ImGui::GetFontSize() * 1.125f;
+		const float h = 18 * Typography::scale();
 		const float w = h * 1.85f;
 		const float row = ImGui::GetFrameHeight();
 		const auto origin = ImGui::GetCursorScreenPos();
@@ -183,9 +184,10 @@ namespace MikuMikuWorld
 
 	bool UI::sectionTab(const char* label, bool selected, float width)
 	{
+		Typography::Scope face(selected ? Typography::Role::Emphasis : Typography::Role::Body);
 		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0);
 		ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{});
-		const bool clicked = ImGui::Button(label, {width, ImGui::GetFrameHeight() * 1.36f});
+		const bool clicked = ImGui::Button(label, {width, ImGui::GetFrameHeight() + 10 * Typography::scale()});
 		ImGui::PopStyleColor();
 		ImGui::PopStyleVar();
 		if (selected)
@@ -194,15 +196,7 @@ namespace MikuMikuWorld
 			const auto bar = ImLerp(ImGui::GetStyleColorVec4(ImGuiCol_SliderGrab),
 			                        ImGui::GetStyleColorVec4(ImGuiCol_Text), 0.26f);
 			auto* draw = ImGui::GetWindowDrawList();
-			draw->AddRectFilled({a.x, b.y - ImGui::GetFontSize() * 0.2f}, b, ImGui::GetColorU32(bar));
-			const auto size = ImGui::CalcTextSize(label);
-			if (size.x <= width)
-			{
-				const int first = draw->VtxBuffer.Size;
-				draw->AddText({a.x + (width - size.x) / 2, a.y + (b.y - a.y - size.y) / 2},
-				              ImGui::GetColorU32(ImGuiCol_Text, 0.65f), label);
-				for (int i = first; i < draw->VtxBuffer.Size; ++i) draw->VtxBuffer[i].pos.x += 0.65f;
-			}
+			draw->AddRectFilled({a.x, b.y - 3 * Typography::scale()}, b, ImGui::GetColorU32(bar));
 		}
 		return clicked;
 	}
@@ -225,11 +219,13 @@ namespace MikuMikuWorld
 			const float padding = ImGui::GetStyle().FramePadding.x;
 			a.x += padding;
 			b.x -= padding;
-			const float suffix = *unit ? ImGui::CalcTextSize(unit).x + padding * 0.6f : 0;
+			auto* caption = Typography::font(Typography::Role::Caption);
+			const float suffix = *unit ? caption->CalcTextSizeA(caption->FontSize, FLT_MAX, 0, unit).x + padding * 0.6f : 0;
 			if (ImGui::CalcTextSize(text).x + suffix <= b.x - a.x)
 			{
 				ImGui::PushStyleColor(ImGuiCol_Text, ImLerp(ImGui::GetStyleColorVec4(ImGuiCol_Text),
 				                                            ImGui::GetStyleColorVec4(ImGuiCol_FrameBg), 0.20f));
+				Typography::Scope face(Typography::Role::Caption);
 				ImGui::RenderTextClipped(a, b, unit, nullptr, nullptr, {1, 0.5f});
 				ImGui::PopStyleColor();
 				b.x -= suffix;

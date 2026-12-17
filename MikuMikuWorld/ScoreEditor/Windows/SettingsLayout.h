@@ -1,11 +1,12 @@
 #pragma once
 #include "../../UI.h"
+#include "../../Typography.h"
 #include <algorithm>
 
 namespace MikuMikuWorld::Preferences::Layout
 {
 	// A common right edge for values and a separate, permanently reserved action gutter.
-	inline float unit() { return ImGui::GetFontSize() / 16.0f; }
+	inline float unit() { return Typography::scale(); }
 	inline float gutter() { return 36 * unit(); }
 	inline float rowHeight() { return ImGui::GetFrameHeight() + 8 * unit(); }
 
@@ -48,16 +49,6 @@ namespace MikuMikuWorld::Preferences::Layout
 		~Style() { ImGui::PopStyleColor(10); ImGui::PopStyleVar(8); }
 	};
 
-	// Use the same glyph atlas for every language. Add a fractional stroke only for headings.
-	inline void headingText(ImVec2 pos, const char* text)
-	{
-		auto* list = ImGui::GetWindowDrawList();
-		list->AddText(pos, ImGui::GetColorU32(ImGuiCol_Text), text);
-		const int first = list->VtxBuffer.Size;
-		list->AddText(pos, ImGui::GetColorU32(ImGuiCol_Text, 0.82f), text);
-		for (int i = first; i < list->VtxBuffer.Size; ++i) list->VtxBuffer[i].pos.x += 0.8f * unit();
-	}
-
 	inline void section(const char* icon, const char* label, bool first)
 	{
 		const float s = unit();
@@ -68,14 +59,18 @@ namespace MikuMikuWorld::Preferences::Layout
 			ImGui::GetWindowDrawList()->AddLine(p, {p.x + ImGui::GetContentRegionAvail().x, p.y},
 			                                    ImGui::GetColorU32(ImGuiCol_Separator));
 		}
-		const float h = (first ? 32 : 40) * s;
+		auto* heading = Typography::font(Typography::Role::Section);
+		const float h = heading->FontSize + (first ? 14 : 22) * s;
 		const auto p = ImGui::GetCursorScreenPos();
 		const auto clip = ImGui::GetCurrentWindow()->ClipRect;
-		const float y = p.y + h - 24 * s;
-		if (y >= clip.Min.y && y + ImGui::GetFontSize() <= clip.Max.y)
+		const float y = p.y + h - 7 * s - heading->FontSize;
+		if (y >= clip.Min.y && y + heading->FontSize <= clip.Max.y)
 		{
-			ImGui::GetWindowDrawList()->AddText({p.x + 5 * s, y}, ImGui::GetColorU32(muted()), icon);
-			headingText({p.x + 27 * s, y}, label);
+			auto* list = ImGui::GetWindowDrawList();
+			list->AddText({p.x + 5 * s, y + (heading->FontSize - ImGui::GetFontSize()) / 2},
+			              ImGui::GetColorU32(muted()), icon);
+			list->AddText(heading, heading->FontSize, {p.x + 27 * s, y},
+			              ImGui::GetColorU32(ImGuiCol_Text), label);
 		}
 		ImGui::Dummy({0, h});
 	}

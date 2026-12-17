@@ -512,8 +512,6 @@ prefs_custom,Custom…
 prefs_done,Done
 prefs_keys,Shortcuts
 prefs_close_only,Close
-prefs_previewing,Previewing unsaved changes
-prefs_preview_hint,Volume and colors preview immediately
 prefs_reset_prompt,Reset the settings in %s?
 prefs_reset_note,You can cancel before applying the changes.
 prefs_reset_action,Reset to defaults

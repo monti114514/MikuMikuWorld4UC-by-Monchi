@@ -512,8 +512,6 @@ prefs_custom, カスタム…
 prefs_done, 完了
 prefs_keys, キー設定
 prefs_close_only, 閉じる
-prefs_previewing, プレビュー中・未適用
-prefs_preview_hint, 音量と配色は変更中も確認できます
 prefs_reset_prompt, 「%s」の設定を初期値に戻しますか？
 prefs_reset_note, 適用するまではキャンセルで元に戻せます。
 prefs_reset_action, 初期値に戻す
