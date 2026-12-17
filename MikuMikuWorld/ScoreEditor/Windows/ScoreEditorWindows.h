@@ -68,6 +68,8 @@ namespace MikuMikuWorld
 		int listeningAction = -1, listeningSlot = -1;
 		std::string keySearch;
 		const char* keyConflict = nullptr;
+		int conflictAction = -1;
+		bool revealBinding{};
 
 		void updateKeyConfig();
 		void stopListening();

@@ -70,9 +70,13 @@ namespace MikuMikuWorld::Preferences::Layout
 		}
 		const float h = (first ? 32 : 40) * s;
 		const auto p = ImGui::GetCursorScreenPos();
-		ImGui::GetWindowDrawList()->AddText({p.x + 5 * s, p.y + h - 24 * s},
-		                                    ImGui::GetColorU32(muted()), icon);
-		headingText({p.x + 27 * s, p.y + h - 24 * s}, label);
+		const auto clip = ImGui::GetCurrentWindow()->ClipRect;
+		const float y = p.y + h - 24 * s;
+		if (y >= clip.Min.y && y + ImGui::GetFontSize() <= clip.Max.y)
+		{
+			ImGui::GetWindowDrawList()->AddText({p.x + 5 * s, y}, ImGui::GetColorU32(muted()), icon);
+			headingText({p.x + 27 * s, y}, label);
+		}
 		ImGui::Dummy({0, h});
 	}
 

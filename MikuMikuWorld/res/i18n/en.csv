@@ -494,7 +494,8 @@ prefs_confirm,Apply changes to settings?
 prefs_discard,Discard and close
 prefs_continue,Keep editing
 prefs_search,Search actions or shortcuts
-prefs_listening,Press a shortcut (Esc to cancel)
+prefs_press_keys,Press a shortcut
+prefs_stop_listening,Cancel (Esc)
 prefs_conflict,Already used by %s. Choose another shortcut.
 prefs_bind_escape,Assign Esc
 prefs_move_up,Move up
@@ -516,7 +517,6 @@ prefs_preview_hint,Volume and colors preview immediately
 prefs_reset_prompt,Reset the settings in %s?
 prefs_reset_note,You can cancel before applying the changes.
 prefs_reset_action,Reset to defaults
-prefs_key_hint,Select a shortcut to change it
 prefs_transport,Playback and navigation
 prefs_tools,Editing tools
 prefs_other,Other
