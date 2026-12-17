@@ -179,6 +179,11 @@ const char* ToShortcutString(ImGuiKey key, ImGuiModFlags_ mods)
 		strcat(keyInfoNameBuffer, " + ");
 	};
 
+	if (mods & ImGuiModFlags_Super)
+	{
+		strcat(keyInfoNameBuffer, GetImGuiKeyInfo(ImGuiMod_Super).displayName);
+		strcat(keyInfoNameBuffer, " + ");
+	}
 	strcat(keyInfoNameBuffer, GetImGuiKeyInfo(key).displayName);
 	return keyInfoNameBuffer;
 }
@@ -195,6 +200,8 @@ std::string ToSerializedString(const InputBinding& binding)
 	if (binding.keyModifiers & ImGuiModFlags_Alt)
 		string.append(GetImGuiKeyInfo(ImGuiMod_Alt).name).append(" + ");
 
+	if (binding.keyModifiers & ImGuiModFlags_Super)
+		string.append(GetImGuiKeyInfo(ImGuiMod_Super).name).append(" + ");
 	return string.append(GetImGuiKeyInfo((ImGuiKey)binding.keyCode).name);
 }
 
