@@ -171,32 +171,32 @@ DockSpace             ID=0xF442860A Window=0xD8117908 Pos=0,78 Size=1920,954 Spl
 		if (!ImGui_ImplOpenGL3_Init("#version 150"))
 			return Result(ResultStatus::Error, "Failed to initialize ImGui OpenGL implementation.");
 
-		setBaseTheme(BaseTheme::DARK);
-
-		return Result::Ok();
-	}
-
-	void ImGuiManager::setBaseTheme(BaseTheme theme)
-	{
+		// Keep size metrics independent of theme changes after DPI scaling.
 		ImGuiStyle* style = &ImGui::GetStyle();
 		style->FramePadding.x = 4;
 		style->FramePadding.y = 2;
 		style->ItemSpacing.x = 2;
 		style->ItemSpacing.y = 4;
 		style->WindowPadding.x = 6;
-		style->WindowRounding = 4;
+		style->WindowRounding = 8;
 		style->WindowBorderSize = 1;
 		style->FrameBorderSize = 0;
-		style->FrameRounding = 1;
+		style->FrameRounding = 4;
 		style->ScrollbarRounding = 6;
-		style->ChildRounding = 2;
-		style->PopupRounding = 2;
-		style->GrabRounding = 1;
-		style->TabRounding = 1;
+		style->ChildRounding = 5;
+		style->PopupRounding = 6;
+		style->GrabRounding = 4;
+		style->TabRounding = 5;
 		style->ScrollbarSize = 12;
 		style->GrabMinSize = 8;
 
-		ImVec4* colors = style->Colors;
+		setBaseTheme(BaseTheme::DARK);
+		return Result::Ok();
+	}
+
+	void ImGuiManager::setBaseTheme(BaseTheme theme)
+	{
+		ImVec4* colors = ImGui::GetStyle().Colors;
 
 		if (theme == BaseTheme::LIGHT)
 		{
@@ -434,8 +434,10 @@ DockSpace             ID=0xF442860A Window=0xD8117908 Pos=0,78 Size=1920,954 Spl
 		colors[ImGuiCol_SliderGrabActive] = darkColor;
 		colors[ImGuiCol_ButtonActive] = darkColor;
 		colors[ImGuiCol_SeparatorHovered] = lightColor;
-		colors[ImGuiCol_TabHovered] = lightColor;
-		colors[ImGuiCol_TabActive] = color;
+		// Dock tabs and toolbar buttons share the normal foreground in both themes.
+		const auto tab = colors[ImGuiCol_Tab];
+		colors[ImGuiCol_TabHovered] = ImLerp(tab, color, 0.24f);
+		colors[ImGuiCol_TabActive] = ImLerp(tab, color, 0.40f);
 		colors[ImGuiCol_CheckMark] = color;
 		colors[ImGuiCol_PlotHistogram] = color;
 		colors[ImGuiCol_PlotHistogramHovered] = darkColor;

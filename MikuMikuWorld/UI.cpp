@@ -132,6 +132,99 @@ namespace MikuMikuWorld
 		return ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
 	}
 
+	ImVec4 UI::contrastText(ImVec4 background)
+	{
+		auto linear = [](float x) {
+			return x <= 0.04045f ? x / 12.92f : std::pow((x + 0.055f) / 1.055f, 2.4f);
+		};
+		const float luminance = 0.2126f * linear(background.x) + 0.7152f * linear(background.y)
+		                        + 0.0722f * linear(background.z);
+		return luminance > 0.179f ? ImVec4{0, 0, 0, 1} : ImVec4{1, 1, 1, 1};
+	}
+
+	bool UI::primaryButton(const char* label, ImVec2 size)
+	{
+		const auto color = ImGui::GetStyleColorVec4(ImGuiCol_SliderGrab);
+		const auto ink = contrastText(color);
+		ImGui::PushStyleColor(ImGuiCol_Button, color);
+		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImLerp(color, ink, 0.07f));
+		ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImLerp(color, ink, 0.13f));
+		ImGui::PushStyleColor(ImGuiCol_Text, ink);
+		const bool clicked = ImGui::Button(label, size);
+		ImGui::PopStyleColor(4);
+		return clicked;
+	}
+
+	bool UI::toggleSwitch(const char* id, bool& value)
+	{
+		const float h = ImGui::GetFontSize() * 1.35f;
+		const float w = h * 1.85f;
+		const float row = ImGui::GetFrameHeight();
+		const auto origin = ImGui::GetCursorScreenPos();
+		ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{});
+		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4{});
+		ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4{});
+		const bool clicked = ImGui::Button(id, { w, row });
+		ImGui::PopStyleColor(3);
+		if (clicked) value = !value;
+
+		const ImVec2 start(origin.x, origin.y + (row - h) * 0.5f);
+		const ImVec2 end(start.x + w, start.y + h);
+		const auto track = ImGui::GetStyleColorVec4(value ? ImGuiCol_SliderGrab : ImGuiCol_FrameBg);
+		auto* draw = ImGui::GetWindowDrawList();
+		draw->AddRectFilled(start, end, ImGui::GetColorU32(track), h / 2);
+		draw->AddRect(start, end, ImGui::GetColorU32(ImGuiCol_Text, ImGui::IsItemHovered() ? 0.8f : 0.32f), h / 2);
+		draw->AddCircleFilled({ value ? end.x - h / 2 : start.x + h / 2, start.y + h / 2 },
+		                      h * 0.33f, ImGui::GetColorU32(contrastText(track)));
+		return clicked;
+	}
+
+	bool UI::sectionTab(const char* label, bool selected, float width)
+	{
+		ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{});
+		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImGui::GetStyleColorVec4(ImGuiCol_FrameBgHovered));
+		ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImGui::GetStyleColorVec4(ImGuiCol_FrameBgActive));
+		const bool clicked = ImGui::Button(label, { width, ImGui::GetFrameHeight() * 1.3f });
+		ImGui::PopStyleColor(3);
+		if (selected)
+		{
+			const auto a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+			const auto bar = ImLerp(ImGui::GetStyleColorVec4(ImGuiCol_SliderGrab),
+			                        ImGui::GetStyleColorVec4(ImGuiCol_Text), 0.26f);
+			ImGui::GetWindowDrawList()->AddRectFilled({a.x, b.y - ImGui::GetFontSize() * 0.2f},
+			                                        b, ImGui::GetColorU32(bar));
+		}
+		return clicked;
+	}
+
+	// Keep units outside the editable text. Right-align the display without rounding stored values.
+	bool UI::numberField(const char* id, ImGuiDataType type, void* value, const char* format,
+	                     const char* unit, float width)
+	{
+		const bool editing = ImGui::GetActiveID() == ImGui::GetID(id);
+		const float unitWidth = *unit ? ImGui::CalcTextSize(unit).x + ImGui::GetStyle().ItemInnerSpacing.x : 0;
+		ImGui::SetNextItemWidth(std::max(1.0f, width - unitWidth));
+		if (!editing) ImGui::PushStyleColor(ImGuiCol_Text, ImVec4{});
+		const bool changed = ImGui::InputScalar(id, type, value, nullptr, nullptr, format,
+		                                       ImGuiInputTextFlags_AutoSelectAll);
+		if (!editing)
+		{
+			ImGui::PopStyleColor();
+			char text[64];
+			ImGui::DataTypeFormatString(text, sizeof(text), type, value, format);
+			auto a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+			b.x -= ImGui::GetStyle().FramePadding.x;
+			ImGui::RenderTextClipped(a, b, text, nullptr, nullptr, {1.0f, 0.5f});
+			if (ImGui::CalcTextSize(text).x > b.x - a.x) tooltip(text);
+		}
+		if (*unit)
+		{
+			ImGui::SameLine(0, ImGui::GetStyle().ItemInnerSpacing.x);
+			ImGui::TextUnformatted(unit);
+		}
+		return changed;
+	}
+
 	void UI::beginPropertyColumns() { ImGui::Columns(2); }
 
 	void UI::endPropertyColumns() { ImGui::Columns(1); }

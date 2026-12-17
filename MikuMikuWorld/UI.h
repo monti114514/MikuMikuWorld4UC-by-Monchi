@@ -74,6 +74,12 @@ namespace MikuMikuWorld
 		static bool coloredButton(const char* txt, ImVec2 pos, ImVec2 size, ImU32 col,
 		                          bool enabled = true);
 		static bool isAnyPopupOpen();
+		static ImVec4 contrastText(ImVec4 background);
+		static bool primaryButton(const char* label, ImVec2 size = {});
+		static bool toggleSwitch(const char* id, bool& value);
+		static bool sectionTab(const char* label, bool selected, float width);
+		static bool numberField(const char* id, ImGuiDataType type, void* value,
+		                        const char* format, const char* unit, float width);
 		static void beginPropertyColumns();
 		static void endPropertyColumns();
 		static void propertyLabel(const char* label);
