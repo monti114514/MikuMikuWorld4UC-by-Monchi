@@ -244,7 +244,7 @@ namespace MikuMikuWorld
 			else
 			{
 				UI::propertyLabel(getString("beat"));
-				beatChanged = ImGui::InputDouble("##beat", &beat, step, step_fast, "%.3f");
+				beatChanged = ImGui::InputDouble(UI::labelID(getString("beat")), &beat, step, step_fast, "%.3f");
 				ImGui::NextColumn();
 			}
 
@@ -573,135 +573,36 @@ namespace MikuMikuWorld
 					else
 					{
 						auto& hold = context.score.holdNotes.at(holdIndex);
-						auto& holdStart = context.score.notes.at(hold.start.ID);
-
-						int stepIndex = findHoldStep(hold, note.ID);
-
 						UI::beginPropertyColumns();
 
-						bool hasEaseable = false;
-						Note easeableNote;
-						bool hasStepType = false;
-						Note stepTypeNote;
-						bool hasStepLayer = false;
-						Note stepLayerNote;
+						const bool startSelected = context.selectedNotes.count(hold.start.ID) != 0;
+						const bool endSelected = context.selectedNotes.count(hold.end) != 0;
+						std::vector<HoldStep*> selectedSteps;
 						for (auto id : context.selectedNotes)
 						{
-							auto& n = context.score.notes.at(id);
-							if (n.hasEase())
-							{
-								if (!hasEaseable)
-								{
-									easeableNote = n;
-								}
-								hasEaseable = true;
-							}
-							if (context.score.notes.at(id).getType() == NoteType::HoldMid)
-							{
-								if (!hasStepType)
-								{
-									stepTypeNote = n;
-								}
-								hasStepType = true;
-							}
-							if (n.getType() == NoteType::Hold || n.getType() == NoteType::HoldMid)
-							{
-								if (!hasStepLayer)
-								{
-									stepLayerNote = n;
-								}
-								hasStepLayer = true;
-							}
+							if (context.score.notes.at(id).getType() != NoteType::HoldMid) continue;
+							const int index = findHoldStep(hold, id);
+							if (index >= 0) selectedSteps.push_back(&hold.steps.at(index));
 						}
 
-						if (hasEaseable)
-						{
-							int stepIndex = findHoldStep(hold, easeableNote.ID);
-							auto ease = easeableNote.getType() == NoteType::Hold
-							                ? hold.start.ease
-							                : hold.steps.at(stepIndex == -1 ? 0 : stepIndex).ease;
-							if (UI::addSelectProperty(getString("ease_type"), ease, easeTypes,
-							                          arrayLength(easeTypes)))
+						auto editSteps = [&](const char* label, auto field, const char* const* names,
+						                     int count, bool includeStart) {
+							const bool useStart = includeStart && startSelected;
+							if (!useStart && selectedSteps.empty()) return;
+							auto value = useStart ? hold.start.*field : selectedSteps.front()->*field;
+							const bool multiple = std::any_of(selectedSteps.begin(), selectedSteps.end(),
+							    [&](const HoldStep* step) { return step->*field != value; });
+							if (UI::addSelectProperty(getString(label), value, names, count, multiple))
 							{
 								beginChange();
-								for (auto id : context.selectedNotes)
-								{
-									auto& note = context.score.notes.at(id);
-									if (note.hasEase())
-									{
-										if (note.getType() == NoteType::Hold)
-										{
-											hold.start.ease = ease;
-										}
-										else
-										{
-											auto& step = hold.steps.at(findHoldStep(hold, note.ID));
-											step.ease = ease;
-										}
-									}
-								}
+								if (useStart) hold.start.*field = value;
+								for (auto* step : selectedSteps) step->*field = value;
 							}
-						}
+						};
+						editSteps("ease_type", &HoldStep::ease, easeTypes, arrayLength(easeTypes), true);
+						editSteps("step_type", &HoldStep::type, stepTypes, arrayLength(stepTypes), false);
+						editSteps("hold_step_layer", &HoldStep::layer, holdStepLayers, arrayLength(holdStepLayers), true);
 
-						if (hasStepType)
-						{
-							int stepIndex = findHoldStep(hold, stepTypeNote.ID);
-							auto stepType = hold.steps.at(stepIndex).type;
-
-							if (UI::addSelectProperty(getString("step_type"), stepType, stepTypes,
-							                          arrayLength(stepTypes)))
-							{
-								beginChange();
-								for (auto id : context.selectedNotes)
-								{
-									auto& note = context.score.notes.at(id);
-									if (note.getType() == NoteType::HoldMid)
-									{
-										auto& step = hold.steps.at(findHoldStep(hold, note.ID));
-										step.type = stepType;
-									}
-								}
-							}
-						}
-
-						if (hasStepLayer)
-						{
-							HoldStepLayer stepLayer = HoldStepLayer::Top;
-							if (stepLayerNote.getType() == NoteType::Hold)
-							{
-								stepLayer = hold.start.layer;
-							}
-							else
-							{
-								int stepIndex = findHoldStep(hold, stepLayerNote.ID);
-								if (stepIndex != -1)
-								{
-									stepLayer = hold.steps.at(stepIndex).layer;
-								}
-							}
-
-							if (UI::addSelectProperty(getString("hold_step_layer"), stepLayer,
-							                          holdStepLayers, arrayLength(holdStepLayers)))
-							{
-								beginChange();
-								for (auto id : context.selectedNotes)
-								{
-									auto& note = context.score.notes.at(id);
-									if (note.getType() == NoteType::Hold)
-									{
-										hold.start.layer = stepLayer;
-									}
-									else if (note.getType() == NoteType::HoldMid)
-									{
-										int localStepIndex = findHoldStep(hold, note.ID);
-										if (localStepIndex != -1)
-										{
-											hold.steps.at(localStepIndex).layer = stepLayer;
-										}
-									}
-								}
-							}
-						}
 
 						if (isGuide)
 						{
@@ -720,25 +621,18 @@ namespace MikuMikuWorld
 						}
 						else
 						{
-							auto holdType =
-							    note.getType() == NoteType::Hold ? hold.startType : hold.endType;
-							if (UI::addSelectProperty(getString("hold_type"), holdType, holdTypes,
-							                          2))
+							if (startSelected || endSelected)
 							{
-								beginChange();
-								for (auto id : context.selectedNotes)
+								auto holdType = startSelected ? hold.startType : hold.endType;
+								const bool mixedType = startSelected && endSelected && hold.startType != hold.endType;
+								if (UI::addSelectProperty(getString("hold_type"), holdType, holdTypes, 2, mixedType))
 								{
-									auto& note = context.score.notes.at(id);
-									if (note.getType() == NoteType::Hold)
-									{
-										hold.startType = holdType;
-									}
-									else
-									{
-										hold.endType = holdType;
-									}
+									beginChange();
+									if (startSelected) hold.startType = holdType;
+									if (endSelected) hold.endType = holdType;
 								}
 							}
+
 
 							bool dummy = hold.dummy;
 							if (UI::addCheckboxProperty(getString("hold_dummy"), dummy))
