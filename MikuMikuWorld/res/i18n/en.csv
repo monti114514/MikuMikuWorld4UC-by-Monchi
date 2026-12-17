@@ -486,11 +486,9 @@ prefs_tick,Show ticks in properties and the status bar
 prefs_show_background,Show background in timeline and preview
 prefs_preview_brightness,Preview background brightness
 prefs_alpha,Opacity
-prefs_edit_pins,Edit pins
-prefs_pins_done,Done pinning
 prefs_dirty,Pending changes
 prefs_close,Close (Esc)
-prefs_reset_tab,Reset this tab
+prefs_reset_section,Restore defaults by tab
 prefs_apply,Apply and close
 prefs_confirm,Apply changes to settings?
 prefs_discard,Discard and close

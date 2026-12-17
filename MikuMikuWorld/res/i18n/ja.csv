@@ -486,11 +486,9 @@ prefs_tick, プロパティと下部の時刻欄に Tick を表示
 prefs_show_background, 背景を表示 (タイムライン・プレビュー共通)
 prefs_preview_brightness, プレビュー背景の明るさ
 prefs_alpha, 不透明度
-prefs_edit_pins, ピンを編集
-prefs_pins_done, ピン編集を終了
 prefs_dirty, 未適用の変更あり
 prefs_close, 閉じる (Esc)
-prefs_reset_tab, このタブを初期化
+prefs_reset_section, タブごとに初期化
 prefs_apply, 適用して閉じる
 prefs_confirm, 設定の変更を適用しますか？
 prefs_discard, 破棄して閉じる
