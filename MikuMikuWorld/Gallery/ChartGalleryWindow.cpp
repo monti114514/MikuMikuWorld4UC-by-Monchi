@@ -1,4 +1,5 @@
 #include "ChartGalleryWindow.h"
+#include "../Typography.h"
 #include "../Application.h"
 #include "../File.h"
 #include "../UI.h"
@@ -48,7 +49,7 @@ namespace MikuMikuWorld
 			if (openDeletePopup) { ImGui::OpenPopup(MODAL_TITLE("gallery_delete_file")); openDeletePopup = false; }
 			
 			if (ImGui::BeginTable("GalleryLayout", 2, ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV)) {
-				const float scale = ImGui::GetTextLineHeight() / 16.0f;
+				const float scale = Typography::scale();
 				const float buttonWidth = ImGui::CalcTextSize(getString("gallery_create_new_chart")).x + 112 * scale;
 				const float returnWidth = ImGui::CalcTextSize(getString("gallery_return_to_editor")).x + 76 * scale;
 				const float sidebarWidth = std::max({ 200 * scale, buttonWidth, returnWidth });

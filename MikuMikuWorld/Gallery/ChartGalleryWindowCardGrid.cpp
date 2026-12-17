@@ -1,4 +1,5 @@
 #include "ChartGalleryWindow.h"
+#include "../Typography.h"
 #include "../IconsFontAwesome5.h"
 #include "../Localization.h"
 #include <algorithm>
@@ -13,7 +14,7 @@ namespace MikuMikuWorld
 		}
 
 		const float line = ImGui::GetTextLineHeight();
-		const float scale = line / 16.0f;
+		const float scale = Typography::scale();
 		const float rowHeight = line + 2 * scale;
 		const float padding = 8 * scale;
 		const float spacing = 20 * scale;

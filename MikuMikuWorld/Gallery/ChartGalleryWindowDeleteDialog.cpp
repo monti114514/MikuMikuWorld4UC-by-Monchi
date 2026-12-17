@@ -1,4 +1,5 @@
 #include "ChartGalleryWindow.h"
+#include "../Typography.h"
 #include "../IO.h"
 #include "../IconsFontAwesome5.h"
 #include "../Localization.h"
@@ -31,11 +32,10 @@ namespace MikuMikuWorld
 
 		ImGui::BeginGroup();
 		if (appIcon) {
-			ImGui::Image((void*)(intptr_t)appIcon->getID(), ImVec2(48.0f, 48.0f));
+			ImGui::Image((void*)(intptr_t)appIcon->getID(), ImVec2(48.0f, 48.0f) * Typography::scale());
 		} else {
-			ImGui::SetWindowFontScale(3.0f);
+			Typography::Scope icon(Typography::Role::FileIcon);
 			ImGui::TextColored(ImVec4(0.6f, 0.6f, 0.6f, 1.0f), ICON_FA_FILE);
-			ImGui::SetWindowFontScale(1.0f);
 		}
 		ImGui::EndGroup();
 
@@ -43,7 +43,10 @@ namespace MikuMikuWorld
 
 		ImGui::BeginGroup();
 		const bool editing = IO::File::sameFile(itemToDelete, workingFile);
-		ImGui::Text("%s", getString(editing ? "gallery_delete_open" : "gallery_delete_confirm"));
+		{
+			Typography::Scope heading(Typography::Role::Section);
+			ImGui::TextUnformatted(getString(editing ? "gallery_delete_open" : "gallery_delete_confirm"));
+		}
 		ImGui::Dummy(ImVec2(0.0f, 10.0f)); 
 
 		ImGui::Text("%s", filename.c_str());

@@ -1,4 +1,5 @@
 #include "ChartGalleryWindow.h"
+#include "../Typography.h"
 #include <algorithm>
 #include "../IconsFontAwesome5.h"
 #include "../Localization.h"
@@ -8,7 +9,7 @@ namespace MikuMikuWorld
 {
 	void ChartGalleryWindow::drawSidebar()
 	{
-		const float scale = ImGui::GetTextLineHeight() / 16.0f;
+		const float scale = Typography::scale();
 		const float rowHeight = std::max(30 * scale, ImGui::GetFrameHeight());
 		if (ImGui::BeginChild("SidebarChild", ImVec2(0, 0), false)) {
 			ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 8);

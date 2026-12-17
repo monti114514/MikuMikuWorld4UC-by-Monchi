@@ -1,4 +1,5 @@
 #include "ChartGalleryWindow.h"
+#include "../Typography.h"
 #include "../IconsFontAwesome5.h"
 #include "../Localization.h"
 #include "../Score/Serialization/ScoreSerializer.h"
@@ -25,7 +26,7 @@ void ChartGalleryWindow::drawMainContent()
 	if (ImGui::BeginChild("MainContentChild", ImVec2(0, 0), false, ImGuiWindowFlags_AlwaysUseWindowPadding | ImGuiWindowFlags_HorizontalScrollbar)) {
 		pollFolderDialog();
 
-		const float scale = ImGui::GetTextLineHeight() / 16.0f;
+		const float scale = Typography::scale();
 		const float spacing = ImGui::GetStyle().ItemSpacing.x;
 		const float rightEdge = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
 		auto continueRow = [&](float width) {
@@ -44,7 +45,10 @@ void ChartGalleryWindow::drawMainContent()
 			if (hasMore) recentToDraw.resize(4);
 
 			ImGui::Spacing(); 
-			ImGui::Text("%s", getString("gallery_recent_charts"));
+			{
+				Typography::Scope section(Typography::Role::Section);
+				ImGui::TextUnformatted(getString("gallery_recent_charts"));
+			}
 			ImGui::Separator();
 			ImGui::Spacing();
 
@@ -75,7 +79,10 @@ void ChartGalleryWindow::drawMainContent()
 		if (activeTab == 0)
 		{
 			ImGui::Dummy(ImVec2(0.0f, 20.0f));
-			ImGui::Text("%s", getString("gallery_all_charts"));
+			{
+				Typography::Scope section(Typography::Role::Section);
+				ImGui::TextUnformatted(getString("gallery_all_charts"));
+			}
 			ImGui::Separator();
 			ImGui::Spacing();
 
