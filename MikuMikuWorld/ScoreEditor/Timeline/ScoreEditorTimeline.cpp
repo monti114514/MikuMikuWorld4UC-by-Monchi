@@ -1,4 +1,5 @@
 #include "ScoreEditorTimeline.h"
+#include "../../Typography.h"
 #include "../EditorCommand.h"
 #include "../../Application.h"
 #include "../../ApplicationConfiguration.h"
@@ -647,6 +648,8 @@ namespace MikuMikuWorld
 		ticksPerMeasure = beatsPerMeasure(context.score.timeSignatures[tsIndex]) * TICKS_PER_BEAT;
 
 		// Overdraw one measure to make sure the measure string is always visible
+		auto* numberFont = Typography::font(Typography::Role::Title);
+		const float margin = MEASURE_WIDTH * Typography::scale();
 		for (int tick = firstTick; tick < lastTick + ticksPerMeasure; tick += ticksPerMeasure)
 		{
 			if (context.score.timeSignatures.find(measure) != context.score.timeSignatures.end())
@@ -657,13 +660,16 @@ namespace MikuMikuWorld
 			}
 
 			std::string measureStr = std::to_string(measure);
-			const float txtPos =
-			    exX1 - MEASURE_WIDTH - (ImGui::CalcTextSize(measureStr.c_str()).x * 0.5f);
+			const auto size = numberFont->CalcTextSizeA(numberFont->FontSize, FLT_MAX, 0, measureStr.c_str());
+			const float pad = 3 * Typography::scale();
+			const float txtPos = exX1 - std::max(margin + size.x / 2, size.x + 2 * pad);
 			const int y = position.y - tickToPosition(tick) + visualOffset;
 
-			drawList->AddLine(ImVec2(exX1 - MEASURE_WIDTH, y), ImVec2(exX2 + MEASURE_WIDTH, y),
+			drawList->AddLine(ImVec2(exX1 - margin, y), ImVec2(exX2 + margin, y),
 			                  measureColor, primaryLineThickness);
-			drawShadedText(drawList, ImVec2(txtPos, y), 26, measureTxtColor, measureStr.c_str());
+			drawList->AddRectFilled({txtPos - pad, float(y)}, {txtPos + size.x + pad, y + size.y},
+			                        IM_COL32(16, 16, 20, 150), pad);
+			drawList->AddText(numberFont, numberFont->FontSize, {txtPos, float(y)}, measureTxtColor, measureStr.c_str());
 
 			++measure;
 		}
@@ -788,11 +794,11 @@ namespace MikuMikuWorld
 			iconPos.y += visualOffset;
 			if (io.KeyCtrl)
 			{
-				drawList->AddText(ImGui::GetFont(), 12, iconPos, 0xdddddddd, ICON_FA_PLUS_CIRCLE);
+				drawList->AddText(iconPos, 0xdddddddd, ICON_FA_PLUS_CIRCLE);
 			}
 			else if (io.KeyAlt)
 			{
-				drawList->AddText(ImGui::GetFont(), 12, iconPos, 0xdddddddd, ICON_FA_MINUS_CIRCLE);
+				drawList->AddText(iconPos, 0xdddddddd, ICON_FA_MINUS_CIRCLE);
 			}
 		}
 

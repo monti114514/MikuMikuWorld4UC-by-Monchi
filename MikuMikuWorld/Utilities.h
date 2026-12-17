@@ -150,7 +150,4 @@ namespace MikuMikuWorld
 
 		return -1;
 	}
-
-	void drawShadedText(ImDrawList* drawList, ImVec2 textPos, float fontSize, ImU32 fontColor,
-	                    const char* text);
 }
