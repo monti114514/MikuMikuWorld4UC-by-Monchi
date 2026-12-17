@@ -157,15 +157,17 @@ namespace MikuMikuWorld
 
 	bool UI::toggleSwitch(const char* id, bool& value)
 	{
-		const float h = ImGui::GetFontSize() * 1.35f;
+		const float h = ImGui::GetFontSize() * 1.125f;
 		const float w = h * 1.85f;
 		const float row = ImGui::GetFrameHeight();
 		const auto origin = ImGui::GetCursorScreenPos();
+		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0);
 		ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{});
 		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4{});
 		ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4{});
 		const bool clicked = ImGui::Button(id, { w, row });
 		ImGui::PopStyleColor(3);
+		ImGui::PopStyleVar();
 		if (clicked) value = !value;
 
 		const ImVec2 start(origin.x, origin.y + (row - h) * 0.5f);
@@ -181,29 +183,36 @@ namespace MikuMikuWorld
 
 	bool UI::sectionTab(const char* label, bool selected, float width)
 	{
+		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0);
 		ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{});
-		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImGui::GetStyleColorVec4(ImGuiCol_FrameBgHovered));
-		ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImGui::GetStyleColorVec4(ImGuiCol_FrameBgActive));
-		const bool clicked = ImGui::Button(label, { width, ImGui::GetFrameHeight() * 1.3f });
-		ImGui::PopStyleColor(3);
+		const bool clicked = ImGui::Button(label, {width, ImGui::GetFrameHeight() * 1.36f});
+		ImGui::PopStyleColor();
+		ImGui::PopStyleVar();
 		if (selected)
 		{
 			const auto a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
 			const auto bar = ImLerp(ImGui::GetStyleColorVec4(ImGuiCol_SliderGrab),
 			                        ImGui::GetStyleColorVec4(ImGuiCol_Text), 0.26f);
-			ImGui::GetWindowDrawList()->AddRectFilled({a.x, b.y - ImGui::GetFontSize() * 0.2f},
-			                                        b, ImGui::GetColorU32(bar));
+			auto* draw = ImGui::GetWindowDrawList();
+			draw->AddRectFilled({a.x, b.y - ImGui::GetFontSize() * 0.2f}, b, ImGui::GetColorU32(bar));
+			const auto size = ImGui::CalcTextSize(label);
+			if (size.x <= width)
+			{
+				const int first = draw->VtxBuffer.Size;
+				draw->AddText({a.x + (width - size.x) / 2, a.y + (b.y - a.y - size.y) / 2},
+				              ImGui::GetColorU32(ImGuiCol_Text, 0.65f), label);
+				for (int i = first; i < draw->VtxBuffer.Size; ++i) draw->VtxBuffer[i].pos.x += 0.65f;
+			}
 		}
 		return clicked;
 	}
 
-	// Keep units outside the editable text. Right-align the display without rounding stored values.
+	// Keep the unit inside the field's outline but outside the editable text.
 	bool UI::numberField(const char* id, ImGuiDataType type, void* value, const char* format,
 	                     const char* unit, float width)
 	{
 		const bool editing = ImGui::GetActiveID() == ImGui::GetID(id);
-		const float unitWidth = *unit ? ImGui::CalcTextSize(unit).x + ImGui::GetStyle().ItemInnerSpacing.x : 0;
-		ImGui::SetNextItemWidth(std::max(1.0f, width - unitWidth));
+		ImGui::SetNextItemWidth(width);
 		if (!editing) ImGui::PushStyleColor(ImGuiCol_Text, ImVec4{});
 		const bool changed = ImGui::InputScalar(id, type, value, nullptr, nullptr, format,
 		                                       ImGuiInputTextFlags_AutoSelectAll);
@@ -213,14 +222,20 @@ namespace MikuMikuWorld
 			char text[64];
 			ImGui::DataTypeFormatString(text, sizeof(text), type, value, format);
 			auto a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
-			b.x -= ImGui::GetStyle().FramePadding.x;
-			ImGui::RenderTextClipped(a, b, text, nullptr, nullptr, {1.0f, 0.5f});
-			if (ImGui::CalcTextSize(text).x > b.x - a.x) tooltip(text);
-		}
-		if (*unit)
-		{
-			ImGui::SameLine(0, ImGui::GetStyle().ItemInnerSpacing.x);
-			ImGui::TextUnformatted(unit);
+			const float padding = ImGui::GetStyle().FramePadding.x;
+			a.x += padding;
+			b.x -= padding;
+			const float suffix = *unit ? ImGui::CalcTextSize(unit).x + padding * 0.6f : 0;
+			if (ImGui::CalcTextSize(text).x + suffix <= b.x - a.x)
+			{
+				ImGui::PushStyleColor(ImGuiCol_Text, ImLerp(ImGui::GetStyleColorVec4(ImGuiCol_Text),
+				                                            ImGui::GetStyleColorVec4(ImGuiCol_FrameBg), 0.20f));
+				ImGui::RenderTextClipped(a, b, unit, nullptr, nullptr, {1, 0.5f});
+				ImGui::PopStyleColor();
+				b.x -= suffix;
+			}
+			else tooltip(text);
+			ImGui::RenderTextClipped(a, b, text, nullptr, nullptr, {1, 0.5f});
 		}
 		return changed;
 	}

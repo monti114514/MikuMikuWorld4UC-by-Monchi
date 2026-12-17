@@ -504,3 +504,25 @@ prefs_move_down, 優先順位を下げる
 prefs_add_key, ショートカットを追加
 prefs_reset_key, この操作のキーを初期化
 prefs_no_results, 一致する操作がありません。
+prefs_environment, 環境
+prefs_language, 表示言語
+prefs_autosave_toggle, 自動で保存する
+prefs_interval, 保存間隔 (分)
+prefs_files, 残すファイル数
+prefs_custom, カスタム…
+prefs_done, 完了
+prefs_keys, キー設定
+prefs_close_only, 閉じる
+prefs_previewing, プレビュー中・未適用
+prefs_preview_hint, 音量と配色は変更中も確認できます
+prefs_reset_prompt, 「%s」の設定を初期値に戻しますか？
+prefs_reset_note, 適用するまではキャンセルで元に戻せます。
+prefs_reset_action, 初期値に戻す
+prefs_key_hint, キーを選択して割り当てを変更
+prefs_transport, 再生・移動
+prefs_tools, 編集ツール
+prefs_other, その他
+prefs_waiting, 入力待ち…
+prefs_unbound, 未設定
+prefs_key_options, 割り当ての追加・並べ替え・削除
+prefs_rebind, 割り当てを変更

@@ -1,4 +1,5 @@
 #include "ScoreEditorWindows.h"
+#include "SettingsLayout.h"
 #include "../../Application.h"
 #include "../../Audio/Sound.h"
 #include "../../File.h"
@@ -40,35 +41,130 @@ namespace MikuMikuWorld
 
 		void drawColors(P& p)
 		{
+			const float scale = Layout::unit();
+			const float gap = 6 * scale;
+			const float available = ImGui::GetContentRegionAvail().x - Layout::gutter();
+			const auto label = getString("accent_color");
+			const int samples = static_cast<int>(UI::accentColors.size()) - 1;
+			const auto custom = getString("prefs_custom");
+			const float customWidth = ImGui::CalcTextSize(custom).x + 36 * scale;
+			const float side = std::clamp((available - customWidth - 150 * scale) / samples - gap,
+			                              18 * scale, 24 * scale);
+			const float paletteWidth = samples * (side + gap) + customWidth;
+			const bool wrap = paletteWidth + ImGui::CalcTextSize(label).x + 24 * scale > available;
+			const float offset = wrap ? Layout::rowHeight() : 0;
+			Layout::Row row(Layout::rowHeight() + offset);
+			row.at(6 * scale);
 			ImGui::AlignTextToFramePadding();
-			ImGui::TextUnformatted(getString("accent_color"));
-			const float side = ImGui::GetFrameHeight();
-			const float gap = ImGui::GetStyle().ItemSpacing.x;
-			const float start = ImGui::GetCursorPosX();
-			const float width = ImGui::GetContentRegionAvail().x;
-			for (int i = 0; i < (int)UI::accentColors.size(); ++i)
+			ImGui::TextUnformatted(label);
+			const float x = std::max(0.f, available - paletteWidth);
+			for (int i = 1; i <= samples; ++i)
 			{
-				if (i && ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x + gap + side < start + width)
-					ImGui::SameLine();
-				const auto color = i == 0 ? p.userColor.toImVec4() : UI::accentColors[i];
+				row.at(x + (i - 1) * (side + gap), offset + (ImGui::GetFrameHeight() - side) / 2);
+				const auto color = UI::accentColors[i];
 				ImGui::PushID(i);
 				if (ImGui::ColorButton("##sample", color, ImGuiColorEditFlags_NoDragDrop, {side, side}))
 					p.accentColor = i;
 				if (p.accentColor == i)
 				{
 					const auto pos = ImGui::GetItemRectMin();
-					ImGui::RenderCheckMark(ImGui::GetWindowDrawList(), {pos.x + side * 0.2f, pos.y + side * 0.2f},
-					                       ImGui::GetColorU32(UI::contrastText(color)), side * 0.60f);
+					ImGui::RenderCheckMark(ImGui::GetWindowDrawList(), {pos.x + side * 0.18f, pos.y + side * 0.18f},
+					                       ImGui::GetColorU32(UI::contrastText(color)), side * 0.64f);
 				}
 				ImGui::PopID();
 			}
-			float rgb[] = {p.userColor.r, p.userColor.g, p.userColor.b};
-			ImGui::SetNextItemWidth(width * 0.58f);
-			if (ImGui::ColorEdit3(getString("custom_color"), rgb, ImGuiColorEditFlags_NoAlpha))
+
+			row.at(available - customWidth, offset);
+			const bool selected = p.accentColor == 0;
+			const auto caption = std::string(selected ? ICON_FA_CHECK " " : ICON_FA_PALETTE " ") + custom;
+			if (selected) ImGui::PushStyleColor(ImGuiCol_Border, Layout::accent());
+			if (ImGui::Button(caption.c_str(), {customWidth, 0}))
+				ImGui::OpenPopup("##custom_color");
+			if (selected) ImGui::PopStyleColor();
+			if (ImGui::BeginPopup("##custom_color"))
 			{
-				p.userColor = Color(rgb[0], rgb[1], rgb[2]);
-				p.accentColor = 0;
+				ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {gap, gap});
+				ImGui::TextUnformatted(getString("custom_color"));
+				ImGui::Spacing();
+				ImGui::SetNextItemWidth(232 * scale);
+				float rgb[] = {p.userColor.r, p.userColor.g, p.userColor.b};
+				if (ImGui::ColorPicker3("##rgb", rgb, ImGuiColorEditFlags_NoSidePreview |
+				        ImGuiColorEditFlags_DisplayRGB | ImGuiColorEditFlags_DisplayHex))
+				{
+					p.userColor = Color(rgb[0], rgb[1], rgb[2]);
+					p.accentColor = 0;
+				}
+				if (ImGui::Button(getString("prefs_done"), {-1, 0}))
+				{
+					p.accentColor = 0;
+					ImGui::CloseCurrentPopup();
+				}
+				ImGui::PopStyleVar();
+				ImGui::EndPopup();
 			}
+			row.finish();
+		}
+
+		void drawChoices(P& p, bool theme, float width)
+		{
+			const float gap = ImGui::GetStyle().ItemSpacing.x;
+			const int count = theme ? (int)BaseTheme::BASE_THEME_MAX : (int)Audio::soundEffectsProfileCount;
+			auto label = [&](int index) {
+				return theme ? getString(baseThemes[index]) : Audio::soundEffectsProfileNames[index];
+			};
+			float longest = 0;
+			for (int i = 0; i < count; ++i)
+				longest = std::max(longest, ImGui::CalcTextSize(label(i)).x);
+			const float button = std::min(longest + 40 * Layout::unit(), (width - (count - 1) * gap) / count);
+			const float start = ImGui::GetCursorPosX() + width - count * button - (count - 1) * gap;
+			for (int i = 0; i < count; ++i)
+			{
+				if (i) ImGui::SameLine();
+				else ImGui::SetCursorPosX(start);
+				const bool selected = (theme ? (int)p.baseTheme : p.seProfileIndex) == i;
+				ImGui::PushID(i);
+				if (selected)
+				{
+					ImGui::PushStyleColor(ImGuiCol_Border, ImLerp(Layout::accent(), Layout::ink(), 0.22f));
+					ImGui::PushStyleColor(ImGuiCol_Button, ImLerp(Layout::body(), Layout::accent(), 0.15f));
+				}
+				const bool tick = selected && ImGui::CalcTextSize(label(i)).x + 32 * Layout::unit() <= button;
+				const auto caption = std::string(tick ? ICON_FA_CHECK " " : "") + label(i);
+				if (ImGui::Button(caption.c_str(), {button, 0}))
+				{
+					if (theme) p.baseTheme = (BaseTheme)i;
+					else p.seProfileIndex = i;
+				}
+				if (selected) ImGui::PopStyleColor(2);
+				UI::tooltip(label(i));
+				ImGui::PopID();
+			}
+		}
+
+		// The standard slider still handles dragging, keyboard stepping and focus.
+		bool drawSlider(float& value, float lo, float hi, float width, const char* format)
+		{
+			ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0);
+			for (auto col : {ImGuiCol_FrameBg, ImGuiCol_FrameBgHovered, ImGuiCol_FrameBgActive,
+			                 ImGuiCol_SliderGrab, ImGuiCol_SliderGrabActive, ImGuiCol_Text})
+				ImGui::PushStyleColor(col, ImVec4{});
+			ImGui::SetNextItemWidth(width);
+			const bool edited = ImGui::SliderFloat("##bar", &value, lo, hi, format,
+			                                      ImGuiSliderFlags_NoInput | ImGuiSliderFlags_AlwaysClamp);
+			ImGui::PopStyleColor(6);
+			ImGui::PopStyleVar();
+
+			const auto a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+			const float scale = Layout::unit();
+			const float y = std::floor((a.y + b.y) / 2);
+			const float x0 = a.x + 7 * scale, x1 = b.x - 7 * scale;
+			const float x = ImLerp(x0, x1, std::clamp((value - lo) / (hi - lo), 0.f, 1.f));
+			auto* draw = ImGui::GetWindowDrawList();
+			const auto color = ImGui::GetColorU32(Layout::accent());
+			draw->AddLine({x0,y}, {x1,y}, ImGui::GetColorU32(ImGuiCol_Text, 0.26f), 4 * scale);
+			draw->AddLine({x0,y}, {x,y}, color, 4 * scale);
+			draw->AddCircleFilled({x,y}, (ImGui::IsItemActive() || ImGui::IsItemHovered() ? 8 : 7) * scale, color);
+			return edited;
 		}
 
 		void drawNumber(P& p, const Setting& item, float width)
@@ -87,17 +183,12 @@ namespace MikuMikuWorld
 			float& target = p.*std::get<float P::*>(item.field);
 			const float factor = percent ? 100.0f : 1.0f;
 			float value = target * factor;
-			const float field = std::min(width, 6.0f * font);
+			const float field = std::min(width, 5.5f * font);
 			bool changed = false;
 			if (slider && width > field + 4 * font)
 			{
-				ImGui::SetNextItemWidth(width - field - ImGui::GetStyle().ItemSpacing.x);
-				changed = ImGui::SliderFloat("##bar", &value, lo, hi, "", ImGuiSliderFlags_AlwaysClamp);
-				if (changed)
-				{
-					const float scale = kind == Control::Speed ? 100.f : kind == Control::Limit ? 10.f : 1.f;
-					value = std::round(value * scale) / scale;
-				}
+				changed = drawSlider(value, lo, hi, width - field - ImGui::GetStyle().ItemSpacing.x,
+				                     kind == Control::Time ? "%.0f" : format);
 				ImGui::SameLine();
 			}
 			else ImGui::SetCursorPosX(ImGui::GetCursorPosX() + width - field);
@@ -114,7 +205,7 @@ namespace MikuMikuWorld
 			switch (item.control)
 			{
 			case Control::Toggle:
-				ImGui::SetCursorPosX(x + std::max(0.f, width - 2.5f * font));
+				ImGui::SetCursorPosX(x + std::max(0.f, width - 1.125f * 1.85f * font));
 				UI::toggleSwitch("##switch", p.*std::get<bool P::*>(item.field));
 				break;
 			case Control::Pixels:
@@ -124,7 +215,7 @@ namespace MikuMikuWorld
 				const bool pixels = item.control == Control::Pixels;
 				const bool height = member == &P::notesHeight;
 				int value = height && p.matchNotesSizeToTimeline ? p.timelineWidth : p.*member;
-				const float field = std::min(width, (pixels ? 6.f : 8.f) * font);
+				const float field = std::min(width, 5.5f * font);
 				ImGui::SetCursorPosX(x + width - field);
 				if (UI::numberField("##number", ImGuiDataType_S32, &value, "%d", pixels ? "px" : "", field))
 				{
@@ -135,28 +226,13 @@ namespace MikuMikuWorld
 				break;
 			}
 			case Control::Language:
-				drawLanguage(p, width);
+				ImGui::SetCursorPosX(x + std::max(0.f, width - 11.f * font));
+				drawLanguage(p, std::min(width, 11.f * font));
 				break;
 			case Control::Theme:
 			case Control::Profile:
-			{
-				const bool theme = item.control == Control::Theme;
-				const int count = theme ? (int)BaseTheme::BASE_THEME_MAX : (int)Audio::soundEffectsProfileCount;
-				for (int i = 0; i < count; ++i)
-				{
-					const auto text = theme ? getString(baseThemes[i]) : Audio::soundEffectsProfileNames[i];
-					if (i && ImGui::GetItemRectMax().x + gap + frame + ImGui::CalcTextSize(text).x <
-					             ImGui::GetWindowPos().x + x + width)
-						ImGui::SameLine();
-					else ImGui::SetCursorPosX(x);
-					if (ImGui::RadioButton(text, (theme ? (int)p.baseTheme : p.seProfileIndex) == i))
-					{
-						if (theme) p.baseTheme = (BaseTheme)i;
-						else p.seProfileIndex = i;
-					}
-				}
+				drawChoices(p, item.control == Control::Theme, width);
 				break;
-			}
 			case Control::File:
 			{
 				ImGui::SetNextItemWidth(std::max(1.f, width - frame - gap));
@@ -184,65 +260,78 @@ namespace MikuMikuWorld
 
 		void drawRow(P& p, const Setting& item, bool quick, bool editPins, bool& backgroundChanged)
 		{
-			const float font = ImGui::GetFontSize();
+			const float scale = Layout::unit();
 			const float frame = ImGui::GetFrameHeight();
 			const float width = ImGui::GetContentRegionAvail().x;
-			const float gap = ImGui::GetStyle().ItemSpacing.x;
-			const float left = ImGui::GetCursorPosX();
-			const float end = left + width;
-			const float controlsEnd = end - (quick ? 0 : frame + gap);
-			const bool stack = width < font * (quick ? 17.f : 27.f) ||
-			    (quick && (item.control == Control::Profile || item.control == Control::Theme) && width < font * 26);
-			const float split = stack ? left : left + width * (quick ? 0.49f : 0.52f);
-			const float indent = item.dependency && !quick ? font * 1.4f : 0;
-			const ImVec2 start = ImGui::GetCursorScreenPos();
-			const bool enabled = item.enabled(p);
-
+			const float indent = item.dependency && !quick ? 24 * scale : 6 * scale;
+			const float right = width - (quick ? 0 : Layout::gutter());
+			const float controlWidth = std::min(272 * scale, right * (quick ? 0.52f : 0.445f));
+			const bool shift = !quick && item.field == Field{&P::scrollSpeedShift};
+			const char* key = item.label;
+			if (shift) key = "scroll_speed_normal";
+			if (quick && item.control == Control::Limit) key = "hispeed_graph_limit";
+			if (quick && item.control == Control::Percent && item.dependency == &P::drawHiSpeedAutomation)
+				key = "hispeed_graph_bg_opacity";
+			if (quick && item.control == Control::Count)
+				key = item.field == Field{&P::autoSaveInterval} ? "auto_save_interval" : "auto_save_count";
+			const auto label = getString(key);
+			const float labelWidth = ImGui::CalcTextSize(label).x + (shift ? 54 * scale : 0);
+			const bool simple = item.control == Control::Toggle || item.control == Control::Count ||
+			                    item.control == Control::Pixels || item.control == Control::Multiplier;
+			const float needed = simple ? (item.control == Control::Toggle ? 38 : 88) * scale : controlWidth;
+			const bool stack = labelWidth + indent + needed + 12 * scale > right ||
+			                   (!simple && controlWidth < 168 * scale);
+			const float field = stack ? right : simple ? needed : controlWidth;
+			const float offset = stack ? Layout::rowHeight() : 0;
 			ImGui::PushID(item.id);
-			ImGui::BeginGroup();
-			if (indent)
-				ImGui::GetWindowDrawList()->AddLine({start.x + indent / 3, start.y - 2},
-				                                 {start.x + indent / 3, start.y + frame + 2},
-				                                 ImGui::GetColorU32(ImGuiCol_Text, 0.22f), 1.5f);
-			ImGui::BeginDisabled(!enabled);
-			ImGui::SetCursorPosX(left + indent);
+			Layout::Row row(Layout::rowHeight() + offset);
+			if (item.dependency && !quick)
+			{
+				const float x = row.start.x + 11 * scale;
+				ImGui::GetWindowDrawList()->AddLine({x, row.start.y}, {x, row.start.y + row.height},
+				                                    ImGui::GetColorU32(ImGuiCol_Border), 2 * scale);
+			}
+
+			ImGui::BeginDisabled(!item.enabled(p));
+			row.at(indent);
 			ImGui::AlignTextToFramePadding();
-			ImGui::PushTextWrapPos(stack ? controlsEnd : split - gap);
-			ImGui::TextUnformatted(getString(quick && item.control == Control::Limit ? "hispeed_graph_limit"
-			                                 : quick && item.dependency == &P::drawHiSpeedAutomation
-			                                 ? "hispeed_graph_bg_opacity" : item.label));
-			ImGui::PopTextWrapPos();
-			if (!stack) ImGui::SameLine(split);
-			else ImGui::SetCursorPosX(left);
-			drawControl(p, item, std::max(1.f, controlsEnd - split), backgroundChanged);
+			ImGui::TextUnformatted(label);
+			if (item.control == Control::Toggle && ImGui::IsItemClicked())
+			{
+				auto& flag = p.*std::get<bool P::*>(item.field);
+				flag = !flag;
+			}
+			if (shift)
+			{
+				ImGui::SameLine();
+				const auto a = ImGui::GetCursorScreenPos();
+				const float y = a.y + (frame - 20 * scale) / 2;
+				const ImVec2 lo{a.x, y}, hi{a.x + ImGui::CalcTextSize("Shift").x + 12 * scale, y + 20 * scale};
+				auto* draw = ImGui::GetWindowDrawList();
+				draw->AddRectFilled(lo, hi, ImGui::GetColorU32(Layout::panel()), 4 * scale);
+				draw->AddRect(lo, hi, ImGui::GetColorU32(ImGuiCol_Border), 4 * scale);
+				ImGui::RenderTextClipped(lo, hi, "Shift", nullptr, nullptr, {0.5f, 0.5f});
+			}
+			row.at(right - field, offset);
+			drawControl(p, item, field, backgroundChanged);
 			ImGui::EndDisabled();
-			ImGui::EndGroup();
 
 			if (!quick)
 			{
 				auto& pins = p.pinnedQuickSettings;
 				auto it = std::find(pins.begin(), pins.end(), item.id);
 				const bool pinned = it != pins.end();
-				const ImVec2 bottom(start.x + width, ImGui::GetItemRectMax().y);
-				const bool show = pinned || editPins || ImGui::IsMouseHoveringRect(start, bottom) ||
-				                  ImGui::IsItemFocused() || ImGui::GetID("###pin") == ImGui::GetFocusID();
-				const float nextY = ImGui::GetCursorPosY();
-				ImGui::SetCursorScreenPos({start.x + width - frame, start.y});
-				ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{});
-				if (!show) ImGui::PushStyleVar(ImGuiStyleVar_Alpha, 0.0f);
-				if (pinned) ImGui::PushStyleColor(ImGuiCol_Text, ImLerp(ImGui::GetStyleColorVec4(ImGuiCol_SliderGrab),
-				                                                   ImGui::GetStyleColorVec4(ImGuiCol_Text), 0.25f));
-				if (ImGui::Button(ICON_FA_THUMBTACK "###pin", {frame, frame}))
+				const bool show = pinned || editPins || row.hovered ||
+				                  ImGui::GetID("###pin") == ImGui::GetFocusID();
+				row.at(width - frame - 2 * scale);
+				if (Layout::quietButton(ICON_FA_THUMBTACK "###pin", {frame, frame}, show, pinned))
 				{
 					if (pinned) pins.erase(it);
 					else pins.emplace_back(item.id);
 				}
-				if (pinned) ImGui::PopStyleColor();
-				if (!show) ImGui::PopStyleVar();
-				ImGui::PopStyleColor();
 				UI::tooltip(getString(pinned ? "unpin_quick_setting" : "pin_quick_setting"));
-				ImGui::SetCursorPosY(nextY);
 			}
+			row.finish();
 			ImGui::PopID();
 		}
 	}
@@ -279,12 +368,19 @@ namespace MikuMikuWorld
 			if (item.page != page) continue;
 			if (!section || std::strcmp(section, item.section))
 			{
-				if (section) { ImGui::Spacing(); ImGui::Separator(); }
+				const char* icon = ICON_FA_SLIDERS_H;
+				if (!std::strcmp(item.section, "prefs_environment")) icon = ICON_FA_DESKTOP;
+				if (!std::strcmp(item.section, "prefs_sound")) icon = ICON_FA_VOLUME_UP;
+				if (!std::strcmp(item.section, "auto_save")) icon = ICON_FA_SAVE;
+				if (!std::strcmp(item.section, "theme")) icon = ICON_FA_PALETTE;
+				if (!std::strcmp(item.section, "prefs_lanes")) icon = ICON_FA_COLUMNS;
+				if (!std::strcmp(item.section, "prefs_hispeed")) icon = ICON_FA_CHART_LINE;
+				if (!std::strcmp(item.section, "scrolling")) icon = ICON_FA_ARROWS_ALT_V;
+				if (!std::strcmp(item.section, "prefs_playback")) icon = ICON_FA_PLAY;
+				if (!std::strcmp(item.section, "background")) icon = ICON_FA_IMAGE;
+				if (!std::strcmp(item.section, "visuals")) icon = ICON_FA_EYE;
+				Layout::section(icon, getString(item.section), !section);
 				section = item.section;
-				ImGui::Spacing();
-				ImGui::TextColored(ImLerp(ImGui::GetStyleColorVec4(ImGuiCol_Text),
-				                          ImGui::GetStyleColorVec4(ImGuiCol_SliderGrab), 0.32f),
-				                   "%s", getString(section));
 			}
 			drawRow(draft, item, false, editPins, unused);
 			if (item.control == Control::Theme) drawColors(draft);
@@ -318,6 +414,7 @@ namespace MikuMikuWorld
 		if (open && !active)
 		{
 			draft = config;
+			hadNestedPopup = false;
 			active = true;
 			hadKeyboardNav = (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_NavEnableKeyboard) != 0;
 			ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
@@ -344,16 +441,13 @@ namespace MikuMikuWorld
 		ImGui::SetNextWindowPos(pos, ImGuiCond_Appearing);
 		ImGui::SetNextWindowSize(size, ImGuiCond_Appearing);
 		ImGui::SetNextWindowSizeConstraints(minimum, {w, h});
-		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {16 * scale, 10 * scale});
-		ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {7 * scale, 5 * scale});
-		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {7 * scale, 5 * scale});
-		ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 5 * scale);
-		ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 9 * scale);
-
-		if (!ImGui::BeginPopupModal(window, nullptr, ImGuiWindowFlags_NoTitleBar |
-		        ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoSavedSettings))
+		Layout::Style style(scale);
+		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0, 0});
+		const bool visible = ImGui::BeginPopupModal(window, nullptr, ImGuiWindowFlags_NoTitleBar |
+		        ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoSavedSettings);
+		ImGui::PopStyleVar();
+		if (!visible)
 		{
-			ImGui::PopStyleVar(5);
 			if (!ImGui::IsPopupOpen(window) && active)
 			{
 				syncAudio(context, config);
@@ -376,7 +470,8 @@ namespace MikuMikuWorld
 		const bool nested = GImGui->OpenPopupStack.Size > GImGui->BeginPopupStack.Size;
 		const bool escape = ImGui::IsKeyPressed(ImGuiKey_Escape, false);
 		const bool outside = !ImGui::IsMouseHoveringRect(origin, {origin.x + actual.x, origin.y + actual.y}, false);
-		if (!nested && !ImGui::IsWindowAppearing())
+		// ImGui can dismiss a combo or color picker in NewFrame, before this window handles the same input.
+		if (!nested && !hadNestedPopup && !ImGui::IsWindowAppearing())
 		{
 			if (outside && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGui::IsAnyItemActive())
 			{
@@ -388,73 +483,118 @@ namespace MikuMikuWorld
 
 		const float frame = ImGui::GetFrameHeight();
 		const float gap = ImGui::GetStyle().ItemSpacing.x;
-		const float width = ImGui::GetContentRegionAvail().x;
+		const float margin = 18 * scale;
+		const float width = actual.x - 2 * margin;
 		const char* pins = getString(editPins ? "prefs_pins_done" : "prefs_edit_pins");
 		const float pinWidth = page == Page::Keys ? 0 : ImGui::CalcTextSize(pins).x + gap * 4 + frame;
 		const float titleWidth = std::max(frame, width - pinWidth - frame - gap);
+		ImGui::SetCursorPos({margin, 8 * scale});
 		const auto start = ImGui::GetCursorScreenPos();
 		ImGui::InvisibleButton("##move", {titleWidth, frame});
 		if (ImGui::IsItemClicked()) ImGui::StartMouseMovingWindow(ImGui::GetCurrentWindow());
 		auto* draw = ImGui::GetWindowDrawList();
-		const std::string title = std::string(ICON_FA_COG "  ") + getString("settings");
-		const float y = start.y + ImGui::GetStyle().FramePadding.y;
-		draw->AddText({start.x, y}, ImGui::GetColorU32(ImGuiCol_Text), title.c_str());
-		if (changed(draft, config))
-		{
-			const float tx = ImGui::CalcTextSize(title.c_str()).x + 2 * gap;
-			if (tx + ImGui::CalcTextSize(getString("prefs_dirty")).x < titleWidth)
-				draw->AddText({start.x + tx, y}, ImGui::GetColorU32(ImGuiCol_Text, 0.75f), getString("prefs_dirty"));
-		}
-		ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{});
+		draw->AddText({start.x + scale * 4, start.y + 6 * scale}, ImGui::GetColorU32(Layout::muted()),
+		              ICON_FA_SLIDERS_H);
+		Layout::headingText({start.x + 26 * scale, start.y + 6 * scale}, getString("settings"));
+
+		const bool previewing = draft.baseTheme != config.baseTheme || draft.accentColor != config.accentColor ||
+		                        draft.userColor != config.userColor || draft.masterVolume != config.masterVolume ||
+		                        draft.bgmVolume != config.bgmVolume || draft.seVolume != config.seVolume;
+		const bool pending = changed(draft, config);
+		const float tx = 40 * scale + ImGui::CalcTextSize(getString("settings")).x;
+		const char* status = getString(previewing ? "prefs_previewing" : "prefs_dirty");
+		if (!pending) status = page == Page::General ? getString("prefs_preview_hint") : "";
+		if (pending && tx + ImGui::CalcTextSize(status).x > titleWidth) status = getString("prefs_dirty");
+		if (tx + ImGui::CalcTextSize(status).x <= titleWidth)
+			draw->AddText({start.x + tx, start.y + 6 * scale}, ImGui::GetColorU32(Layout::muted()), status);
+
 		if (page != Page::Keys)
 		{
 			ImGui::SameLine();
-			const std::string caption = std::string(ICON_FA_THUMBTACK "  ") + pins;
-			if (ImGui::Button(caption.c_str(), {pinWidth - gap, frame})) editPins = !editPins;
+			const auto caption = std::string(ICON_FA_THUMBTACK "  ") + pins;
+			if (Layout::quietButton(caption.c_str(), {pinWidth - gap, frame})) editPins = !editPins;
 		}
 		ImGui::SameLine();
-		if (ImGui::Button(ICON_FA_TIMES, {frame, frame})) requestClose = true;
+		if (Layout::quietButton(ICON_FA_TIMES, {frame, frame})) requestClose = true;
 		UI::tooltip(getString("prefs_close"));
-		ImGui::PopStyleColor();
 
-		const char* tabs[] = {"general", "timeline", "preview", "key_config"};
+		const char* tabs[] = {"general", "timeline", "preview", "prefs_keys"};
+		ImGui::SetCursorPos({margin - 6 * scale, frame + 12 * scale});
+		float total = 0;
+		for (auto key : tabs) total += ImGui::CalcTextSize(getString(key)).x + 26 * scale;
+		const float fit = std::min(1.f, (width - gap * 3) / total);
 		for (int i = 0; i < 4; ++i)
 		{
+			const char* label = getString(tabs[i]);
 			if (i) ImGui::SameLine();
-			if (UI::sectionTab(getString(tabs[i]), page == (Page)i, (width - 3 * gap) / 4))
+			const float tabWidth = (ImGui::CalcTextSize(label).x + 26 * scale) * fit;
+			if (UI::sectionTab(label, page == (Page)i, tabWidth))
 			{
 				page = (Page)i;
 				stopListening();
 			}
+			if (ImGui::CalcTextSize(label).x + gap * 2 > tabWidth) UI::tooltip(label);
 		}
 		ImGui::Separator();
-		const float footer = frame + 2 * ImGui::GetStyle().ItemSpacing.y + 2;
+		const float footer = frame + 24 * scale;
 		ImGui::PushID((int)page);
-		if (ImGui::BeginChild("##settings_body", {0, -footer}))
+		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {margin, 6 * scale});
+		if (ImGui::BeginChild("##settings_body", {0, -footer}, false, ImGuiWindowFlags_AlwaysUseWindowPadding))
 			drawPage(context);
 		ImGui::EndChild();
+		ImGui::PopStyleVar();
 		ImGui::PopID();
 		ImGui::Separator();
 
-		const std::string reset = std::string(ICON_FA_UNDO "  ") + getString("prefs_reset_tab");
-		if (ImGui::Button(reset.c_str()))
-		{
-			resetPage(draft, page);
-			stopListening();
-			syncAudio(context, draft);
-		}
+		constexpr const char* resetPopup = "###reset_preferences";
+		const float footerY = actual.y - frame - 12 * scale;
+		const bool dirty = changed(draft, config);
 		const auto* applyText = getString("prefs_apply");
 		const auto* cancelText = getString("cancel");
+		const auto* closeText = getString("prefs_close_only");
 		const float padding = ImGui::GetStyle().FramePadding.x * 2;
-		const float actionWidth = ImGui::CalcTextSize(applyText).x + ImGui::CalcTextSize(cancelText).x + padding * 2 + gap;
-		ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - actionWidth);
-		bool discard = ImGui::Button(cancelText);
-		ImGui::SameLine();
-		const bool dirty = changed(draft, config);
-		ImGui::BeginDisabled(!dirty);
-		bool apply = UI::primaryButton(applyText);
-		ImGui::EndDisabled();
+		const float actionWidth = dirty ? ImGui::CalcTextSize(applyText).x + ImGui::CalcTextSize(cancelText).x
+		                                 + padding * 2 + gap : ImGui::CalcTextSize(closeText).x + 4 * gap;
+		ImGui::SetCursorPos({margin - gap, footerY});
+		const auto reset = std::string(ICON_FA_UNDO "  ") + getString("prefs_reset_tab");
+		const bool shortReset = ImGui::CalcTextSize(reset.c_str()).x + actionWidth + padding * 2 > width;
+		if (Layout::quietButton(shortReset ? ICON_FA_UNDO : reset.c_str()))
+		{
+			stopListening();
+			ImGui::OpenPopup(resetPopup);
+		}
+		if (shortReset) UI::tooltip(getString("prefs_reset_tab"));
 
+		ImGui::SetCursorPos({actual.x - actionWidth - margin, footerY});
+		bool apply = false, discard = false;
+		if (dirty)
+		{
+			discard = ImGui::Button(cancelText);
+			ImGui::SameLine();
+			apply = UI::primaryButton(applyText);
+		}
+		else discard = ImGui::Button(closeText, {actionWidth, frame});
+
+		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {margin, margin});
+		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {gap, gap});
+		constexpr auto modalFlags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar |
+		                            ImGuiWindowFlags_NoSavedSettings;
+		if (ImGui::BeginPopupModal(resetPopup, nullptr, modalFlags))
+		{
+			ImGui::Text(getString("prefs_reset_prompt"), getString(tabs[(int)page]));
+			ImGui::TextUnformatted(getString("prefs_reset_note"));
+			ImGui::Spacing();
+			if (ImGui::Button(cancelText) || (escape && !ImGui::IsWindowAppearing()))
+				ImGui::CloseCurrentPopup();
+			ImGui::SameLine();
+			if (UI::primaryButton(getString("prefs_reset_action")))
+			{
+				resetPage(draft, page);
+				syncAudio(context, draft);
+				ImGui::CloseCurrentPopup();
+			}
+			ImGui::EndPopup();
+		}
 		if (requestClose && !nested)
 		{
 			requestClose = false;
@@ -462,8 +602,7 @@ namespace MikuMikuWorld
 			if (!dirty) discard = true;
 			else ImGui::OpenPopup(confirm);
 		}
-		if (ImGui::BeginPopupModal(confirm, nullptr, ImGuiWindowFlags_AlwaysAutoResize |
-		                         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings))
+		if (ImGui::BeginPopupModal(confirm, nullptr, modalFlags))
 		{
 			ImGui::TextUnformatted(getString("prefs_confirm"));
 			ImGui::Spacing();
@@ -475,8 +614,9 @@ namespace MikuMikuWorld
 			if (back || discard || apply) ImGui::CloseCurrentPopup();
 			ImGui::EndPopup();
 		}
+		ImGui::PopStyleVar(2);
+		hadNestedPopup = GImGui->OpenPopupStack.Size > GImGui->BeginPopupStack.Size;
 		if (discard || apply) finish(context, apply);
 		ImGui::EndPopup();
-		ImGui::PopStyleVar(5);
 	}
 }

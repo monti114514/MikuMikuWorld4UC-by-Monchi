@@ -27,8 +27,10 @@ namespace MikuMikuWorld::Preferences
 	};
 
 	inline const Setting settings[] = {
-		{ Page::General, "language", "language", "language",
+		{ Page::General, "prefs_environment", "language", "prefs_language",
 		  &P::language, Control::Language },
+		{ Page::General, "prefs_environment", "vsync", "vsync",
+		  &P::vsync },
 
 		{ Page::General, "prefs_sound", "masterVolume", "volume_master",
 		  &P::masterVolume, Control::Percent },
@@ -39,18 +41,15 @@ namespace MikuMikuWorld::Preferences
 		{ Page::General, "prefs_sound", "notesSe", "notes_se",
 		  &P::seProfileIndex, Control::Profile },
 
-		{ Page::General, "auto_save", "autoSaveEnabled", "auto_save_enable",
+		{ Page::General, "auto_save", "autoSaveEnabled", "prefs_autosave_toggle",
 		  &P::autoSaveEnabled },
-		{ Page::General, "auto_save", "autoSaveInterval", "auto_save_interval",
+		{ Page::General, "auto_save", "autoSaveInterval", "prefs_interval",
 		  &P::autoSaveInterval, Control::Count, &P::autoSaveEnabled },
-		{ Page::General, "auto_save", "autoSaveMaxCount", "auto_save_count",
+		{ Page::General, "auto_save", "autoSaveMaxCount", "prefs_files",
 		  &P::autoSaveMaxCount, Control::Count, &P::autoSaveEnabled },
 
 		{ Page::General, "theme", "baseTheme", "base_theme",
 		  &P::baseTheme, Control::Theme },
-
-		{ Page::General, "video", "vsync", "vsync",
-		  &P::vsync },
 
 		{ Page::Timeline, "prefs_lanes", "timelineWidth", "prefs_width",
 		  &P::timelineWidth, Control::Pixels },

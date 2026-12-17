@@ -472,6 +472,9 @@
     <ClInclude Include="ScoreEditor\Windows\SettingsModel.h">
       <Filter>ScoreEditor\Windows</Filter>
     </ClInclude>
+    <ClInclude Include="ScoreEditor\Windows\SettingsLayout.h">
+      <Filter>ScoreEditor\Windows</Filter>
+    </ClInclude>
     <ClInclude Include="ScoreEditor\Timeline\ScoreMetaEventUtils.h">
       <Filter>ScoreEditor\Timeline</Filter>
     </ClInclude>

@@ -63,7 +63,7 @@ namespace MikuMikuWorld
 	{
 		EditorPreferences draft;
 		Preferences::Page page{ Preferences::Page::Timeline };
-		bool active{}, editPins{}, requestClose{}, hadKeyboardNav{};
+		bool active{}, editPins{}, requestClose{}, hadKeyboardNav{}, hadNestedPopup{};
 		int listeningAction = -1, listeningSlot = -1;
 		std::string keySearch;
 		const char* keyConflict = nullptr;
