@@ -124,7 +124,6 @@ namespace MikuMikuWorld
 		config.vsync = windowState.vsync;
 		config.windowPos = windowState.position;
 		config.windowSize = windowState.size;
-		config.userColor = Color::fromImVec4(UI::accentColors[0]);
 
 		editor->writeSettings();
 		config.write(appDir + APP_CONFIG_FILENAME);
@@ -208,17 +207,19 @@ namespace MikuMikuWorld
 
 		imgui->initializeLayout();
 
-		if (config.accentColor != imgui->getAccentColor())
-			imgui->applyAccentColor(config.accentColor);
-
-		if (config.userColor != Color::fromImVec4(UI::accentColors[0]) && config.accentColor == 0)
-			imgui->applyAccentColor(config.accentColor);
-
-		if (config.baseTheme != imgui->getBaseTheme())
+		const auto& appearance = editor->appearance();
+		const bool customChanged = appearance.userColor != Color::fromImVec4(UI::accentColors[0]);
+		UI::accentColors[0] = appearance.userColor.toImVec4();
+		if (appearance.baseTheme != imgui->getBaseTheme())
 		{
-			imgui->setBaseTheme(config.baseTheme);
-			UI::setDarkMode(config.baseTheme == BaseTheme::DARK);
+			imgui->setBaseTheme(appearance.baseTheme);
+			UI::setDarkMode(appearance.baseTheme == BaseTheme::DARK);
 		}
+		if (appearance.accentColor != imgui->getAccentColor() || (customChanged && !appearance.accentColor))
+			imgui->applyAccentColor(appearance.accentColor);
+
+		if (windowState.closing && editor->closeSettings())
+			windowState.closing = false;
 
 		if ((windowState.closing || windowState.resetting) && !editor->isUpToDate() &&
 		    !unsavedChangesDialog.open)

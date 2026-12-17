@@ -93,70 +93,75 @@ namespace MikuMikuWorld
 		bool isSearchPathsOpen = true;
 	};
 
-	struct ApplicationConfiguration
+	// A dialog edits only these values. Gallery, session and document state stay live.
+	struct EditorPreferences
+	{
+		bool vsync = true;
+		BaseTheme baseTheme = static_cast<BaseTheme>(0);
+		std::string language = "auto";
+		int accentColor = 1;
+		Color userColor = Color(0.2f, 0.2f, 0.2f, 1.0f);
+		int timelineWidth = 26;
+		int notesHeight = 26;
+		bool matchNotesSizeToTimeline = true;
+		float laneOpacity = 0.6f;
+		float backgroundBrightness = 0.5f;
+		bool drawBackground = true;
+		std::string backgroundImage = "";
+		bool useSmoothScrolling = true;
+		float smoothScrollingTime = 40.0f;
+		float cursorPositionThreshold = 0.5f;
+		float scrollSpeedNormal = 3.0f;
+		float scrollSpeedShift = 10.0f;
+		bool returnToLastSelectedTickOnPause = false;
+		bool followCursorInPlayback = true;
+		bool drawWaveform = true;
+		bool showTickInProperties = true;
+		bool drawHiSpeedAutomation = true;
+		float hiSpeedGraphLimit = 5.0f;
+		float hiSpeedGraphBgOpacity = 0.50f;
+		bool autoSaveEnabled = true;
+		int autoSaveInterval = 1;
+		int autoSaveMaxCount = 60;
+		float masterVolume = 0.5f;
+		float bgmVolume = 1.0f;
+		float seVolume = 1.0f;
+		int seProfileIndex = 0;
+		std::vector<std::string> pinnedQuickSettings = { "masterVolume", "bgmVolume", "seVolume" };
+		float pvNoteSpeed = 10.0f;
+		float pvStageOpacity = 1.0f;
+		float pvStageCover = 0.0f;
+		bool pvSimultaneousLine = true;
+		bool pvMirrorScore = false;
+		bool pvHoldAnimation = true;
+		float pvHoldAlpha = 0.8f;
+		float pvGuideAlpha = 0.7f;
+		bool pvFlickAnimation = true;
+		int pvEffectsProfile = 0;
+		bool pvDrawToolbar = true;
+		float pvBackgroundBrightness = 0.5f;
+		InputConfiguration input;
+	};
+
+	struct ApplicationConfiguration : EditorPreferences
 	{
 		std::string version;
 
 		// session state
 		Vector2 windowPos;
 		Vector2 windowSize;
+		Vector2 settingsPos{ -1, -1 };
+		Vector2 settingsSize{};
 		bool maximized;
-		bool vsync;
 		bool showFPS;
-		int accentColor;
-		Color userColor;
-		BaseTheme baseTheme;
-		std::string language;
 		int division;
 		float zoom;
 
 		// settings
 		bool minifyOutput;
 		int defaultExportFormat;
-		int timelineWidth;
-		int notesHeight;
-		bool matchNotesSizeToTimeline;
-		float laneOpacity;
-		float backgroundBrightness;
-		bool drawBackground;
-		std::string backgroundImage;
-		bool useSmoothScrolling;
-		float smoothScrollingTime;
-		float cursorPositionThreshold;
-		float scrollSpeedNormal;
-		float scrollSpeedShift;
-		bool returnToLastSelectedTickOnPause;
-		bool followCursorInPlayback;
-		bool drawWaveform;
-		bool showTickInProperties;
-		bool drawHiSpeedAutomation;
-		float hiSpeedGraphLimit;
-		float hiSpeedGraphBgOpacity;
-		bool autoSaveEnabled;
-		int autoSaveInterval;
-		int autoSaveMaxCount;
-		float masterVolume;
-		float bgmVolume;
-		float seVolume;
-		int seProfileIndex;
 		bool debugEnabled;
-		std::vector<std::string> pinnedQuickSettings;
 		GalleryConfiguration gallery;
-
-		float pvNoteSpeed{ 10.0f };
-		float pvStageOpacity{ 1.0f };
-		float pvStageCover{ 0.0f };
-		bool pvSimultaneousLine{ true };
-		bool pvMirrorScore{ false };
-		bool pvHoldAnimation{ true };
-		float pvHoldAlpha{ 0.8f };
-		float pvGuideAlpha{ 0.5f };
-		bool pvFlickAnimation{ true };
-		int pvEffectsProfile{ 0 };
-		bool pvDrawToolbar{ true };
-		float pvBackgroundBrightness{ 0.5f };
-
-		InputConfiguration input;
 
 		std::vector<std::string> recentFiles;
 
@@ -173,60 +178,62 @@ namespace MikuMikuWorld
 
 	extern ApplicationConfiguration config;
 
-	static MultiInputBinding* bindings[] = {
-		&config.input.create,
-		&config.input.open,
-		&config.input.save,
-		&config.input.saveAs,
-		&config.input.exportScore,
-		&config.input.undo,
-		&config.input.redo,
+	inline auto allBindings(InputConfiguration& input)
+	{
+		std::array list{
+			&input.create,
+			&input.open,
+			&input.save,
+			&input.saveAs,
+			&input.exportScore,
+			&input.undo,
+			&input.redo,
 
-		&config.input.cutSelection,
-		&config.input.copySelection,
-		&config.input.paste,
-		&config.input.flipPaste,
-		&config.input.duplicate,
-		&config.input.flipDuplicate,
-		&config.input.flip,
-		&config.input.cancelPaste,
-		&config.input.deleteSelection,
-		&config.input.shrinkDown,
-		&config.input.shrinkUp,
-		&config.input.compressSelection,
-		&config.input.connectHolds,
-		&config.input.splitHold,
-		&config.input.lerpHiSpeeds,
-		&config.input.selectAll,
+			&input.cutSelection,
+			&input.copySelection,
+			&input.paste,
+			&input.flipPaste,
+			&input.duplicate,
+			&input.flipDuplicate,
+			&input.flip,
+			&input.cancelPaste,
+			&input.deleteSelection,
+			&input.shrinkDown,
+			&input.shrinkUp,
+			&input.compressSelection,
+			&input.connectHolds,
+			&input.splitHold,
+			&input.lerpHiSpeeds,
+			&input.selectAll,
 
-		&config.input.togglePlayback,
-		&config.input.stop,
-		&config.input.previousTick,
-		&config.input.nextTick,
-		&config.input.decreaseNoteSize,
-		&config.input.increaseNoteSize,
-		&config.input.zoomOut,
-		&config.input.zoomIn,
+			&input.togglePlayback,
+			&input.stop,
+			&input.previousTick,
+			&input.nextTick,
+			&input.decreaseNoteSize,
+			&input.increaseNoteSize,
+			&input.zoomOut,
+			&input.zoomIn,
 
-		&config.input.timelineSelect,
-		&config.input.timelineTap,
-		&config.input.timelineHold,
-		&config.input.timelineHoldMid,
-		&config.input.timelineFlick,
-		&config.input.timelineCritical,
-		&config.input.timelineFriction,
-		&config.input.timelineGuide,
-		&config.input.timelineDamage,
-		&config.input.timelineDummy,
-		&config.input.timelineBpm,
-		&config.input.timelineTimeSignature,
-		&config.input.timelineHiSpeed,
+			&input.timelineSelect,
+			&input.timelineTap,
+			&input.timelineHold,
+			&input.timelineHoldMid,
+			&input.timelineFlick,
+			&input.timelineCritical,
+			&input.timelineFriction,
+			&input.timelineGuide,
+			&input.timelineDamage,
+			&input.timelineDummy,
+			&input.timelineBpm,
+			&input.timelineTimeSignature,
+			&input.timelineHiSpeed,
 
-		&config.input.openHelp,
-		&config.input.openSettings,
-	};
-
-	static_assert(sizeof(InputConfiguration) / sizeof(MultiInputBinding) ==
-	                  (sizeof(bindings) / sizeof(MultiInputBinding*)),
-	              "Too many or too few items in MikuMikuWorld::bindings");
+			&input.openHelp,
+			&input.openSettings,
+		};
+		static_assert(sizeof(InputConfiguration) == sizeof(MultiInputBinding) * std::tuple_size_v<decltype(list)>,
+		              "Update the binding list when changing InputConfiguration");
+		return list;
+	}
 }

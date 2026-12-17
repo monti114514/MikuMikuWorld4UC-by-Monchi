@@ -470,3 +470,37 @@ save_compat_title,Some editor data cannot be saved
 save_compat_detail,The .unchmmws format discards editor data such as layer folders or audio edits. Save as .mchmmws to keep all editor data.
 save_native_full,Keep all data and save as .mchmmws
 save_uc_lossy,Discard unsupported data and save as .unchmmws
+prefs_sound,Sound
+prefs_lanes,Lanes and notes
+prefs_width,Lane width
+prefs_hispeed,Hi-speed
+prefs_limit,Display limit
+prefs_graph_opacity,Background opacity
+prefs_shift,Scroll speed (Shift)
+prefs_duration,Scroll duration
+prefs_follow,Follow cursor during playback
+prefs_cursor,Cursor anchor position
+prefs_playback,Playback and display
+prefs_pause,Return to last selection on pause
+prefs_tick,Show ticks in properties and the status bar
+prefs_show_background,Show background in timeline and preview
+prefs_preview_brightness,Preview background brightness
+prefs_alpha,Opacity
+prefs_edit_pins,Edit pins
+prefs_pins_done,Done pinning
+prefs_dirty,Pending changes
+prefs_close,Close (Esc)
+prefs_reset_tab,Reset this tab
+prefs_apply,Apply and close
+prefs_confirm,Apply changes to settings?
+prefs_discard,Discard and close
+prefs_continue,Keep editing
+prefs_search,Search actions or shortcuts
+prefs_listening,Press a shortcut (Esc to cancel)
+prefs_conflict,Already used by %s. Choose another shortcut.
+prefs_bind_escape,Assign Esc
+prefs_move_up,Move up
+prefs_move_down,Move down
+prefs_add_key,Add shortcut
+prefs_reset_key,Reset this action
+prefs_no_results,No matching actions.

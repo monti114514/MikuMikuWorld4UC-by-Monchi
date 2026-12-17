@@ -127,6 +127,12 @@
     <ClCompile Include="ScoreEditor\Windows\ScoreEditorWindows.cpp">
       <Filter>ScoreEditor\Windows</Filter>
     </ClCompile>
+    <ClCompile Include="ScoreEditor\Windows\SettingsWindow.cpp">
+      <Filter>ScoreEditor\Windows</Filter>
+    </ClCompile>
+    <ClCompile Include="ScoreEditor\Windows\SettingsKeyBindings.cpp">
+      <Filter>ScoreEditor\Windows</Filter>
+    </ClCompile>
     <ClCompile Include="ScoreEditor\Windows\LayersWindow.cpp">
       <Filter>ScoreEditor\Windows</Filter>
     </ClCompile>
@@ -463,6 +469,9 @@
     <ClInclude Include="ScoreEditor\Windows\ScoreEditorWindows.h">
       <Filter>ScoreEditor\Windows</Filter>
     </ClInclude>
+    <ClInclude Include="ScoreEditor\Windows\SettingsModel.h">
+      <Filter>ScoreEditor\Windows</Filter>
+    </ClInclude>
     <ClInclude Include="ScoreEditor\Timeline\ScoreMetaEventUtils.h">
       <Filter>ScoreEditor\Timeline</Filter>
     </ClInclude>
@@ -476,6 +485,9 @@
       <Filter>ScoreEditor\Timeline</Filter>
     </ClInclude>
     <ClInclude Include="ScoreEditor\Context\HistoryManager.h">
+      <Filter>ScoreEditor\Context</Filter>
+    </ClInclude>
+    <ClInclude Include="ScoreEditor\Context\HiSpeedEdit.h">
       <Filter>ScoreEditor\Context</Filter>
     </ClInclude>
     <ClInclude Include="JsonIO.h">

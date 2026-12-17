@@ -73,6 +73,8 @@ namespace MikuMikuWorld
 				windowPos.y = 100;
 
 			windowSize = jsonIO::tryGetValue(window, "size", windowSize);
+			settingsPos = jsonIO::tryGetValue(window, "settings_pos", settingsPos);
+			settingsSize = jsonIO::tryGetValue(window, "settings_size", settingsSize);
 			if (windowSize.x <= 0 || windowSize.y <= 0)
 			{
 				windowSize.x = 1000;
@@ -253,9 +255,10 @@ namespace MikuMikuWorld
 		if (jsonIO::keyExists(configJson, "input") &&
 		    jsonIO::keyExists(configJson["input"], "bindings"))
 		{
+			auto bindings = allBindings(input);
 			for (auto& [key, value] : configJson["input"]["bindings"].items())
 			{
-				for (int i = 0; i < sizeof(bindings) / sizeof(MultiInputBinding*); ++i)
+				for (size_t i = 0; i < bindings.size(); ++i)
 				{
 					if (bindings[i]->name == key)
 					{
@@ -311,6 +314,8 @@ namespace MikuMikuWorld
 		config["window"]["position"] = { { "x", windowPos.x }, { "y", windowPos.y } };
 
 		config["window"]["size"] = { { "x", windowSize.x }, { "y", windowSize.y } };
+		config["window"]["settings_pos"] = { { "x", settingsPos.x }, { "y", settingsPos.y } };
+		config["window"]["settings_size"] = { { "x", settingsSize.x }, { "y", settingsSize.y } };
 
 		config["window"]["maximized"] = maximized;
 		config["window"]["vsync"] = vsync;
@@ -387,7 +392,7 @@ namespace MikuMikuWorld
 		config["gallery"]["isSearchPathsOpen"] = gallery.isSearchPathsOpen;
 
 		json keyBindings;
-		for (const auto& binding : bindings)
+		for (auto* binding : allBindings(input))
 		{
 			json keys;
 			for (int k = 0; k < binding->count; ++k)
@@ -412,64 +417,20 @@ namespace MikuMikuWorld
 	{
 		version = CONFIG_VERSION;
 
+		static_cast<EditorPreferences&>(*this) = EditorPreferences{};
+		settingsPos = Vector2(-1, -1);
+		settingsSize = {};
 		windowPos = Vector2(150, 100);
 		windowSize = Vector2(1000, 800);
 		maximized = false;
-		vsync = true;
 		showFPS = false;
-
-		accentColor = 1;
-		userColor = Color(0.2f, 0.2f, 0.2f, 1.0f);
-		baseTheme = static_cast<BaseTheme>(0);
-		language = "auto";
 
 		minifyOutput = true;
 		defaultExportFormat = -1;
 
-		timelineWidth = 26;
-		notesHeight = 26;
-		matchNotesSizeToTimeline = true;
 		division = 8;
 		zoom = 2.0f;
-		laneOpacity = 0.6f;
-		backgroundBrightness = 0.5f;
-		drawBackground = true;
-		backgroundImage = "";
-		useSmoothScrolling = true;
-		smoothScrollingTime = 40.0f;
-		scrollSpeedNormal = 3.0f;
-		scrollSpeedShift = 10.0f;
-		cursorPositionThreshold = 0.5f;
-		drawWaveform = true;
-		drawHiSpeedAutomation = true;
-		hiSpeedGraphLimit = 5.0f;
-		hiSpeedGraphBgOpacity = 0.50f;
-		showTickInProperties = true;
-		followCursorInPlayback = true;
-		returnToLastSelectedTickOnPause = false;
 
-		pvNoteSpeed = 10.0f;
-		pvMirrorScore = false;
-		pvDrawToolbar = true;
-		pvBackgroundBrightness = 0.5f;
-		pvStageOpacity = 1.0f;
-		pvStageCover = 0.0f;
-		pvEffectsProfile = 0;
-		pvFlickAnimation = true;
-		pvHoldAnimation = true;
-		pvSimultaneousLine = true;
-		pvHoldAlpha = 0.8f;
-		pvGuideAlpha = 0.7f;
-
-		autoSaveEnabled = true;
-		autoSaveInterval = 1;
-		autoSaveMaxCount = 60;
-
-		seProfileIndex = 0;
-		masterVolume = 0.5f;
-		bgmVolume = 1.0f;
-		seVolume = 1.0f;
-		pinnedQuickSettings = { "masterVolume", "bgmVolume", "seVolume" };
 		gallery = GalleryConfiguration{};
 
 		debugEnabled = false;

@@ -1,4 +1,5 @@
 #include "ApplicationConfiguration.h"
+#include "ScoreEditor/Windows/SettingsModel.h"
 #include "File.h"
 #include "NotesPreset.h"
 #include <cassert>
@@ -40,14 +41,60 @@ static void checkRecentFiles(const fs::path& dir)
 	assert(fs::remove(chart));
 }
 
+static void checkSettingsDraft()
+{
+	using namespace Preferences;
+	EditorPreferences saved;
+	saved.autoSaveMaxCount = 17;
+	saved.timelineWidth = 37;
+	auto draft = saved;
+	assert(!changed(draft, saved));
+	draft.autoSaveMaxCount = 2;
+	draft.drawHiSpeedAutomation = false;
+	draft.pinnedQuickSettings.push_back("hiSpeedGraphLimit");
+	draft.input.save.removeAt(0);
+	assert(changed(draft, saved));
+	assert(saved.autoSaveMaxCount == 17 && saved.input.save.count == 1);
+	assert(saved.pinnedQuickSettings.size() == 3);
+	for (const auto& item : settings)
+	{
+		const std::string id = item.id;
+		if (id == "hiSpeedGraphLimit" || id == "hiSpeedGraphBgOpacity")
+			assert(!item.enabled(draft) && item.enabled(saved));
+		if (id == "cursorPositionThreshold")
+		{
+			draft.followCursorInPlayback = false;
+			assert(item.enabled(draft));
+		}
+	}
+	resetPage(draft, Page::Timeline);
+	assert(draft.drawHiSpeedAutomation && draft.timelineWidth == 26 && draft.autoSaveMaxCount == 2);
+	assert(!draft.input.save.count && draft.pinnedQuickSettings.size() == 4);
+	resetPage(draft, Page::Keys);
+	assert(draft.input.save.count == 1);
+	const auto save = draft.input.save.bindings[0];
+	assert(conflict(draft.input, -1, -1, save) == draft.input.save.name);
+	assert(!conflict(draft.input, 2, 0, save));
+	draft = saved;
+	assert(!changed(draft, saved));
+}
+
 static void checkConfig(const fs::path& dir)
 {
 	const auto path = dir / L"設定.json";
 	const auto file = path.u8string();
 	config.language = "ja";
+	config.settingsPos = {12, 38};
+	config.settingsSize = {650, 520};
+	config.pinnedQuickSettings = {"notesSe", "hiSpeedGraphLimit"};
+	config.input.save.bindings[0] = InputBinding(ImGuiKey_F8);
 	config.recentFiles = { u8"曲.mchmmws" };
 	config.write(file);
 	config.read(file);
+	assert(config.settingsPos.x == 12 && config.settingsPos.y == 38);
+	assert(config.settingsSize.x == 650 && config.settingsSize.y == 520);
+	assert(config.input.save.bindings[0] == InputBinding(ImGuiKey_F8));
+	assert(config.pinnedQuickSettings == std::vector<std::string>({"notesSe", "hiSpeedGraphLimit"}));
 	assert(config.language == "ja" && config.recentFiles.at(0) == u8"曲.mchmmws");
 
 	for (const std::string bad : { "{\"language\":", "{\"language\":\"ja\",\"recent_files\":[5]}" })
@@ -149,6 +196,7 @@ int main()
 {
 	const fs::path dir = "storage-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
 	assert(fs::create_directory(dir));
+	checkSettingsDraft();
 	checkRecentFiles(dir);
 	checkConfig(dir);
 	checkPresets(dir);

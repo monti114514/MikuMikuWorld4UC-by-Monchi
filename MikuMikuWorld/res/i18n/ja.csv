@@ -470,3 +470,37 @@ save_compat_title, 一部の編集情報を保存できません
 save_compat_detail, .unchmmws 形式ではレイヤーの構成や音源の編集情報などが失われます。すべての情報を残すには .mchmmws 形式で保存してください。
 save_native_full, すべて保持して .mchmmws で保存
 save_uc_lossy, 一部の情報を除いて .unchmmws で保存
+prefs_sound, サウンド
+prefs_lanes, レーンとノーツ
+prefs_width, レーン幅
+prefs_hispeed, ハイスピード
+prefs_limit, 表示上限
+prefs_graph_opacity, 背景の不透明度
+prefs_shift, スクロール速度 (Shift)
+prefs_duration, 移動時間
+prefs_follow, 再生中にカーソルを追従
+prefs_cursor, カーソルの基準位置
+prefs_playback, 再生と表示
+prefs_pause, 一時停止時に最後の選択位置へ戻る
+prefs_tick, プロパティと下部の時刻欄に Tick を表示
+prefs_show_background, 背景を表示 (タイムライン・プレビュー共通)
+prefs_preview_brightness, プレビュー背景の明るさ
+prefs_alpha, 不透明度
+prefs_edit_pins, ピンを編集
+prefs_pins_done, ピン編集を終了
+prefs_dirty, 未適用の変更あり
+prefs_close, 閉じる (Esc)
+prefs_reset_tab, このタブを初期化
+prefs_apply, 適用して閉じる
+prefs_confirm, 設定の変更を適用しますか？
+prefs_discard, 破棄して閉じる
+prefs_continue, 編集を続ける
+prefs_search, 操作名またはキーで検索
+prefs_listening, 割り当てるキーを押してください (Esc で中止)
+prefs_conflict, 「%s」で使用中です。別のキーを選んでください。
+prefs_bind_escape, Esc を割り当てる
+prefs_move_up, 優先順位を上げる
+prefs_move_down, 優先順位を下げる
+prefs_add_key, ショートカットを追加
+prefs_reset_key, この操作のキーを初期化
+prefs_no_results, 一致する操作がありません。

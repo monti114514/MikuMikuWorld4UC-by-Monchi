@@ -71,6 +71,8 @@ namespace MikuMikuWorld
 		inline void savePresets(std::string path) { presetManager.savePresets(path); }
 
 		void writeSettings();
+		const EditorPreferences& appearance() const { return settingsWindow.appearance(); }
+		bool closeSettings() { return settingsWindow.interceptClose(); }
 		void cancelPendingUpdate() { updateRequested = false; }
 		void launchPendingUpdate();
 		void uninitialize();

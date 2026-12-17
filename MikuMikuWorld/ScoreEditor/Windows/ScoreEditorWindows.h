@@ -1,5 +1,6 @@
 #pragma once
 #include "../../AppUpdate.h"
+#include "SettingsModel.h"
 #include "../../InputBinding.h"
 #include "../../NotesPreset.h"
 #include "ScoreEditorTimeline.h"
@@ -60,19 +61,32 @@ namespace MikuMikuWorld
 
 	class SettingsWindow
 	{
-	  private:
-		Stopwatch inputTimer;
-		const int inputTimeoutSeconds = 5;
-		bool listeningForInput = false;
-		int editBindingIndex = -1;
-		int selectedBindingIndex = 0;
+		EditorPreferences draft;
+		Preferences::Page page{ Preferences::Page::Timeline };
+		bool active{}, editPins{}, requestClose{}, hadKeyboardNav{};
+		int listeningAction = -1, listeningSlot = -1;
+		std::string keySearch;
+		const char* keyConflict = nullptr;
 
-		void updateKeyConfig(MultiInputBinding* bindings[], int count);
+		void updateKeyConfig();
+		void stopListening();
+		void drawPage(ScoreContext& context);
+		void finish(ScoreContext& context, bool apply);
 
-	  public:
+	public:
 		bool open = false;
 		bool isBackgroundChangePending = false;
-		DialogResult update(ScoreContext& context);
+		const EditorPreferences& appearance() const
+		{
+			return active ? draft : static_cast<const EditorPreferences&>(config);
+		}
+		bool interceptClose()
+		{
+			if (active) requestClose = true;
+			return active;
+		}
+		void update(ScoreContext& context);
+		static void drawPinned(ScoreContext& context, bool& backgroundChangePending);
 	};
 
 	class RecentFileNotFoundDialog
