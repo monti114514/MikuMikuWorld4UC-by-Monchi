@@ -79,6 +79,9 @@
     <ClCompile Include="ImGuiManager.cpp">
       <Filter>UI</Filter>
     </ClCompile>
+    <ClCompile Include="Typography.cpp">
+      <Filter>UI</Filter>
+    </ClCompile>
     <ClCompile Include="Localization.cpp">
       <Filter>UI\i18n</Filter>
     </ClCompile>
@@ -410,6 +413,9 @@
       <Filter>Audio</Filter>
     </ClInclude>
     <ClInclude Include="ImGuiManager.h">
+      <Filter>UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Typography.h">
       <Filter>UI</Filter>
     </ClInclude>
     <ClInclude Include="Language.h">

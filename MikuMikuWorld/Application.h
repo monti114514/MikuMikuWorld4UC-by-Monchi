@@ -30,7 +30,6 @@ namespace MikuMikuWorld
 		bool shouldPickScore = false;
 		bool dragDropHandled = true;
 		bool windowDragging = false;
-		float lastDpiScale = 0.0f;
 		void* windowHandle;
 		Vector2 position{};
 		Vector2 size{};

@@ -19,6 +19,7 @@ namespace MikuMikuWorld
 		void read(const std::string& filename);
 		void read(std::istream& input);
 		const char* getCode() const;
+		const auto& translations() const { return strings; }
 		const bool containsString(const std::string& key);
 		const char* getString(const std::string& key) const;
 	};

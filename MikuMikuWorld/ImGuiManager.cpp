@@ -7,7 +7,8 @@
 #include "File.h"
 #include "UI.h"
 #include "Utilities.h"
-#include "IconsFontAwesome5.h"
+#include "Typography.h"
+#include <algorithm>
 #include "Colors.h"
 #include "IO.h"
 #include <filesystem>
@@ -189,6 +190,7 @@ DockSpace             ID=0xF442860A Window=0xD8117908 Pos=0,78 Size=1920,954 Spl
 		style->TabRounding = 5;
 		style->ScrollbarSize = 12;
 		style->GrabMinSize = 8;
+		baseStyle = *style;
 
 		setBaseTheme(BaseTheme::DARK);
 		return Result::Ok();
@@ -283,18 +285,39 @@ DockSpace             ID=0xF442860A Window=0xD8117908 Pos=0,78 Size=1920,954 Spl
 		ImGui::DestroyContext();
 	}
 
-	void ImGuiManager::begin()
+	void ImGuiManager::begin(GLFWwindow* window)
 	{
+		// Use the monitor containing the editor, including when it moves between displays.
+		float scale = 1.0f;
+		glfwGetWindowContentScale(window, &scale, nullptr);
+		if (scale <= 0) scale = 1.0f;
+		auto& io = ImGui::GetIO();
+		const bool rebuild = styleScale != scale;
+		if (rebuild)
+		{
+			ImGui_ImplOpenGL3_DestroyFontsTexture();
+			Typography::build(Application::getAppDir() + "res/fonts/", scale);
+
+			// Scale from the original metrics, avoiding cumulative rounding on monitor changes.
+			auto& style = ImGui::GetStyle();
+			auto scaled = baseStyle;
+			scaled.ScaleAllSizes(scale);
+			std::copy_n(style.Colors, ImGuiCol_COUNT, scaled.Colors);
+			style = scaled;
+			styleScale = scale;
+			UI::updateBtnSizesDpiScaling(scale);
+		}
+
+		// The backend uploads the first texture when creating its device objects.
 		ImGui_ImplOpenGL3_NewFrame();
+		if (rebuild)
+		{
+			if (!io.Fonts->TexID) ImGui_ImplOpenGL3_CreateFontsTexture();
+			io.Fonts->ClearTexData();
+		}
 		ImGui_ImplGlfw_NewFrame();
 		ImGui::NewFrame();
-
-		float dpiScale = ImGui::GetMainViewport()->DpiScale;
-		if (dpiScale != styleScale)
-		{
-			ImGui::GetStyle().ScaleAllSizes(dpiScale / styleScale);
-			styleScale = dpiScale;
-		}
+		ImGui::GetMainViewport()->DpiScale = scale;
 	}
 
 	void ImGuiManager::draw(GLFWwindow* window)
@@ -309,67 +332,6 @@ DockSpace             ID=0xF442860A Window=0xD8117908 Pos=0,78 Size=1920,954 Spl
 			ImGui::RenderPlatformWindowsDefault();
 			glfwMakeContextCurrent(window);
 		}
-	}
-
-	void ImGuiManager::loadFont(const std::string& filename, float size)
-	{
-		if (!IO::File::exists(filename))
-			return;
-
-		static ImFontConfig fontConfig{};
-		fontConfig.PixelSnapH = true;
-		fontConfig.OversampleH = 1;
-		fontConfig.RasterizerMultiply = 1.05f;
-
-		ImFontGlyphRangesBuilder rangeBuilder;
-		static ImVector<ImWchar> ranges;
-		rangeBuilder.AddRanges(ImGui::GetIO().Fonts->GetGlyphRangesDefault());
-		rangeBuilder.AddRanges(ImGui::GetIO().Fonts->GetGlyphRangesJapanese());
-		rangeBuilder.AddRanges(ImGui::GetIO().Fonts->GetGlyphRangesKorean());
-		rangeBuilder.AddRanges(ImGui::GetIO().Fonts->GetGlyphRangesCyrillic());
-		rangeBuilder.AddRanges(ImGui::GetIO().Fonts->GetGlyphRangesVietnamese());
-		rangeBuilder.AddRanges(ImGui::GetIO().Fonts->GetGlyphRangesChineseFull());
-		// rangeBuilder.AddRanges(ImGui::GetIO().Fonts->GetGlyphRangesThai());
-		// rangeBuilder.AddRanges(ImGui::GetIO().Fonts->GetGlyphRangesGreek());
-		rangeBuilder.BuildRanges(&ranges);
-
-		auto font = ImGui::GetIO().Fonts->AddFontFromFileTTF(filename.c_str(), (int)size,
-		                                                     &fontConfig, ranges.Data);
-		ImGui::GetIO().Fonts->Build();
-	}
-
-	void ImGuiManager::loadIconFont(const std::string& filename, int start, int end, float size)
-	{
-		if (!IO::File::exists(filename))
-			return;
-
-		static ImFontConfig fontConfig{};
-		fontConfig.MergeMode = true;
-		fontConfig.GlyphMinAdvanceX = 13.0f;
-		fontConfig.PixelSnapH = false;
-		fontConfig.OversampleH = 1;
-		const ImWchar iconRanges[] = {
-			static_cast<ImWchar>(start),
-			static_cast<ImWchar>(end),
-			0
-		};
-		ImGui::GetIO().Fonts->AddFontFromFileTTF(filename.c_str(), (int)size, &fontConfig,
-		                                         iconRanges);
-	}
-
-	void ImGuiManager::buildFonts(float dpiScale)
-	{
-		// clear existing fonts on rebuild
-		ImGuiIO& io = ImGui::GetIO();
-		if (!io.Fonts->Fonts.empty())
-			io.Fonts->Clear();
-
-		io.FontDefault = nullptr;
-
-		loadFont(Application::getAppDir() + "res/fonts/NotoSansCJK-Regular.ttc", 16 * dpiScale);
-		loadIconFont(Application::getAppDir() + "res/fonts/fa-solid-900.ttf", ICON_MIN_FA,
-		             ICON_MAX_FA, 12 * dpiScale);
-		ImGui_ImplOpenGL3_CreateFontsTexture();
 	}
 
 	void ImGuiManager::initializeLayout()

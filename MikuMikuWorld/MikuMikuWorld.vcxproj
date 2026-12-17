@@ -198,6 +198,7 @@
     <ClCompile Include="ScoreEditor\Context\HistoryManager.cpp" />
     <ClCompile Include="ScoreEditor\Context\PasteData.cpp" />
     <ClCompile Include="ImGuiManager.cpp" />
+    <ClCompile Include="Typography.cpp" />
     <ClCompile Include="ImGui\imgui.cpp" />
     <ClCompile Include="ImGui\imgui_demo.cpp" />
     <ClCompile Include="ImGui\imgui_draw.cpp" />
@@ -300,6 +301,7 @@
     <ClInclude Include="IconsFontAwesome5.h" />
     <ClInclude Include="ScorePreview\ImageCrop.h" />
     <ClInclude Include="ImGuiManager.h" />
+    <ClInclude Include="Typography.h" />
     <ClInclude Include="ImGui\imconfig.h" />
     <ClInclude Include="ImGui\imgui.h" />
     <ClInclude Include="ImGui\imgui_impl_glfw.h" />
