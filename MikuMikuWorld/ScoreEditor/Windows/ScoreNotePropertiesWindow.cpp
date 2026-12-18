@@ -29,7 +29,7 @@ namespace MikuMikuWorld
 		void selectionTitle(const char* label, const Score& score, int tick)
 		{
 			{
-				Typography::Scope font(Typography::Role::Emphasis);
+				Typography::Scope font(Typography::Role::Section);
 				ImGui::AlignTextToFramePadding();
 				ImGui::TextWrapped("%s", label);
 			}
@@ -46,26 +46,67 @@ namespace MikuMikuWorld
 			}
 		}
 
+		// Keep related values side by side, with labels above both inputs.
+		template<class Draw>
+		void pairedFields(const char* first, const char* second, Draw draw)
+		{
+			const float s = unit(), gap = 10*s;
+			const float room = ImGui::GetContentRegionAvail().x - 6*s;
+			const bool two = second && room >= 160*s;
+			const float w = std::max(1.f, two ? (room-gap)/2 : room);
+			ImGui::Indent(3*s);
+			const auto origin = ImGui::GetCursorScreenPos();
+			auto field = [&](const char* key, bool right) {
+				ImGui::PushID(key);
+				ImGui::BeginGroup();
+				{
+					Typography::Scope captionFont(Typography::Role::Caption);
+					ImGui::TextColored(Layout::muted(), "%s", getString(key));
+				}
+				ImGui::Dummy({0, 3*s});
+				draw(right, w);
+				ImGui::EndGroup();
+				ImGui::PopID();
+			};
+			field(first, false);
+			if (second)
+			{
+				// SameLine would carry the first input's frame padding into the second label.
+				if (two) ImGui::SetCursorScreenPos(origin + ImVec2{w+gap,0});
+				else ImGui::Dummy({0, 5*s});
+				field(second, true);
+			}
+			ImGui::Unindent(3*s);
+			ImGui::Dummy({0, 5*s});
+		}
+
 		bool editTime(int& tick, int division)
 		{
-			double beat = tick / double(TICKS_PER_BEAT);
 			bool changed = false;
-			{
-				Field field("beat", 116);
-				changed = UI::numberField("##beat", ImGuiDataType_Double, &beat, "%.3f", "", field.width);
+			pairedFields("beat", config.showTickInProperties ? "tick" : nullptr, [&](bool ticks, float w) {
+				if (ticks)
+				{
+					if (UI::numberField("##value", ImGuiDataType_S32, &tick, "%d", "", w))
+					{
+						tick = std::max(0, tick);
+						changed = true;
+					}
+					return;
+				}
+				double beat = tick / double(TICKS_PER_BEAT);
+				changed = UI::numberField("##value", ImGuiDataType_Double, &beat, "%.3f", "", w);
 				if (ImGui::IsItemActive())
 				{
-					int delta = (int)ImGui::IsKeyPressed(ImGuiKey_UpArrow) - (int)ImGui::IsKeyPressed(ImGuiKey_DownArrow);
+					const int delta = (int)ImGui::IsKeyPressed(ImGuiKey_UpArrow) - (int)ImGui::IsKeyPressed(ImGuiKey_DownArrow);
 					if (delta)
 					{
 						beat += delta * (ImGui::GetIO().KeyShift ? 16.0 : 4.0) / std::max(1, division);
 						changed = true;
 					}
 				}
-			}
-			if (changed && std::isfinite(beat))
-				tick = (int)std::clamp(std::round(beat*TICKS_PER_BEAT), 0.0, double(INT_MAX));
-			if (config.showTickInProperties) changed |= number("tick", tick, 0, INT_MAX);
+				changed &= std::isfinite(beat);
+				if (changed) tick = (int)std::clamp(std::round(beat*TICKS_PER_BEAT), 0.0, double(INT_MAX));
+			});
 			return changed;
 		}
 
@@ -76,18 +117,6 @@ namespace MikuMikuWorld
 			return mixedInput("##value", value, field.width);
 		}
 
-		bool placementInput(const char* key, float& value, bool mixed, float field)
-		{
-			const char* label = getString(key);
-			ImGui::PushID(key);
-			ImGui::AlignTextToFramePadding();
-			ImGui::TextUnformatted(label);
-			ImGui::SameLine();
-			const bool changed = mixed ? mixedInput("##value", value, field)
-			    : UI::numberField("##value", ImGuiDataType_Float, &value, "%.2f", "", field);
-			ImGui::PopID();
-			return changed && std::isfinite(value);
-		}
 	}
 
 	// A heterogeneous time selection must not collapse onto the first digit typed.
@@ -101,18 +130,16 @@ namespace MikuMikuWorld
 			editTicks = false;
 		}
 		ImGui::PushID((int)selection);
-		auto input = [&](const char* key, std::string& text, bool ticks) {
-			Field field(key, 116);
-			ImGui::SetNextItemWidth(field.width);
+		pairedFields("beat", config.showTickInProperties ? "tick" : nullptr, [&](bool ticks, float w) {
+			auto& text = ticks ? draftTick : draftBeat;
+			ImGui::SetNextItemWidth(w);
 			if (ImGui::InputTextWithHint("##draft", getString("mixed_values"), &text,
 			                             ImGuiInputTextFlags_CharsDecimal | ImGuiInputTextFlags_AutoSelectAll))
 			{
 				editTicks = ticks;
 				(ticks ? draftBeat : draftTick).clear();
 			}
-		};
-		input("beat", draftBeat, false);
-		if (config.showTickInProperties) input("tick", draftTick, true);
+		});
 		const auto& text = editTicks ? draftTick : draftBeat;
 		bool apply = false;
 		if (!text.empty())
@@ -149,9 +176,27 @@ namespace MikuMikuWorld
 		if (count < 2) draftSelection = 0;
 		if (count == 0 && context.selectedMetaEvents.empty())
 		{
-			ImGui::Dummy({0, std::max(0.f, (ImGui::GetContentRegionAvail().y - 90*unit())*0.4f)});
-			heading(ICON_FA_MOUSE_POINTER, "inspector_empty");
-			caption(getString("inspector_pick"));
+			const float s = unit();
+			const float room = ImGui::GetContentRegionAvail().x;
+			const float width = std::max(1.f, std::min(room - 12*s, 235*s));
+			ImGui::Dummy({0, std::max(0.f, (ImGui::GetContentRegionAvail().y - 100*s)*0.4f)});
+			auto center = [&](const char* text, ImVec4 color) {
+				const auto pad = std::max(0.f, (room - ImGui::CalcTextSize(text).x)/2);
+				ImGui::SetCursorPosX(ImGui::GetCursorPosX()+pad);
+				ImGui::TextColored(color, "%s", text);
+			};
+			center(ICON_FA_MOUSE_POINTER, Layout::muted());
+			ImGui::Dummy({0, 7*s});
+			{
+				Typography::Scope heading(Typography::Role::Section);
+				center(getString("inspector_empty"), Layout::ink());
+			}
+			ImGui::Dummy({0, 5*s});
+			ImGui::Indent((room-width)/2);
+			ImGui::PushTextWrapPos(ImGui::GetCursorPosX()+width);
+			ImGui::TextColored(Layout::muted(), "%s", getString("inspector_pick"));
+			ImGui::PopTextWrapPos();
+			ImGui::Unindent((room-width)/2);
 			return;
 		}
 
@@ -321,6 +366,50 @@ namespace MikuMikuWorld
 		}
 		else selectionTitle(getString(first ? selectionName(*first, score) : "hi_speed"), score, tick);
 
+		if (first)
+		{
+			ImGui::Dummy({0, 4*unit()});
+			if (notes.size() == 1)
+			{
+				selectionPreview(score, *first);
+				ImGui::Dummy({0, 7*unit()});
+			}
+			pairedFields("lane", "width", [&](bool width, float w) {
+				const auto member = width ? &Note::width : &Note::lane;
+				float value = first->*member;
+				const bool multiple = std::any_of(notes.begin(), notes.end(), [&](auto id) {
+					return score.notes.at(id).*member != value;
+				});
+				const bool changed = multiple ? mixedInput("##value", value, w)
+				    : UI::numberField("##value", ImGuiDataType_Float, &value, "%.7g", "", w);
+				if (!changed || !std::isfinite(value)) return;
+				beginChange();
+				if (!width)
+				{
+					for (auto id : notes) score.notes.at(id).lane = value;
+					return;
+				}
+				for (auto id : notes)
+				{
+					auto& n = score.notes.at(id);
+					bool allowZero = false;
+					if (n.isHold())
+					{
+						const auto& h = score.holdNotes.at(n.getType() == NoteType::Hold ? id : n.parentID);
+						if (n.getType() == NoteType::Hold) allowZero = h.startType != HoldNoteType::Normal;
+						else if (n.getType() == NoteType::HoldEnd) allowZero = h.endType != HoldNoteType::Normal;
+						else
+						{
+							const int index = findHoldStep(h, id);
+							allowZero = index >= 0 && h.steps[index].type != HoldStepType::Normal;
+						}
+					}
+					n.width = std::max(allowZero ? 0.f : 0.5f, value);
+				}
+			});
+		}
+		divider();
+		heading(ICON_FA_CLOCK, "inspector_position");
 		if (!mixedTick) draftSelection = 0;
 		if (mixedTick ? editMixedTime(selection, count, tick) : editTime(tick, currentDivision))
 		{
@@ -360,51 +449,6 @@ namespace MikuMikuWorld
 					return score.notes.at(id).*member != note.*member;
 				});
 			};
-			const float gap = ImGui::GetStyle().ItemSpacing.x;
-			const float available = ImGui::GetContentRegionAvail().x;
-			const float labels = ImGui::CalcTextSize(getString("lane")).x + ImGui::CalcTextSize(getString("width")).x;
-			const float inputWidth = (available - labels - gap*3)/2;
-			const bool stack = inputWidth < 58*unit();
-			auto placement = [&](const char* key, float& value, bool multiple) {
-				if (!stack) return placementInput(key, value, multiple, inputWidth);
-				Field field(key, 108);
-				return multiple ? mixedInput("##value", value, field.width)
-				                : UI::numberField("##value", ImGuiDataType_Float, &value, "%.2f", "", field.width)
-				                  && std::isfinite(value);
-			};
-			if (placement("lane", note.lane, mixed(&Note::lane)))
-			{
-				beginChange();
-				for (auto id : notes) score.notes.at(id).lane = note.lane;
-			}
-			if (!stack) ImGui::SameLine();
-			if (placement("width", note.width, mixed(&Note::width)))
-			{
-				beginChange();
-				for (auto id : notes)
-				{
-					auto& n = score.notes.at(id);
-					bool allowZero = false;
-					if (n.isHold())
-					{
-						const auto& h = score.holdNotes.at(n.getType() == NoteType::Hold ? id : n.parentID);
-						if (n.getType() == NoteType::Hold) allowZero = h.startType != HoldNoteType::Normal;
-						else if (n.getType() == NoteType::HoldEnd) allowZero = h.endType != HoldNoteType::Normal;
-						else
-						{
-							const int index = findHoldStep(h, id);
-							allowZero = index >= 0 && h.steps[index].type != HoldStepType::Normal;
-						}
-					}
-					n.width = std::max(allowZero ? 0.f : 0.5f, note.width);
-				}
-			}
-			if (notes.size() == 1)
-			{
-				ImGui::Dummy({0,5*unit()});
-				selectionPreview(score, *first);
-			}
-			divider();
 
 			HoldNote* hold = nullptr;
 			bool multipleHold = false;

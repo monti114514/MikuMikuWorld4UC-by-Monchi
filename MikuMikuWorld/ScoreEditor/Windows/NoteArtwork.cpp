@@ -79,7 +79,9 @@ namespace MikuMikuWorld::Inspector
 	{
 		if (mode == TimelineMode::InsertHiSpeed || mode == TimelineMode::InsertGuide)
 		{
-			toolIcon(toolTexture(mode, EditArgs{}), center, side);
+			EditArgs sample;
+			sample.fadeType = FadeType::None;
+			toolIcon(toolTexture(mode, sample), center, side);
 			return;
 		}
 		Note sample(mode == TimelineMode::InsertLong ? NoteType::Hold :
@@ -90,7 +92,7 @@ namespace MikuMikuWorld::Inspector
 			center.y += side*0.2f;
 		}
 		sample.friction = mode == TimelineMode::MakeFriction;
-		noteImage(sample, center, side*1.35f, side*0.66f);
+		noteImage(sample, center, side*1.35f, mode == TimelineMode::InsertLongMid ? side : side*0.66f);
 	}
 
 	void selectionPreview(const Score& score, const Note& note)
@@ -98,7 +100,7 @@ namespace MikuMikuWorld::Inspector
 		if (!std::isfinite(note.lane) || !std::isfinite(note.width)) return;
 		const float span = std::max(1.f, ImGui::GetContentRegionAvail().x);
 		const float s = unit();
-		const float height = 58*s;
+		const float height = 80*s;
 		const ImVec2 start = ImGui::GetCursorScreenPos();
 		ImGui::Dummy({span,height});
 		if (!ImGui::IsItemVisible()) return;
@@ -125,7 +127,7 @@ namespace MikuMikuWorld::Inspector
 
 		const float l = zero + note.lane*lane, r = l + note.width*lane;
 		const ImVec2 center{(l+r)/2,y};
-		const float h = std::min(lane*1.15f, 18*s);
+		const float h = std::clamp(lane*1.25f, 12*s, 24*s);
 		bool visible = true;
 		if (note.isHold())
 		{

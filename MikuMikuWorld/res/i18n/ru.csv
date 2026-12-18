@@ -353,6 +353,7 @@ inspector_pick,Select a note, speed change or event to edit it here.
 inspector_head,Hold start
 inspector_tail,Hold end
 inspector_measure,Measure %d
+inspector_position,Position
 inspector_align,Align %d items at beat %.3f
 inspector_invalid_time,Enter a valid position
 inspector_muted,Note SE is muted while Fake is on.

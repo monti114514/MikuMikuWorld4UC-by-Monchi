@@ -442,6 +442,7 @@ inspector_pick, ノーツ、ハイスピード、BPMなどを選ぶと、ここ�
 inspector_head, スライド始点
 inspector_tail, スライド終点
 inspector_measure, %d 小節
+inspector_position, 位置
 inspector_align, %d 件を %.3f 拍に揃えます
 inspector_invalid_time, 有効な位置を入力してください
 inspector_muted, フェイク中はSEを鳴らしません。
