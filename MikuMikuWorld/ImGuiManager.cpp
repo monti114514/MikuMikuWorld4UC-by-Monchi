@@ -11,8 +11,6 @@
 #include <algorithm>
 #include "Colors.h"
 #include "IO.h"
-#include <filesystem>
-#include <fstream>
 
 namespace MikuMikuWorld
 {
@@ -25,137 +23,6 @@ namespace MikuMikuWorld
 
 		configFilename = Application::getAppDir() + IMGUI_CONFIG_FILENAME;
 
-		std::wstring wConfigFilename = IO::mbToWideStr(configFilename);
-
-		if (!std::filesystem::exists(wConfigFilename)) {
-			std::ofstream file(wConfigFilename);
-			if (file.is_open()) {
-				file << R"([Window][###notes_timeline]
-Pos=251,55
-Size=804,954
-Collapsed=0
-DockId=0x00000001,0
-
-[Window][###chart_properties]
-Pos=1611,580
-Size=309,429
-Collapsed=0
-DockId=0x0000000E,0
-
-[Window][###note_properties]
-Pos=1057,580
-Size=262,429
-Collapsed=0
-DockId=0x0000000C,0
-
-[Window][###options]
-Pos=1589,580
-Size=331,429
-Collapsed=0
-DockId=0x00000004,0
-
-[Window][###presets]
-Pos=0,612
-Size=249,397
-Collapsed=0
-DockId=0x0000000A,1
-
-[Window][###layers]
-Pos=0,55
-Size=249,555
-Collapsed=0
-DockId=0x00000009,0
-
-[Window][###waypoints]
-Pos=0,612
-Size=249,397
-Collapsed=0
-DockId=0x0000000A,0
-
-[Window][InvisibleWindow]
-Pos=0,55
-Size=1920,954
-Collapsed=0
-
-[Window][Debug##Default]
-ViewportPos=210,160
-ViewportId=0x9F5F46A1
-Size=400,400
-Collapsed=0
-
-[Window][##app_toolbar]
-Pos=0,20
-Size=1920,35
-Collapsed=0
-
-[Window][###score_preview]
-Pos=1057,55
-Size=863,523
-Collapsed=0
-DockId=0x00000005,0
-
-[Window][###settings]
-Pos=585,214
-Size=750,600
-Collapsed=0
-
-[Window][###unsaved_changes]
-Pos=735,404
-Size=450,200
-Collapsed=0
-
-[Window][GalleryScreen]
-Pos=0,0
-Size=1920,1009
-Collapsed=0
-
-[Window][###quick_settings]
-Pos=1321,580
-Size=288,429
-Collapsed=0
-DockId=0x0000000D,0
-
-[Window][###serializer_picker]
-Pos=320,185
-Size=1280,659
-Collapsed=0
-
-[Window][###about]
-Pos=710,339
-Size=500,350
-Collapsed=0
-
-[Table][0xD68DAD8B,2]
-RefScale=16
-Column 0  Weight=1.0000
-Column 1  Width=89
-
-[Table][0x519E09DE,2]
-RefScale=16
-Column 0  Width=179
-Column 1  Weight=1.0000
-
-[Docking][Data]
-DockSpace             ID=0xF442860A Window=0xD8117908 Pos=0,78 Size=1920,954 Split=X
-  DockNode            ID=0x00000007 Parent=0xF442860A SizeRef=249,954 Split=Y Selected=0xCB59F716
-    DockNode          ID=0x00000009 Parent=0x00000007 SizeRef=249,555 Selected=0xCB59F716
-    DockNode          ID=0x0000000A Parent=0x00000007 SizeRef=249,397 Selected=0xEC13F1BA
-  DockNode            ID=0x00000008 Parent=0xF442860A SizeRef=1669,954 Split=X
-    DockNode          ID=0x00000001 Parent=0x00000008 SizeRef=804,765 CentralNode=1 Selected=0x7832EA6E
-    DockNode          ID=0x00000002 Parent=0x00000008 SizeRef=863,765 Split=Y
-      DockNode        ID=0x00000005 Parent=0x00000002 SizeRef=250,523 Selected=0x3A83CA69
-      DockNode        ID=0x00000006 Parent=0x00000002 SizeRef=250,429 Split=X Selected=0x25F8FF00
-        DockNode      ID=0x00000003 Parent=0x00000006 SizeRef=530,829 Split=X Selected=0x25F8FF00
-          DockNode    ID=0x0000000B Parent=0x00000003 SizeRef=552,429 Split=X Selected=0x25F8FF00
-            DockNode  ID=0x0000000C Parent=0x0000000B SizeRef=262,429 Selected=0x25F8FF00
-            DockNode  ID=0x0000000D Parent=0x0000000B SizeRef=288,429 Selected=0x46855A0D
-          DockNode    ID=0x0000000E Parent=0x00000003 SizeRef=309,429 Selected=0xD503FE8A
-        DockNode      ID=0x00000004 Parent=0x00000006 SizeRef=331,829 Selected=0x0FDBD4A5
-
-)";
-				file.close();
-			}
-		}
 
 		ImGuiIO& io = ImGui::GetIO();
 		io.ConfigFlags |= ImGuiConfigFlags_DockingEnable | ImGuiConfigFlags_ViewportsEnable |
@@ -362,29 +229,61 @@ DockSpace             ID=0xF442860A Window=0xD8117908 Pos=0,78 Size=1920,954 Spl
 		                           // dockable windows
 		ImGui::PopStyleVar(3);
 
-		std::string dockStrId{ "InvisibleWindowDockSpace" };
-
-		ImGuiID dockSpaceId = ImGui::GetID(dockStrId.c_str());
-		if (!ImGui::DockBuilderGetNode(dockSpaceId))
+		const ImGuiID dockSpaceId = ImGui::GetID("InvisibleWindowDockSpace");
+		if (config.resetWorkspaceRequested || !ImGui::DockBuilderGetNode(dockSpaceId))
 		{
+			config.resetWorkspaceRequested = false;
+			const ImVec2 size = viewport->WorkSize - viewportOffset;
+			const float width = size.x / Typography::scale();
+			ImGui::DockBuilderRemoveNode(dockSpaceId);
 			ImGui::DockBuilderAddNode(dockSpaceId, ImGuiDockNodeFlags_DockSpace);
-			ImGui::DockBuilderSetNodeSize(dockSpaceId, viewport->WorkSize - viewportOffset);
+			ImGui::DockBuilderSetNodeSize(dockSpaceId, size);
 
-			ImGuiID dockMainId = dockSpaceId;
-			ImGuiID midRightId = ImGui::DockBuilderSplitNode(dockMainId, ImGuiDir_Right, 0.25f,
-			                                                 nullptr, &dockMainId);
-			ImGuiID bottomRightId =
-			    ImGui::DockBuilderSplitNode(midRightId, ImGuiDir_Down, 0.3f, nullptr, &midRightId);
-
-			ImGui::DockBuilderDockWindow("###notes_timeline", dockMainId);
-			ImGui::DockBuilderDockWindow("###chart_properties", midRightId);
-			ImGui::DockBuilderDockWindow("###note_properties", midRightId);
-			ImGui::DockBuilderDockWindow("###options", bottomRightId);
-			ImGui::DockBuilderDockWindow("###presets", bottomRightId);
-			ImGui::DockBuilderDockWindow("###layers", bottomRightId);
-			ImGui::DockBuilderDockWindow("###waypoints", bottomRightId);
-
-			ImGui::DockBuilderFinish(dockMainId);
+			// Keep the timeline in the central node. Use tabs when there isn't room
+			// for three readable inspectors alongside it.
+			ImGuiID timeline = dockSpaceId;
+			ImGuiID preview = ImGui::DockBuilderSplitNode(timeline, ImGuiDir_Right,
+			                                               width >= 1200 ? 0.48f : 0.45f, nullptr, &timeline);
+			ImGuiID placement = ImGui::DockBuilderSplitNode(preview, ImGuiDir_Down, 0.46f, nullptr, &preview);
+			ImGuiID layers = placement, bookmarks = placement;
+			ImGuiID chart = placement, notes = placement, pins = placement;
+			if (width >= 1200)
+			{
+				layers = ImGui::DockBuilderSplitNode(timeline, ImGuiDir_Left, 0.25f, nullptr, &timeline);
+				bookmarks = ImGui::DockBuilderSplitNode(layers, ImGuiDir_Down, 0.40f, nullptr, &layers);
+				chart = ImGui::DockBuilderSplitNode(placement, ImGuiDir_Right,
+				                                   width >= 1550 ? 0.35f : 0.52f, nullptr, &placement);
+				notes = width >= 1550 ? ImGui::DockBuilderSplitNode(placement, ImGuiDir_Left, 0.50f, nullptr, &placement) : chart;
+				pins = ImGui::DockBuilderSplitNode(placement, ImGuiDir_Down, 0.40f, nullptr, &placement);
+			}
+			ImGui::DockBuilderDockWindow("###notes_timeline", timeline);
+			ImGui::DockBuilderDockWindow("###score_preview", preview);
+			ImGui::DockBuilderDockWindow("###note_properties", notes);
+			ImGui::DockBuilderDockWindow("###chart_properties", chart);
+			ImGui::DockBuilderDockWindow("###quick_settings", placement);
+			ImGui::DockBuilderDockWindow("###pinned_settings", pins);
+			ImGui::DockBuilderDockWindow("###layers", layers);
+			ImGui::DockBuilderDockWindow("###waypoints", bookmarks);
+			ImGui::DockBuilderDockWindow("###presets", bookmarks);
+			ImGui::DockBuilderFinish(dockSpaceId);
+		}
+		else if (ImGui::GetFrameCount() == 1 && !ImGui::FindWindowSettingsByID(ImHashStr("###pinned_settings")))
+		{
+			// Only migrate the old inspector. Don't rebuild the user's other docks.
+			const auto* previous = ImGui::FindWindowSettingsByID(ImHashStr("###quick_settings"));
+			auto* node = previous && previous->DockId ? ImGui::DockBuilderGetNode(previous->DockId) : nullptr;
+			if (node && node->IsLeafNode())
+			{
+				ImGuiID pins = node->ID;
+				if (!node->IsCentralNode() && node->SizeRef.y >= 280*Typography::scale())
+				{
+					ImGuiID placement;
+					pins = ImGui::DockBuilderSplitNode(node->ID, ImGuiDir_Down, 0.40f, nullptr, &placement);
+					ImGui::DockBuilderDockWindow("###quick_settings", placement);
+				}
+				ImGui::DockBuilderDockWindow("###pinned_settings", pins);
+				ImGui::DockBuilderFinish(dockSpaceId);
+			}
 		}
 
 		ImGui::DockSpace(dockSpaceId, ImVec2(), ImGuiDockNodeFlags_PassthruCentralNode);

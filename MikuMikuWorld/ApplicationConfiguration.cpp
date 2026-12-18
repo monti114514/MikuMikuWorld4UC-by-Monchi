@@ -65,6 +65,8 @@ namespace MikuMikuWorld
 			maximized = jsonIO::tryGetValue<bool>(window, "maximized", maximized);
 			vsync = jsonIO::tryGetValue<bool>(window, "vsync", vsync);
 			showFPS = jsonIO::tryGetValue<bool>(window, "show_fps", showFPS);
+			showPlacementSettings = jsonIO::tryGetValue<bool>(window, "show_placement_settings", true);
+			showPinnedSettings = jsonIO::tryGetValue<bool>(window, "show_pinned_settings", true);
 
 			windowPos = jsonIO::tryGetValue(window, "position", windowPos);
 			if (windowPos.x <= 0)
@@ -330,6 +332,8 @@ namespace MikuMikuWorld
 		config["window"]["maximized"] = maximized;
 		config["window"]["vsync"] = prefs.vsync;
 		config["window"]["show_fps"] = showFPS;
+		config["window"]["show_placement_settings"] = showPlacementSettings;
+		config["window"]["show_pinned_settings"] = showPinnedSettings;
 
 		config["timeline"] = { { "lane_width", prefs.timelineWidth },
 			                   { "notes_height", prefs.notesHeight },

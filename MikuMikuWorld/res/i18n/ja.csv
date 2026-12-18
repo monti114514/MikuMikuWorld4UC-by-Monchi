@@ -432,9 +432,9 @@ edit_target_audio, 音源編集
 playback_speed, 再生速度
 audio_lock, 音源ロック
 level_data, レベルデータ
-inspector_tool, ツール
-inspector_next, 次に配置
-inspector_chart, 譜面に保存
+placement_settings, 配置設定
+placement_hint, 上のツールバーで配置する種類を選ぶと、ここで幅や向きなどを設定できます。
+reset_workspace, パネルを標準配置に戻す
 inspector_color, 色
 inspector_lanes, レーン
 inspector_empty, 選択なし
@@ -454,12 +454,11 @@ inspector_unset, 未設定
 inspector_path, パスを編集
 inspector_offset, 音源オフセット
 inspector_total, ノーツ総数
-quick_settings, 編集ツール
 edit_assist_settings, 編集補助設定
 pinned_settings, ピン留め設定
-pin_quick_setting, 編集ツールにピン留め
+pin_quick_setting, ピン留め設定に追加
 unpin_quick_setting, ピン留めを解除
-no_pinned_settings, ピン留めされた設定はありません
+no_pinned_settings, アプリ設定で項目にカーソルを合わせ、ピンを押すとここに追加できます。
 sus_export_compatibility_title,SUS出力の確認
 sus_export_compatibility_message,SUSでは一部の譜面情報を保存できません。以下を確認してから出力してください。
 sus_export_errors,出力できない項目

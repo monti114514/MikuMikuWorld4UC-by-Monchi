@@ -5,63 +5,25 @@
 
 namespace MikuMikuWorld
 {
-	namespace
-	{
-		void pinnedHeader()
-		{
-			using namespace Preferences;
-			Inspector::heading(ICON_FA_THUMBTACK, "pinned_settings");
-			const auto label = getString("edit");
-			const float w = ImGui::CalcTextSize(label).x + 16*Layout::unit();
-			ImGui::SameLine();
-			if (ImGui::GetContentRegionAvail().x < w) ImGui::NewLine();
-			ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.f, ImGui::GetContentRegionAvail().x - w));
-			if (Layout::quietButton(label, {w, ImGui::GetFrameHeight()}, true, true))
-				ImGui::OpenPopup("##pins");
-
-			if (!ImGui::BeginPopup("##pins")) return;
-			const char* pages[] = {"general", "timeline", "preview"};
-			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {8*Layout::unit(), 6*Layout::unit()});
-			for (int i = 0; i < (int)std::size(pages); ++i)
-			{
-				if (!ImGui::BeginMenu(getString(pages[i]))) continue;
-				std::string_view section;
-				for (const auto& item : settings)
-				{
-					if ((int)item.page != i) continue;
-					if (section != item.section)
-					{
-						section = item.section;
-						ImGui::TextColored(Layout::muted(), "%s", getString(item.section));
-					}
-					ImGui::PushID(item.id);
-					if (ImGui::Selectable(getString(item.label), pinned(config, item.id),
-					                      ImGuiSelectableFlags_DontClosePopups))
-						togglePin(config, config, item.id);
-					ImGui::PopID();
-				}
-				ImGui::EndMenu();
-			}
-			ImGui::PopStyleVar();
-			ImGui::EndPopup();
-		}
-	}
-
-	TimelineMode ScoreOptionsWindow::update(ScoreContext& context, EditArgs& edit, TimelineMode currentMode,
-	                                        bool& backgroundChangePending)
+	void PlacementWindow::update(EditArgs& edit, TimelineMode currentMode)
 	{
 		using namespace Inspector;
-		int mode = (int)currentMode;
-		const bool placing = currentMode != TimelineMode::Select && currentMode != TimelineMode::MakeCritical &&
-		                     currentMode != TimelineMode::MakeDummy && currentMode != TimelineMode::MakeFriction;
-		choice(placing ? "inspector_next" : "inspector_tool", mode, timelineModes,
-		       (int)TimelineMode::TimelineModeMax, false, 0, &edit);
-		const auto next = static_cast<TimelineMode>(mode);
-		if (next == TimelineMode::InsertTap || next == TimelineMode::InsertDamage ||
-		    next == TimelineMode::InsertFlick || next == TimelineMode::InsertLong ||
-		    next == TimelineMode::InsertLongMid || next == TimelineMode::InsertGuide)
+		const float side = Layout::rowHeight();
+		const auto start = ImGui::GetCursorScreenPos();
+		toolIcon(toolTexture(currentMode, edit), start + ImVec2{side/2, side/2}, side - 4*unit());
+		ImGui::Dummy({side, side});
+		ImGui::SameLine();
+		{
+			Typography::Scope title(Typography::Role::Section);
+			ImGui::AlignTextToFramePadding();
+			ImGui::TextUnformatted(getString(timelineModes[(int)currentMode]));
+		}
+
+		if (currentMode == TimelineMode::InsertTap || currentMode == TimelineMode::InsertDamage ||
+		    currentMode == TimelineMode::InsertFlick || currentMode == TimelineMode::InsertLong ||
+		    currentMode == TimelineMode::InsertLongMid || currentMode == TimelineMode::InsertGuide)
 			number("note_width", edit.noteWidth, MIN_NOTE_WIDTH, MAX_NOTE_WIDTH, getString("inspector_lanes"));
-		switch (next)
+		switch (currentMode)
 		{
 		case TimelineMode::InsertFlick:
 			select("flick", edit.flickType, flickDirectionKeys, false, (int)FlickType::Default);
@@ -92,23 +54,12 @@ namespace MikuMikuWorld
 			number("hi_speed_skip_beat", edit.hiSpeedSkip, "%.3f", getString("beat"));
 			toggle("hi_speed_hide_notes", edit.hiSpeedHideNotes);
 			break;
+		case TimelineMode::InsertTap:
+		case TimelineMode::InsertDamage:
+			break; // Only the width is configurable.
+		default:
+			caption(getString("placement_hint"));
+			break;
 		}
-
-		divider();
-		heading(ICON_FA_FILE_ALT, "inspector_chart");
-		if (number("lane_extension", context.workingData.laneExtension, 0, 100, getString("inspector_lanes")))
-			context.commitProperties(ImGui::GetActiveID());
-		bool locked = context.score.audioTrack.locked;
-		if (toggle("audio_lock", locked))
-		{
-			Score prev = context.score;
-			context.score.audioTrack.locked = locked;
-			context.pushHistory("Toggle Audio Lock", std::move(prev));
-		}
-
-		divider();
-		pinnedHeader();
-		SettingsWindow::drawPinned(context, backgroundChangePending);
-		return next;
 	}
 }

@@ -19,7 +19,7 @@ namespace MikuMikuWorld
 		ScorePreviewWindow previewWindow{};
 		ScorePropertiesWindow propertiesWindow{};
 		ScoreNotePropertiesWindow notePropertiesWindow{};
-		ScoreOptionsWindow optionsWindow{};
+		PlacementWindow placementWindow{};
 		PresetsWindow presetsWindow{};
 		DebugWindow debugWindow{};
 		LayersWindow layersWindow{};

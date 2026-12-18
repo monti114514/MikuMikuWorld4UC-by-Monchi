@@ -39,11 +39,10 @@ namespace MikuMikuWorld
 		void update(ScoreContext& context, int currentDivision);
 	};
 
-	class ScoreOptionsWindow
+	class PlacementWindow
 	{
 	  public:
-		TimelineMode update(ScoreContext& context, EditArgs& edit, TimelineMode currentMode,
-		                    bool& backgroundChangePending);
+		void update(EditArgs& edit, TimelineMode currentMode);
 	};
 
 	class PresetsWindow

@@ -188,6 +188,15 @@ namespace MikuMikuWorld
 				divider();
 				if (number("life_point", data.baseLifePoint, 10, 999999))
 					context.commitProperties(ImGui::GetActiveID());
+				if (number("lane_extension", data.laneExtension, 0, 100, getString("inspector_lanes")))
+					context.commitProperties(ImGui::GetActiveID());
+				bool locked = context.score.audioTrack.locked;
+				if (toggle("audio_lock", locked))
+				{
+					Score prev = context.score;
+					context.score.audioTrack.locked = locked;
+					context.pushHistory("Toggle Audio Lock", std::move(prev));
+				}
 			}
 		}
 		ImGui::EndChild();

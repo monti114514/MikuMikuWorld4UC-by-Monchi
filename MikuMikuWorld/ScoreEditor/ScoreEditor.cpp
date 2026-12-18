@@ -418,12 +418,20 @@ namespace MikuMikuWorld
 				notePropertiesWindow.update(context, timeline.getDivision());
 			ImGui::End();
 
-			if (ImGui::Begin(IMGUI_TITLE(ICON_FA_SLIDERS_H, "quick_settings"), nullptr, ImGuiWindowFlags_Static))
+			if (config.showPlacementSettings)
 			{
-				auto tool = optionsWindow.update(context, edit, timeline.getMode(), settingsWindow.isBackgroundChangePending);
-				if (tool != timeline.getMode()) changeTimelineMode(tool);
+				// Keep the old window ID so saved layouts retain their placement dock.
+				const auto title = IO::formatString("%s %s###quick_settings", ICON_FA_SLIDERS_H, getString("placement_settings"));
+				if (ImGui::Begin(title.c_str(), &config.showPlacementSettings, ImGuiWindowFlags_Static))
+					placementWindow.update(edit, timeline.getMode());
+				ImGui::End();
 			}
-			ImGui::End();
+			if (config.showPinnedSettings)
+			{
+				if (ImGui::Begin(IMGUI_TITLE(ICON_FA_THUMBTACK, "pinned_settings"), &config.showPinnedSettings, ImGuiWindowFlags_Static))
+					SettingsWindow::drawPinned(context, settingsWindow.isBackgroundChangePending);
+				ImGui::End();
+			}
 		}
 
 		if (ImGui::Begin(IMGUI_TITLE(ICON_FA_DRAFTING_COMPASS, "presets"), NULL,
@@ -829,6 +837,14 @@ namespace MikuMikuWorld
 
 		if (ImGui::BeginMenu(getString("window")))
 		{
+			ImGui::MenuItem(getString("placement_settings"), nullptr, &config.showPlacementSettings);
+			ImGui::MenuItem(getString("pinned_settings"), nullptr, &config.showPinnedSettings);
+			if (ImGui::MenuItem(getString("reset_workspace")))
+			{
+				config.showPlacementSettings = config.showPinnedSettings = true;
+				config.resetWorkspaceRequested = true;
+			}
+			ImGui::Separator();
 			if (ImGui::MenuItem(getString("vsync"), NULL, &config.vsync))
 				glfwSwapInterval(config.vsync);
 
