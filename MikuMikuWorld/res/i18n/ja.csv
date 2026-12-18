@@ -449,10 +449,14 @@ inspector_muted, フェイク中はSEを鳴らしません。
 inspector_se, ノーツSE
 inspector_order, 重なり順
 inspector_info, 基本情報
-inspector_files, 使用ファイル
+inspector_audio, 音源
+inspector_play, プレイ設定
+inspector_browse, ファイルを選択…
+inspector_music_warning, 音源を変更すると、現在のクリップ編集、オフセット、音源ロックがリセットされます。
+inspector_stats_hint, 総数は始点・終点・中継点を含みます。複数の種類に該当するノーツは重複して数えます。
 inspector_change, 変更
 inspector_unset, 未設定
-inspector_path, パスを編集
+inspector_path, ファイルのパスを入力
 inspector_offset, 音源オフセット
 inspector_total, ノーツ総数
 edit_assist_settings, 編集補助設定
