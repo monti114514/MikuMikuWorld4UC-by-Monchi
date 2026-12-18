@@ -20,7 +20,7 @@ namespace MikuMikuWorld
 		revealBinding = false;
 	}
 
-	void SettingsWindow::updateKeyConfig(float newFooter)
+	void SettingsWindow::updateKeyConfig(bool barVisible)
 	{
 		auto list = allBindings(config.input);
 		const auto saved = allBindings(config.appliedPreferences().input);
@@ -274,10 +274,11 @@ namespace MikuMikuWorld
 				ImGui::EndPopup();
 			}
 			row.finish();
-			if (newFooter && bindingChanged(action, *saved[i])) Layout::keepAboveFooter(newFooter);
+			if (!barVisible && bindingChanged(action, *saved[i])) Layout::keepAboveActions();
 			ImGui::PopID();
 		}
 		if (!previous) ImGui::TextWrapped("%s", getString("prefs_no_results"));
+		if (barVisible) ImGui::Dummy({0, Layout::barClearance()});
 		ImGui::EndChild();
 		ImGui::EndChild();
 	}

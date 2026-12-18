@@ -394,10 +394,10 @@ namespace MikuMikuWorld
 		if (!shown) ImGui::TextDisabled("%s", getString("no_pinned_settings"));
 	}
 
-	void SettingsWindow::drawPage(ScoreContext& context, float newFooter)
+	void SettingsWindow::drawPage(ScoreContext& context, bool barVisible)
 	{
 		const auto& saved = config.appliedPreferences();
-		if (page == Page::Keys) { updateKeyConfig(newFooter); return; }
+		if (page == Page::Keys) { updateKeyConfig(barVisible); return; }
 		Layout::Category groups[std::size(settings) + 2]{{"prefs_all", ICON_FA_TH_LARGE}};
 		int count = 1;
 		for (const auto& item : settings)
@@ -437,17 +437,17 @@ namespace MikuMikuWorld
 			}
 			if (filter && filter != group) continue;
 			drawRow(context, config, item, false, unused);
-			if (newFooter && (valueChanged(item, config, saved) || pinned(config, item.id) != pinned(saved, item.id)))
-				Layout::keepAboveFooter(newFooter);
+			if (!barVisible && (valueChanged(item, config, saved) || pinned(config, item.id) != pinned(saved, item.id)))
+				Layout::keepAboveActions();
 			if (item.control == Control::Theme)
 			{
 				drawColors(config);
-				if (newFooter && colorsChanged(config, saved)) Layout::keepAboveFooter(newFooter);
+				if (!barVisible && colorsChanged(config, saved)) Layout::keepAboveActions();
 			}
 		}
 		if (page == Page::General && (!filter || filter == count - 1))
 			drawResetSection(config, resetTarget, !filter);
-		ImGui::Dummy({0, 8 * Layout::unit()});
+		ImGui::Dummy({0, barVisible ? Layout::barClearance() : 8 * Layout::unit()});
 		ImGui::EndChild();
 	}
 
@@ -469,7 +469,7 @@ namespace MikuMikuWorld
 		if (open && !active)
 		{
 			config.beginPreferencesEdit();
-			hadNestedPopup = false;
+			hadNestedPopup = draggingTitle = false;
 			active = true;
 			hadKeyboardNav = (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_NavEnableKeyboard) != 0;
 			ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
@@ -504,14 +504,19 @@ namespace MikuMikuWorld
 			base.y + (config.settingsPos.y < 0 ? (h - size.y) / 2 : std::min(config.settingsPos.y * scale, h - size.y))
 		};
 		ImGui::SetNextWindowViewport(viewport->ID);
-		ImGui::SetNextWindowPos(pos, ImGuiCond_Appearing);
+		auto& io = ImGui::GetIO();
+		if (draggingTitle && ImGui::IsMouseDragging(ImGuiMouseButton_Left) && ImGui::IsMousePosValid())
+			ImGui::SetNextWindowPos({std::clamp(io.MousePos.x - titleGrab.x, base.x, base.x + w - size.x),
+			                         std::clamp(io.MousePos.y - titleGrab.y, base.y, base.y + h - size.y)});
+		else
+			ImGui::SetNextWindowPos(pos, ImGuiCond_Appearing);
 		ImGui::SetNextWindowSize(size, ImGuiCond_Appearing);
 		ImGui::SetNextWindowSizeConstraints(minimum, {w, h});
 		Layout::Style style(scale);
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0, 0});
 		for (auto color : {ImGuiCol_ResizeGrip, ImGuiCol_ResizeGripHovered, ImGuiCol_ResizeGripActive})
 			ImGui::PushStyleColor(color, ImVec4{});
-		const bool visible = ImGui::BeginPopupModal(window, nullptr, ImGuiWindowFlags_NoTitleBar |
+		const bool visible = ImGui::BeginPopupModal(window, nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
 		        ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoSavedSettings);
 		ImGui::PopStyleColor(3);
 		ImGui::PopStyleVar();
@@ -556,11 +561,13 @@ namespace MikuMikuWorld
 		const float gap = ImGui::GetStyle().ItemSpacing.x;
 		const float margin = 18 * scale;
 		const float width = actual.x - 2 * margin;
-		const float titleWidth = std::max(frame, width - frame - gap);
-		ImGui::SetCursorPos({margin, 8 * scale});
-		const auto start = ImGui::GetCursorScreenPos();
-		ImGui::InvisibleButton("##move", {titleWidth, frame});
-		if (ImGui::IsItemClicked()) ImGui::StartMouseMovingWindow(ImGui::GetCurrentWindow());
+		// NoTitleBar disables ImGui's title-only move policy, so opt in just this strip.
+		ImGui::SetCursorPos({4 * scale, 3 * scale});
+		ImGui::InvisibleButton("##move", {actual.x - margin - frame - gap - 4*scale, frame + 9*scale});
+		draggingTitle = ImGui::IsItemActive() && !nested;
+		if (ImGui::IsItemActivated())
+			titleGrab = {io.MousePos.x - origin.x, io.MousePos.y - origin.y};
+		const ImVec2 start{origin.x + margin, origin.y + 8*scale};
 		auto* draw = ImGui::GetWindowDrawList();
 		draw->AddText({start.x + scale * 4, start.y + 6 * scale}, ImGui::GetColorU32(Layout::muted()),
 		              ICON_FA_SLIDERS_H);
@@ -568,13 +575,13 @@ namespace MikuMikuWorld
 		const ImVec2 titlePos{start.x + 26 * scale, start.y + (frame - title->FontSize) / 2};
 		draw->AddText(title, title->FontSize, titlePos, ImGui::GetColorU32(ImGuiCol_Text), getString("settings"));
 
-		ImGui::SameLine();
+		ImGui::SetCursorPos({actual.x - frame - margin, 8*scale});
 		if (Layout::quietButton(ICON_FA_TIMES, {frame, frame})) requestClose = true;
 		UI::tooltip(getString("prefs_close"));
 
 		ImGui::SetCursorPos({margin - 6 * scale, frame + 12 * scale});
 		const auto modified = modifiedPages(config, config.appliedPreferences());
-		const bool reserveFooter = std::any_of(modified.begin(), modified.end(), [](bool v) { return v; });
+		const bool barVisible = std::any_of(modified.begin(), modified.end(), [](bool v) { return v; });
 		float total = 0;
 		float tabWidths[IM_ARRAYSIZE(tabs)]{};
 		auto* emphasis = Typography::font(Typography::Role::Emphasis);
@@ -599,13 +606,10 @@ namespace MikuMikuWorld
 			if (tabWidths[i] - 26 * scale + gap * 2 > tabWidth) UI::tooltip(label);
 		}
 		ImGui::Separator();
-		// Resize the scroll area, keeping its origin fixed when the action bar appears.
-		const float actionHeight = frame + 24 * scale;
-		const float footer = reserveFooter ? actionHeight : 0;
 		const float border = ImGui::GetStyle().WindowBorderSize;
 		draw->AddRectFilled({origin.x + border, ImGui::GetCursorScreenPos().y},
-		                    {origin.x + actual.x - border, origin.y + actual.y - footer - border},
-		                    ImGui::GetColorU32(Layout::body()), reserveFooter ? 0.f : 10*scale,
+		                    {origin.x + actual.x - border, origin.y + actual.y - border},
+		                    ImGui::GetColorU32(Layout::body()), 10*scale,
 		                    ImDrawFlags_RoundCornersBottom);
 		// The content background can extend all the way down to the resize grip.
 		const ImVec2 corner{origin.x + actual.x - 5*scale, origin.y + actual.y - 5*scale};
@@ -617,10 +621,10 @@ namespace MikuMikuWorld
 		ImGui::SetCursorPosX(std::floor((actual.x - content) / 2));
 		ImGui::PushID((int)page);
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {margin, 6 * scale});
-		if (ImGui::BeginChild("##settings_body", {content, -footer}, false,
+		if (ImGui::BeginChild("##settings_body", {content, 0}, false,
 		                      ImGuiWindowFlags_AlwaysUseWindowPadding | ImGuiWindowFlags_NoScrollbar |
 		                      ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBackground))
-			drawPage(context, reserveFooter ? 0 : actionHeight);
+			drawPage(context, barVisible);
 		ImGui::EndChild();
 		ImGui::PopStyleVar();
 		ImGui::PopID();
@@ -635,18 +639,11 @@ namespace MikuMikuWorld
 				ImGui::SetTooltip("%s", getString("prefs_dirty"));
 		}
 
-		if (reserveFooter && dirty)
+		if (barVisible && dirty)
 		{
-			const auto* apply = getString("prefs_accept");
-			const auto* discard = getString("prefs_revert");
-			const float padding = 2 * ImGui::GetStyle().FramePadding.x;
-			const float primaryWidth = std::max(80*scale, ImGui::CalcTextSize(apply).x + padding);
-			const float actions = primaryWidth + ImGui::CalcTextSize(discard).x + padding + gap;
-			ImGui::Separator();
-			ImGui::SetCursorPos({actual.x - actions - margin, actual.y - frame - 12 * scale});
-			if (Layout::quietButton(discard)) resolveChanges(false, false);
-			ImGui::SameLine();
-			if (UI::primaryButton(apply, {primaryWidth, frame})) resolveChanges(true, false);
+			const auto action = Layout::actionBar();
+			if (action == UI::Decision::Accept || action == UI::Decision::Discard)
+				resolveChanges(action == UI::Decision::Accept, false);
 		}
 
 		if (requestClose && !nested)

@@ -309,13 +309,15 @@ namespace MikuMikuWorld
 				changed = true;
 			}
 			auto lo = ImGui::GetItemRectMin(), hi = ImGui::GetItemRectMax();
-			if (firstSelected == (i == 0))
+			const bool selected = firstSelected == (i == 0);
+			if (selected)
 			{
-				const auto color = ImLerp(ImGui::GetStyleColorVec4(ImGuiCol_Button),
-				                          ImGui::GetStyleColorVec4(ImGuiCol_SliderGrab), 0.24f);
+				const auto color = ImGui::GetStyleColorVec4(ImGuiCol_SliderGrab);
+				ImGui::PushStyleColor(ImGuiCol_Text, contrastText(color));
 				draw->AddRectFilled({lo.x+2*s,lo.y+2*s}, {hi.x-2*s,hi.y-2*s}, ImGui::GetColorU32(color), 5*s);
 			}
 			ImGui::RenderTextClipped(lo, hi, label, nullptr, nullptr, {0.5f, 0.5f});
+			if (selected) ImGui::PopStyleColor();
 			if (ImGui::CalcTextSize(label).x + 6*s > hi.x - lo.x) tooltip(label);
 		}
 		return changed;
@@ -363,7 +365,13 @@ namespace MikuMikuWorld
 	{
 		if (!ImGui::IsPopupOpen(id)) return Decision::Pending;
 		const float s = Typography::scale(), margin = 20*s, gap = 10*s;
-		const float width = std::min(460*s, ImGui::GetMainViewport()->WorkSize.x - 12*s);
+		// A native secondary viewport forces square corners and has its own OS z-order.
+		// Keep the modal and its input barrier in the host window.
+		auto* viewport = ImGui::GetWindowViewport();
+		const float width = std::min(460*s, viewport->WorkSize.x - 12*s);
+		ImGui::SetNextWindowViewport(viewport->ID);
+		ImGui::SetNextWindowPos(ImGui::GetCurrentWindow()->RootWindow->Rect().GetCenter(),
+		                        ImGuiCond_Appearing, {0.5f, 0.5f});
 		ImGui::SetNextWindowSize({width, 0});
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {margin, margin});
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 10*s);
@@ -371,7 +379,8 @@ namespace MikuMikuWorld
 		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {gap, gap});
 		Decision result = Decision::Pending;
 		if (ImGui::BeginPopupModal(id, nullptr, ImGuiWindowFlags_AlwaysAutoResize |
-		                          ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings))
+		                          ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoDocking |
+		                          ImGuiWindowFlags_NoSavedSettings))
 		{
 			windowShadow();
 			ImGui::PushTextWrapPos(0);

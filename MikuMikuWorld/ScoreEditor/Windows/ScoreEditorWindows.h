@@ -64,6 +64,8 @@ namespace MikuMikuWorld
 		Preferences::Page page{ Preferences::Page::Timeline };
 		Preferences::Page resetTarget{ Preferences::Page::General };
 		bool active{}, requestClose{}, hadKeyboardNav{}, hadNestedPopup{};
+		bool draggingTitle{};
+		ImVec2 titleGrab{};
 		int listeningAction = -1, listeningSlot = -1;
 		std::string keySearch;
 		std::array<int, 4> categories{};
@@ -71,9 +73,9 @@ namespace MikuMikuWorld
 		int conflictAction = -1;
 		bool revealBinding{};
 
-		void updateKeyConfig(float newFooter);
+		void updateKeyConfig(bool barVisible);
 		void stopListening();
-		void drawPage(ScoreContext& context, float newFooter);
+		void drawPage(ScoreContext& context, bool barVisible);
 		void resolveChanges(bool apply, bool close);
 
 	public:

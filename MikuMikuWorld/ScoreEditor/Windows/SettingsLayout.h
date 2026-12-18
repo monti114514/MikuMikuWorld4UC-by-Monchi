@@ -51,13 +51,16 @@ namespace MikuMikuWorld::Preferences::Layout
 		~Style() { ImGui::PopStyleColor(11); ImGui::PopStyleVar(8); }
 	};
 
-	// Only scroll when the new action bar would cover the edited row.
-	inline void keepAboveFooter(float footer)
+	inline float barHeight() { return ImGui::GetFrameHeight() + 14*unit(); }
+	inline float barBottomMargin() { return 16*unit(); }
+	inline float barClearance() { return barHeight() + barBottomMargin() + 6*unit(); }
+
+	// Let the last row scroll clear of the floating controls without shrinking the list.
+	inline void keepAboveActions()
 	{
-		if (footer <= 0) return;
-		const auto bottom = ImGui::GetCursorScreenPos().y;
-		const auto limit = ImGui::GetCurrentWindow()->ClipRect.Max.y - footer;
-		if (bottom > limit) ImGui::SetScrollY(ImGui::GetScrollY() + bottom - limit + 2*unit());
+		const float bottom = ImGui::GetCursorScreenPos().y;
+		const float limit = ImGui::GetCurrentWindow()->ClipRect.Max.y - barClearance();
+		if (bottom > limit) ImGui::SetScrollY(ImGui::GetScrollY() + bottom - limit);
 	}
 
 	inline void section(const char* icon, const char* label, bool first)
@@ -98,6 +101,38 @@ namespace MikuMikuWorld::Preferences::Layout
 		return pressed;
 	}
 
+	inline UI::Decision actionBar()
+	{
+		const float s = unit(), gap = 4*s, pad = 7*s;
+		const auto* apply = getString("prefs_accept");
+		const auto* discard = getString("prefs_revert");
+		const float primary = std::max(84*s, ImGui::CalcTextSize(apply).x + 36*s);
+		const float secondary = ImGui::CalcTextSize(discard).x + 32*s;
+		const float width = primary + secondary + gap + 2*pad;
+		const float height = barHeight();
+		const auto size = ImGui::GetWindowSize();
+		ImGui::SetCursorPos({std::floor((size.x - width)/2), size.y - barBottomMargin() - height});
+		ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, height/2);
+		ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, s);
+		ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ImGui::GetFrameHeight()/2);
+		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {pad, pad});
+		ImGui::PushStyleColor(ImGuiCol_ChildBg, tone(IM_COL32(255,255,255,255), IM_COL32(23,24,28,255)));
+		ImGui::PushStyleColor(ImGuiCol_Border, ImLerp(panel(), ink(), 0.22f));
+		UI::Decision action = UI::Decision::Pending;
+		if (ImGui::BeginChild("##pending_changes", {width, height}, true,
+		                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse))
+		{
+			UI::windowShadow();
+			if (quietButton(discard, {secondary, ImGui::GetFrameHeight()})) action = UI::Decision::Discard;
+			ImGui::SameLine(0, gap);
+			if (UI::primaryButton(apply, {primary, ImGui::GetFrameHeight()})) action = UI::Decision::Accept;
+		}
+		ImGui::EndChild();
+		ImGui::PopStyleColor(2);
+		ImGui::PopStyleVar(4);
+		return action;
+	}
+
 	struct Category
 	{
 		const char* label;
@@ -124,9 +159,10 @@ namespace MikuMikuWorld::Preferences::Layout
 			}
 			const bool active = selected == i;
 			ImGui::PushID(i);
-			const auto bg = active ? ImLerp(body(), accent(), 0.18f) : ImVec4{};
+			const auto bg = active ? accent() : ImVec4{};
 			ImGui::PushStyleColor(ImGuiCol_Button, bg);
-			ImGui::PushStyleColor(ImGuiCol_ButtonHovered, active ? ImLerp(bg, ink(), 0.04f) : hover());
+			ImGui::PushStyleColor(ImGuiCol_ButtonHovered, active ? bg : hover());
+			ImGui::PushStyleColor(ImGuiCol_ButtonActive, active ? bg : hover());
 			ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0);
 			if (ImGui::Button("##category", {-1, rowHeight()}) && !active)
 			{
@@ -134,16 +170,16 @@ namespace MikuMikuWorld::Preferences::Layout
 				changed = true;
 			}
 			ImGui::PopStyleVar();
-			ImGui::PopStyleColor(2);
+			ImGui::PopStyleColor(3);
 			auto lo = ImGui::GetItemRectMin(), hi = ImGui::GetItemRectMax();
-			const auto color = active ? ImLerp(accent(), ink(), 0.48f) : muted();
+			const auto color = active ? UI::contrastText(bg) : muted();
 			auto* draw = ImGui::GetWindowDrawList();
 			draw->AddText({lo.x + 10*s, lo.y + (hi.y-lo.y-ImGui::GetFontSize())/2},
 			              ImGui::GetColorU32(color), items[i].icon);
 			lo.x += 34*s;
 			hi.x -= 5*s;
 			Typography::Scope font(active ? Typography::Role::Emphasis : Typography::Role::Body);
-			ImGui::PushStyleColor(ImGuiCol_Text, active ? ink() : muted());
+			ImGui::PushStyleColor(ImGuiCol_Text, color);
 			const char* label = getString(items[i].label);
 			ImGui::RenderTextClipped(lo, hi, label, nullptr, nullptr, {0, 0.5f});
 			ImGui::PopStyleColor();
