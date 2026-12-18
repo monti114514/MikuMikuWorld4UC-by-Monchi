@@ -3,6 +3,7 @@
 #include "TimelineMode.h"
 #include "../../Note.h"
 #include <climits>
+#include <type_traits>
 
 namespace MikuMikuWorld
 {
@@ -43,14 +44,27 @@ namespace MikuMikuWorld::Inspector
 	bool toggle(const char* key, bool& value, bool mixed = false);
 	bool timeSignature(int& numerator, int& denominator);
 	bool guidePalette(GuideColor& color);
+	enum class ChoiceArt { Text, Curve, Speed, Flick, Step, Endpoint, Fade };
+
+	template<class T>
+	constexpr ChoiceArt choiceArt()
+	{
+		if constexpr (std::is_same_v<T, EaseType>) return ChoiceArt::Curve;
+		if constexpr (std::is_same_v<T, HiSpeedEaseType>) return ChoiceArt::Speed;
+		if constexpr (std::is_same_v<T, FlickType>) return ChoiceArt::Flick;
+		if constexpr (std::is_same_v<T, HoldStepType>) return ChoiceArt::Step;
+		if constexpr (std::is_same_v<T, HoldNoteType> || std::is_same_v<T, HoldEndType>) return ChoiceArt::Endpoint;
+		if constexpr (std::is_same_v<T, FadeType>) return ChoiceArt::Fade;
+		return ChoiceArt::Text;
+	}
 	bool choice(const char* key, int& value, const char* const* items, int count,
-	            bool mixed, int first, const EditArgs* tools = nullptr);
+	            bool mixed, int first, ChoiceArt art);
 
 	template<class T, size_t N>
 	bool select(const char* key, T& value, const char* const (&items)[N], bool mixed = false, int first = 0, int count = N)
 	{
 		int index = static_cast<int>(value);
-		if (!choice(key, index, items, count, mixed, first)) return false;
+		if (!choice(key, index, items, count, mixed, first, choiceArt<T>())) return false;
 		value = static_cast<T>(index);
 		return true;
 	}

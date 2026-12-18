@@ -170,62 +170,129 @@ namespace MikuMikuWorld::Inspector
 		draw->PathStroke(ImGui::GetColorU32(ImLerp(Layout::accent(), Layout::ink(), 0.42f)), 0, 1.6f*unit());
 	}
 
-	bool choice(const char* key, int& value, const char* const* items, int count,
-	            bool mixed, int first, const EditArgs* tools)
+	static void choiceImage(ChoiceArt art, const char* item, int index, ImVec2 center, float side)
 	{
-		const bool curve = std::string_view(key) == "ease_type";
-		const bool flick = std::string_view(key) == "flick";
-		const bool decorated = tools || curve || flick;
-		Field field(key, 0, decorated ? 110 : 84);
-		const float h = ImGui::GetFrameHeight();
-		const float icon = h - 3*unit();
+		auto symbol = [&](const char* icon) {
+			const ImVec2 half{side/2, side/2};
+			ImGui::RenderTextClipped(center-half, center+half, icon, nullptr, nullptr, {0.5f,0.5f});
+		};
+		switch (art)
+		{
+		case ChoiceArt::Flick:
+			if (!index) symbol(ICON_FA_BAN);
+			else toolIcon(std::string("timeline_flick_") + flickTypes[index], center, side);
+			break;
+		case ChoiceArt::Curve:
+			curveIcon(index, center, side*0.8f);
+			break;
+		case ChoiceArt::Speed:
+			if (!index) symbol(ICON_FA_MINUS);
+			else curveIcon((int)EaseType::Linear, center, side*0.8f);
+			break;
+		case ChoiceArt::Step:
+			toolIcon(std::string("timeline_hold_step_") + stepTypes[index], center, side);
+			break;
+		case ChoiceArt::Endpoint:
+			if (std::string_view(item) == "hidden") symbol(ICON_FA_EYE_SLASH);
+			else toolIcon(std::string_view(item) == "trace" ? "timeline_trace" : "timeline_hold", center, side);
+			break;
+		case ChoiceArt::Fade:
+			toolIcon(std::string("timeline_guide_green_") + (fadeTypes[index]+5), center, side);
+			break;
+		}
+	}
+
+	static bool imageChoices(const char* key, int& value, const char* const* items, int count,
+	                         bool mixed, int first, ChoiceArt art)
+	{
+		const float s = unit(), gap = 3*s, pad = 3*s, h = ImGui::GetFrameHeight();
+		const bool flick = art == ChoiceArt::Flick;
+		const bool showNone = flick && first == (int)FlickType::None;
+		const int columns = flick ? 3 + (int)showNone : count - first;
+		const char* label = getString(key);
+		const float labelWidth = ImGui::CalcTextSize(label).x + 12*s;
+		const float room = ImGui::GetContentRegionAvail().x - 2*pad;
+		const bool stack = room < labelWidth + 26*s*columns;
+		const float block = flick ? h*2 + gap : h;
+		const float offset = stack ? Layout::rowHeight() : 0;
+		Layout::Row row(block + offset + 8*s);
+		row.at(pad, stack ? 0 : (block-h)/2);
+		ImGui::AlignTextToFramePadding();
+		ImGui::TextUnformatted(label);
+		const float cell = std::clamp((room - (stack ? 0 : labelWidth) + gap)/columns - gap, 1.f, 36*s);
+		const float left = row.width - pad - (cell+gap)*columns + gap;
+		bool changed = false;
+		ImGui::PushID(key);
+		auto button = [&](int index, int column, float y) {
+			const bool active = !mixed && value == index;
+			row.at(left + (cell+gap)*column, offset + y);
+			const auto base = ImGui::GetStyleColorVec4(ImGuiCol_FrameBg);
+			ImGui::PushStyleColor(ImGuiCol_Button, active ? ImLerp(base, Layout::accent(), 0.24f) : base);
+			ImGui::PushID(index);
+			if (ImGui::Button("##choice", {cell,h}) && !active)
+			{
+				value = index;
+				changed = true;
+			}
+			ImGui::PopID();
+			ImGui::PopStyleColor();
+			if (ImGui::IsItemVisible())
+			{
+				const auto a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+				if (active)
+					ImGui::GetWindowDrawList()->AddRect(a, b, ImGui::GetColorU32(ImLerp(Layout::accent(), Layout::ink(), 0.2f)),
+					                                     ImGui::GetStyle().FrameRounding, 0, 1.5f*s);
+				choiceImage(art, items[index], index, (a+b)*0.5f, std::min(cell, h)-2*s);
+			}
+			UI::tooltip(getString(items[index]));
+		};
+		if (flick)
+		{
+			// The directional grid follows the arrows rather than the storage order.
+			constexpr FlickType directions[] = {FlickType::Left, FlickType::Default, FlickType::Right,
+			                                    FlickType::DownLeft, FlickType::Down, FlickType::DownRight};
+			if (showNone) button((int)FlickType::None, 0, (h+gap)/2);
+			for (int i = 0; i < (int)std::size(directions); ++i)
+				button((int)directions[i], (int)showNone + i%3, (h+gap)*(i/3));
+		}
+		else
+			for (int i = first; i < count; ++i) button(i, i-first, 0);
+		ImGui::PopID();
+		row.finish();
+		return changed;
+	}
+
+	bool choice(const char* key, int& value, const char* const* items, int count,
+	            bool mixed, int first, ChoiceArt art)
+	{
+		if (art != ChoiceArt::Text && ImGui::GetContentRegionAvail().x >= 128*unit())
+			return imageChoices(key, value, items, count, mixed, first, art);
+
+		Field field(key);
 		const auto preview = mixed ? getString("mixed_values")
 		                    : value >= first && value < count ? getString(items[value]) : "";
-		const bool image = decorated && !mixed && value >= first && value < count &&
-		                   (!flick || value != 0) && field.width > 2*h + ImGui::CalcTextSize(preview).x + 10*unit();
-		auto draw = [&](int index, ImVec2 center) {
-			if (curve) curveIcon(index, center, icon);
-			else if (tools) toolIcon(toolTexture(static_cast<TimelineMode>(index), *tools), center, icon);
-			else if (flick && index != 0) toolIcon(std::string("timeline_flick_") + flickTypes[index], center, icon);
-		};
 		ImGui::SetNextItemWidth(field.width);
-		const auto start = ImGui::GetCursorScreenPos();
-		const bool open = ImGui::BeginCombo("##choice", image ? "" : preview);
 		bool changed = false;
-		if (open)
+		if (ImGui::BeginCombo("##choice", preview))
 		{
 			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {6*unit(), 4*unit()});
 			for (int i = first; i < count; ++i)
 			{
 				ImGui::PushID(i);
-				const char* label = getString(items[i]);
 				const bool selected = !mixed && value == i;
-				const auto pos = ImGui::GetCursorScreenPos();
-				const float indent = decorated ? h + 4*unit() : 3*unit();
-				const float width = std::max(ImGui::GetContentRegionAvail().x, indent + ImGui::CalcTextSize(label).x + 4*unit());
-				if (ImGui::Selectable("##item", selected, 0, {width,h}) && !selected)
+				if (ImGui::Selectable(getString(items[i]), selected) && !selected)
 				{
 					value = i;
 					changed = true;
 				}
 				if (selected) ImGui::SetItemDefaultFocus();
-				if (ImGui::IsItemVisible())
-				{
-					if (decorated) draw(i, pos + ImVec2{h/2,h/2});
-					ImGui::RenderTextClipped(pos + ImVec2{indent,0}, pos + ImVec2{width,h}, label, nullptr, nullptr, {0,0.5f});
-				}
 				ImGui::PopID();
 			}
 			ImGui::PopStyleVar();
 			ImGui::EndCombo();
 		}
-		if (image)
-		{
-			draw(value, start + ImVec2{h*0.65f,h/2});
-			ImGui::RenderTextClipped(start + ImVec2{h + 7*unit(),0}, start + ImVec2{field.width-h,h},
-			                         getString(items[value]), nullptr, nullptr, {0,0.5f});
-		}
-		else if (ImGui::CalcTextSize(preview).x + h + 10*unit() > field.width) UI::tooltip(preview);
+		else if (ImGui::CalcTextSize(preview).x + ImGui::GetFrameHeight() + 10*unit() > field.width)
+			UI::tooltip(preview);
 		return changed;
 	}
 }
