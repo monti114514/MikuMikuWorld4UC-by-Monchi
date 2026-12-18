@@ -77,7 +77,15 @@ namespace MikuMikuWorld
 		static ImVec4 contrastText(ImVec4 background);
 		static bool primaryButton(const char* label, ImVec2 size = {});
 		static bool toggleSwitch(const char* id, bool& value);
-		static bool sectionTab(const char* label, bool selected, float width);
+		static bool sectionTab(const char* label, bool selected, float width, bool modified = false);
+		static bool slider(const char* id, float& value, float lo, float hi, float width, const char* format);
+		static bool radioChoice(const char* label, bool selected, float width, const ImVec4* sample = nullptr);
+		static bool colorSwatch(const char* id, ImVec4 color, bool selected, float side);
+		static bool segmentedChoice(const char* first, const char* second, bool& firstSelected, float width);
+		enum class Decision { Pending, Back, Discard, Accept };
+		static Decision confirmation(const char* id, const char* title, const char* message,
+		                             const char* back, const char* accept, const char* discard = nullptr);
+		static void windowShadow();
 		static bool numberField(const char* id, ImGuiDataType type, void* value,
 		                        const char* format, const char* unit, float width);
 		static void beginPropertyColumns();

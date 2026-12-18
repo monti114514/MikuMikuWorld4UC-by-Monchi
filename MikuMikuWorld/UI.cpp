@@ -151,7 +151,9 @@ namespace MikuMikuWorld
 		ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImLerp(color, ink, 0.07f));
 		ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImLerp(color, ink, 0.13f));
 		ImGui::PushStyleColor(ImGuiCol_Text, ink);
+		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0);
 		const bool clicked = ImGui::Button(label, size);
+		ImGui::PopStyleVar();
 		ImGui::PopStyleColor(4);
 		return clicked;
 	}
@@ -182,7 +184,7 @@ namespace MikuMikuWorld
 		return clicked;
 	}
 
-	bool UI::sectionTab(const char* label, bool selected, float width)
+	bool UI::sectionTab(const char* label, bool selected, float width, bool modified)
 	{
 		Typography::Scope face(selected ? Typography::Role::Emphasis : Typography::Role::Body);
 		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0);
@@ -190,6 +192,13 @@ namespace MikuMikuWorld
 		const bool clicked = ImGui::Button(label, {width, ImGui::GetFrameHeight() + 10 * Typography::scale()});
 		ImGui::PopStyleColor();
 		ImGui::PopStyleVar();
+		if (modified)
+		{
+			const auto b = ImGui::GetItemRectMax();
+			ImGui::GetWindowDrawList()->AddCircleFilled({b.x - 6*Typography::scale(), ImGui::GetItemRectMin().y + 10*Typography::scale()},
+			    2.5f * Typography::scale(), ImGui::GetColorU32(ImLerp(ImGui::GetStyleColorVec4(ImGuiCol_SliderGrab),
+			                                                         ImGui::GetStyleColorVec4(ImGuiCol_Text), 0.25f)));
+		}
 		if (selected)
 		{
 			const auto a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
@@ -199,6 +208,208 @@ namespace MikuMikuWorld
 			draw->AddRectFilled({a.x, b.y - 3 * Typography::scale()}, b, ImGui::GetColorU32(bar));
 		}
 		return clicked;
+	}
+
+	// Leave dragging, keyboard stepping, navigation and focus to ImGui.
+	bool UI::slider(const char* id, float& value, float lo, float hi, float width, const char* format)
+	{
+		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0);
+		for (auto col : {ImGuiCol_FrameBg, ImGuiCol_FrameBgHovered, ImGuiCol_FrameBgActive,
+		                 ImGuiCol_SliderGrab, ImGuiCol_SliderGrabActive, ImGuiCol_Text})
+			ImGui::PushStyleColor(col, ImVec4{});
+		ImGui::SetNextItemWidth(width);
+		const bool edited = ImGui::SliderFloat(id, &value, lo, hi, format,
+		                                      ImGuiSliderFlags_NoInput | ImGuiSliderFlags_AlwaysClamp);
+		ImGui::PopStyleColor(6);
+		ImGui::PopStyleVar();
+		if (!ImGui::IsItemVisible()) return edited;
+
+		const auto a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+		const float s = Typography::scale();
+		const float y = std::floor((a.y + b.y) / 2);
+		const float inset = std::min(width / 2, 2.f + ImGui::GetStyle().GrabMinSize / 2);
+		const float x0 = a.x + inset, x1 = b.x - inset;
+		const float x = ImLerp(x0, x1, std::clamp((value - lo) / (hi - lo), 0.f, 1.f));
+		auto* draw = ImGui::GetWindowDrawList();
+		auto color = ImGui::GetStyleColorVec4(ImGuiCol_SliderGrab);
+		const auto ink = ImGui::GetStyleColorVec4(ImGuiCol_Text);
+		if (contrastText(color).x == contrastText(ImGui::GetStyleColorVec4(ImGuiCol_ChildBg)).x)
+			color = ImLerp(color, ink, 0.28f);
+		// ImDrawList::AddRectFilled limits the radius to less than half the height.
+		// Explicit semicircles keep even a four-pixel track fully rounded.
+		auto track = [&](float end, ImU32 fill) {
+			draw->PathArcTo({x0, y}, 2*s, IM_PI * 0.5f, IM_PI * 1.5f, 8);
+			draw->PathArcTo({end, y}, 2*s, -IM_PI * 0.5f, IM_PI * 0.5f, 8);
+			draw->PathFillConvex(fill);
+		};
+		track(x1, ImGui::GetColorU32(ImGuiCol_Text, 0.25f));
+		if (x > x0) track(x, ImGui::GetColorU32(color));
+		if (ImGui::IsItemActive())
+			draw->AddCircleFilled({x,y}, 13 * s, ImGui::GetColorU32(ImGuiCol_SliderGrab, 0.22f));
+		draw->AddCircleFilled({x,y}, (ImGui::IsItemActive() || ImGui::IsItemHovered() ? 8 : 7) * s,
+		                      ImGui::GetColorU32(color));
+		return edited;
+	}
+
+	// Transparent buttons keep keyboard activation and the full label hit area.
+	static bool choiceButton(const char* id, ImVec2 size)
+	{
+		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0);
+		ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{});
+		const bool pressed = ImGui::Button(id, size);
+		ImGui::PopStyleColor();
+		ImGui::PopStyleVar();
+		return pressed;
+	}
+
+	bool UI::radioChoice(const char* label, bool selected, float width, const ImVec4* sample)
+	{
+		const bool pressed = choiceButton("##option", {width, ImGui::GetFrameHeight()});
+		if (!ImGui::IsItemVisible()) return pressed;
+		auto a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+		const float s = Typography::scale();
+		const ImVec2 center{a.x + 14 * s, (a.y + b.y) / 2};
+		const auto ink = ImGui::GetStyleColorVec4(ImGuiCol_Text);
+		const auto ring = selected ? ImGui::GetColorU32(ImLerp(ImGui::GetStyleColorVec4(ImGuiCol_SliderGrab), ink, 0.25f))
+		                           : ImGui::GetColorU32(ImGuiCol_Text, 0.55f);
+		auto* draw = ImGui::GetWindowDrawList();
+		draw->AddCircle(center, 6.5f * s, ring, 24, 1.5f * s);
+		if (selected) draw->AddCircleFilled(center, 3.5f * s, ring);
+		a.x += 27 * s;
+		if (sample && b.x - a.x >= ImGui::CalcTextSize(label).x + 22 * s)
+		{
+			const ImVec2 lo{a.x, center.y - 7*s}, hi{a.x + 16*s, center.y + 7*s};
+			draw->AddRectFilled(lo, hi, ImGui::GetColorU32(*sample), 3*s);
+			draw->AddRect(lo, hi, ImGui::GetColorU32(ImGuiCol_Text, 0.4f), 3*s);
+			draw->AddLine({lo.x + 2*s, lo.y + 5*s}, {hi.x - 2*s, lo.y + 5*s},
+			              ImGui::GetColorU32(contrastText(*sample)), s);
+			a.x += 22 * s;
+		}
+		ImGui::RenderTextClipped(a, b, label, nullptr, nullptr, {0, 0.5f});
+		if (ImGui::CalcTextSize(label).x > b.x - a.x) tooltip(label);
+		return pressed;
+	}
+
+	bool UI::segmentedChoice(const char* first, const char* second, bool& firstSelected, float width)
+	{
+		const float s = Typography::scale();
+		auto* draw = ImGui::GetWindowDrawList();
+		auto a = ImGui::GetCursorScreenPos();
+		draw->AddRectFilled(a, {a.x + width, a.y + ImGui::GetFrameHeight()},
+		                    ImGui::GetColorU32(ImGuiCol_FrameBg), 7*s);
+		bool changed = false;
+		for (int i = 0; i < 2; ++i)
+		{
+			if (i) ImGui::SameLine(0, 0);
+			const char* label = i ? second : first;
+			if (choiceButton(i ? "##second" : "##first", {width / 2, ImGui::GetFrameHeight()}) &&
+			    firstSelected != (i == 0))
+			{
+				firstSelected = !firstSelected;
+				changed = true;
+			}
+			auto lo = ImGui::GetItemRectMin(), hi = ImGui::GetItemRectMax();
+			if (firstSelected == (i == 0))
+			{
+				const auto color = ImLerp(ImGui::GetStyleColorVec4(ImGuiCol_Button),
+				                          ImGui::GetStyleColorVec4(ImGuiCol_SliderGrab), 0.24f);
+				draw->AddRectFilled({lo.x+2*s,lo.y+2*s}, {hi.x-2*s,hi.y-2*s}, ImGui::GetColorU32(color), 5*s);
+			}
+			ImGui::RenderTextClipped(lo, hi, label, nullptr, nullptr, {0.5f, 0.5f});
+			if (ImGui::CalcTextSize(label).x + 6*s > hi.x - lo.x) tooltip(label);
+		}
+		return changed;
+	}
+
+	bool UI::colorSwatch(const char* id, ImVec4 color, bool selected, float side)
+	{
+		const bool pressed = choiceButton(id, {side, side});
+		if (!ImGui::IsItemVisible()) return pressed;
+		const auto a = ImGui::GetItemRectMin();
+		const float r = side / 2;
+		const ImVec2 center{a.x + r, a.y + r};
+		auto* draw = ImGui::GetWindowDrawList();
+		draw->AddCircleFilled(center, r * 0.72f, ImGui::GetColorU32(color));
+		draw->AddCircle(center, r * 0.72f, ImGui::GetColorU32(ImGuiCol_Text, 0.22f));
+		if (selected)
+		{
+			draw->AddCircle(center, r * 0.95f, ImGui::GetColorU32(ImGuiCol_Text), 32, 1.75f * Typography::scale());
+			ImGui::RenderCheckMark(draw, {center.x - r * 0.44f, center.y - r * 0.44f},
+			                       ImGui::GetColorU32(contrastText(color)), r * 0.88f);
+		}
+		return pressed;
+	}
+
+	void UI::windowShadow()
+	{
+		auto* window = ImGui::GetCurrentWindow();
+		if (window->ViewportOwned) return;
+		auto* draw = window->DrawList;
+		const auto a = window->Pos;
+		const auto b = window->Rect().Max;
+		const float s = Typography::scale();
+		draw->PushClipRectFullScreen();
+		for (int i = 1; i <= 14; ++i)
+		{
+			const float spread = s * i;
+			draw->AddRect({a.x - spread, a.y - spread * 0.65f}, {b.x + spread, b.y + spread * 1.35f},
+			              IM_COL32(0, 0, 0, (15 - i) * 2), window->WindowRounding + spread, 0, 1.5f * s);
+		}
+		draw->PopClipRect();
+	}
+
+	UI::Decision UI::confirmation(const char* id, const char* title, const char* message,
+	                              const char* back, const char* accept, const char* discard)
+	{
+		if (!ImGui::IsPopupOpen(id)) return Decision::Pending;
+		const float s = Typography::scale(), margin = 20*s, gap = 10*s;
+		const float width = std::min(460*s, ImGui::GetMainViewport()->WorkSize.x - 12*s);
+		ImGui::SetNextWindowSize({width, 0});
+		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {margin, margin});
+		ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 10*s);
+		ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 5*s);
+		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {gap, gap});
+		Decision result = Decision::Pending;
+		if (ImGui::BeginPopupModal(id, nullptr, ImGuiWindowFlags_AlwaysAutoResize |
+		                          ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings))
+		{
+			windowShadow();
+			ImGui::PushTextWrapPos(0);
+			{
+				Typography::Scope heading(Typography::Role::Section);
+				ImGui::TextUnformatted(title);
+			}
+			ImGui::TextColored(ImLerp(ImGui::GetStyleColorVec4(ImGuiCol_Text),
+			                          ImGui::GetStyleColorVec4(ImGuiCol_PopupBg), 0.22f), "%s", message);
+			ImGui::PopTextWrapPos();
+			ImGui::Spacing();
+			ImGui::Separator();
+			const auto buttonWidth = [](const char* label) {
+				return ImGui::CalcTextSize(label).x + 2*ImGui::GetStyle().FramePadding.x;
+			};
+			const float right = buttonWidth(accept) + (discard ? buttonWidth(discard) + gap : 0.f);
+			ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{});
+			ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0);
+			if (ImGui::Button(back) || (!ImGui::IsWindowAppearing() && ImGui::IsKeyPressed(ImGuiKey_Escape, false)))
+				result = Decision::Back;
+			if (buttonWidth(back) + gap + right <= width - margin * 2) ImGui::SameLine();
+			if (right <= width - margin * 2) ImGui::SetCursorPosX(width - margin - right);
+			if (discard)
+			{
+				const bool light = ImGui::GetStyleColorVec4(ImGuiCol_Text).x < 0.5f;
+				ImGui::PushStyleColor(ImGuiCol_Text, light ? IM_COL32(168,46,38,255) : IM_COL32(255,155,145,255));
+				if (ImGui::Button(discard)) result = Decision::Discard;
+				ImGui::PopStyleColor();
+				if (right <= width - margin * 2) ImGui::SameLine();
+			}
+			ImGui::PopStyleVar();
+			ImGui::PopStyleColor();
+			if (primaryButton(accept)) result = Decision::Accept;
+			if (result != Decision::Pending) ImGui::CloseCurrentPopup();
+			ImGui::EndPopup();
+		}
+		ImGui::PopStyleVar(4);
+		return result;
 	}
 
 	// Keep the unit inside the field's outline but outside the editable text.

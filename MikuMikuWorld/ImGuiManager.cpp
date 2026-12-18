@@ -322,7 +322,13 @@ DockSpace             ID=0xF442860A Window=0xD8117908 Pos=0,78 Size=1920,954 Spl
 
 	void ImGuiManager::draw(GLFWwindow* window)
 	{
+		// ImGui emits the dim layer during Render, after popup style scopes have ended.
+		ImGui::EndFrame(); // Balance the frame's implicit window before pushing a render-only color.
+		auto* modal = ImGui::GetTopMostPopupModal();
+		const bool settingsOpen = modal && modal->ID == ImHashStr("###settings");
+		if (settingsOpen) ImGui::PushStyleColor(ImGuiCol_ModalWindowDimBg, ImVec4{0, 0, 0, 0.7f});
 		ImGui::Render();
+		if (settingsOpen) ImGui::PopStyleColor();
 		ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
 		if (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
