@@ -437,6 +437,23 @@ inspector_next, 次に配置
 inspector_chart, 譜面に保存
 inspector_color, 色
 inspector_lanes, レーン
+inspector_empty, 選択なし
+inspector_pick, ノーツ、ハイスピード、BPMなどを選ぶと、ここで編集できます。
+inspector_head, スライド始点
+inspector_tail, スライド終点
+inspector_measure, %d 小節
+inspector_align, %d 件を %.3f 拍に揃えます
+inspector_invalid_time, 有効な位置を入力してください
+inspector_muted, フェイクは無音です。SEは既定に戻ります。
+inspector_se, ノーツSE
+inspector_order, 重なり順
+inspector_info, 基本情報
+inspector_files, 使用ファイル
+inspector_change, 変更
+inspector_unset, 未設定
+inspector_path, パスを編集
+inspector_offset, 音源オフセット
+inspector_total, ノーツ総数
 quick_settings, 編集ツール
 edit_assist_settings, 編集補助設定
 pinned_settings, ピン留め設定

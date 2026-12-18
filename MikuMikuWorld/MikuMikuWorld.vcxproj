@@ -244,6 +244,7 @@
     <ClCompile Include="ScoreEditor\Windows\ScoreEditorDebugWindow.cpp" />
     <ClCompile Include="ScoreEditor\Windows\ScoreEditorDialogs.cpp" />
     <ClCompile Include="ScoreEditor\Windows\Inspector.cpp" />
+    <ClCompile Include="ScoreEditor\Windows\NoteArtwork.cpp" />
     <ClCompile Include="ScoreEditor\Windows\ScoreNotePropertiesWindow.cpp" />
     <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimeline.cpp" />
     <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimelineInput.cpp" />

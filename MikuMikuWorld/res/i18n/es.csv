@@ -351,6 +351,23 @@ inspector_next,Place next
 inspector_chart,Saved with chart
 inspector_color,Color
 inspector_lanes,lanes
+inspector_empty,Nothing selected
+inspector_pick,Select a note, speed change or event to edit it here.
+inspector_head,Hold start
+inspector_tail,Hold end
+inspector_measure,Measure %d
+inspector_align,Align %d items at beat %.3f
+inspector_invalid_time,Enter a valid position
+inspector_muted,Fake notes are silent. SE resets to default.
+inspector_se,Note SE
+inspector_order,Draw order
+inspector_info,Details
+inspector_files,Files
+inspector_change,Change
+inspector_unset,Not set
+inspector_path,Edit path
+inspector_offset,Audio offset
+inspector_total,Total notes
 quick_settings,Editing Tools
 edit_assist_settings,Edit Assist Settings
 pinned_settings,Pinned Settings

@@ -20,6 +20,8 @@ namespace MikuMikuWorld
 
 	class ScorePropertiesWindow
 	{
+		bool statistics{};
+
 	  public:
 		std::string pendingLoadMusicFilename{};
 		bool isPendingLoadMusic{ false };
@@ -28,6 +30,11 @@ namespace MikuMikuWorld
 
 	class ScoreNotePropertiesWindow
 	{
+		ImGuiID draftSelection{};
+		std::string draftBeat, draftTick;
+		bool editTicks{};
+		bool editMixedTime(ImGuiID selection, int count, int& tick);
+
 	  public:
 		void update(ScoreContext& context, int currentDivision);
 	};

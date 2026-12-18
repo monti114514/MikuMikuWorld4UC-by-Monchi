@@ -1,689 +1,602 @@
 #include "ScoreEditorWindows.h"
-#include "../../ApplicationConfiguration.h"
-#include "../../Constants.h"
-#include "../../NoteTypes.h"
+#include "Inspector.h"
 #include "ScoreContext.h"
 #include "HiSpeedEdit.h"
-#include "../../UI.h"
 #include "../../Utilities.h"
-
 #include <algorithm>
-#include <climits>
 #include <cmath>
-#include <stdexcept>
 
 namespace MikuMikuWorld
 {
+	using namespace Inspector;
+
+	namespace
+	{
+		const char* selectionName(const Note& note, const Score& score)
+		{
+			if (note.isHold())
+			{
+				const auto& hold = score.holdNotes.at(note.getType() == NoteType::Hold ? note.ID : note.parentID);
+				if (hold.isGuide()) return "guide";
+				if (note.getType() == NoteType::HoldMid) return "hold_step";
+				return note.getType() == NoteType::Hold ? "inspector_head" : "inspector_tail";
+			}
+			if (note.getType() == NoteType::Damage) return "damage";
+			if (note.isFlick()) return "flick";
+			return note.friction ? "trace" : "tap";
+		}
+
+		void selectionTitle(const char* label, const Score& score, int tick)
+		{
+			{
+				Typography::Scope font(Typography::Role::Emphasis);
+				ImGui::AlignTextToFramePadding();
+				ImGui::TextWrapped("%s", label);
+			}
+			if (tick < 0 || score.timeSignatures.empty()) return;
+			const int bar = accumulateMeasures(tick, TICKS_PER_BEAT, score.timeSignatures);
+			const auto pos = IO::formatString(getString("inspector_measure"), bar);
+			Typography::Scope font(Typography::Role::Caption);
+			const float w = ImGui::CalcTextSize(pos.c_str()).x;
+			if (ImGui::GetContentRegionAvail().x > ImGui::GetItemRectSize().x + w + 8*unit())
+			{
+				ImGui::SameLine();
+				ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - w);
+				ImGui::TextColored(Layout::muted(), "%s", pos.c_str());
+			}
+		}
+
+		bool editTime(int& tick, int division)
+		{
+			double beat = tick / double(TICKS_PER_BEAT);
+			bool changed = false;
+			{
+				Field field("beat", 116);
+				changed = UI::numberField("##beat", ImGuiDataType_Double, &beat, "%.3f", "", field.width);
+				if (ImGui::IsItemActive())
+				{
+					int delta = (int)ImGui::IsKeyPressed(ImGuiKey_UpArrow) - (int)ImGui::IsKeyPressed(ImGuiKey_DownArrow);
+					if (delta)
+					{
+						beat += delta * (ImGui::GetIO().KeyShift ? 16.0 : 4.0) / std::max(1, division);
+						changed = true;
+					}
+				}
+			}
+			if (changed && std::isfinite(beat))
+				tick = (int)std::clamp(std::round(beat*TICKS_PER_BEAT), 0.0, double(INT_MAX));
+			if (config.showTickInProperties) changed |= number("tick", tick, 0, INT_MAX);
+			return changed;
+		}
+
+		bool mixedSpeed(const char* label, float& value, bool mixed, const char* suffix)
+		{
+			if (!mixed) return number(label, value, "%.3f", suffix);
+			Field field(label, 108);
+			return mixedInput("##value", value, field.width);
+		}
+
+		bool placementInput(const char* key, float& value, bool mixed, float field)
+		{
+			const char* label = getString(key);
+			ImGui::PushID(key);
+			ImGui::AlignTextToFramePadding();
+			ImGui::TextUnformatted(label);
+			ImGui::SameLine();
+			const bool changed = mixed ? mixedInput("##value", value, field)
+			    : UI::numberField("##value", ImGuiDataType_Float, &value, "%.2f", "", field);
+			ImGui::PopID();
+			return changed && std::isfinite(value);
+		}
+	}
+
+	// A heterogeneous time selection must not collapse onto the first digit typed.
+	bool ScoreNotePropertiesWindow::editMixedTime(ImGuiID selection, int count, int& tick)
+	{
+		if (draftSelection != selection || (editTicks && !config.showTickInProperties))
+		{
+			draftSelection = selection;
+			draftBeat.clear();
+			draftTick.clear();
+			editTicks = false;
+		}
+		ImGui::PushID((int)selection);
+		auto input = [&](const char* key, std::string& text, bool ticks) {
+			Field field(key, 116);
+			ImGui::SetNextItemWidth(field.width);
+			if (ImGui::InputTextWithHint("##draft", getString("mixed_values"), &text,
+			                             ImGuiInputTextFlags_CharsDecimal | ImGuiInputTextFlags_AutoSelectAll))
+			{
+				editTicks = ticks;
+				(ticks ? draftBeat : draftTick).clear();
+			}
+		};
+		input("beat", draftBeat, false);
+		if (config.showTickInProperties) input("tick", draftTick, true);
+		const auto& text = editTicks ? draftTick : draftBeat;
+		bool apply = false;
+		if (!text.empty())
+		{
+			double parsed{};
+			const auto end = text.data() + text.size();
+			const auto result = std::from_chars(text.data(), end, parsed);
+			const double next = std::round(parsed * (editTicks ? 1 : TICKS_PER_BEAT));
+			const bool valid = result.ec == std::errc{} && result.ptr == end && parsed >= 0 &&
+			                   (!editTicks || parsed == next) && next <= INT_MAX;
+			if (valid) ImGui::TextWrapped(getString("inspector_align"), count, next/TICKS_PER_BEAT);
+			else caption(getString("inspector_invalid_time"));
+			const float gap = ImGui::GetStyle().ItemSpacing.x;
+			const float w = std::max(1.f, (ImGui::GetContentRegionAvail().x - gap)/2);
+			const bool cancel = Layout::quietButton(getString("cancel"), {w,0}) || ImGui::IsKeyPressed(ImGuiKey_Escape);
+			ImGui::SameLine();
+			ImGui::BeginDisabled(!valid);
+			apply = UI::primaryButton(getString("prefs_accept"), {w,0}) && !cancel;
+			ImGui::EndDisabled();
+			if (apply) tick = (int)next;
+			if (apply || cancel) draftSelection = 0;
+			ImGui::Dummy({0, 4*unit()});
+		}
+		ImGui::PopID();
+		return apply;
+	}
+
 	void ScoreNotePropertiesWindow::update(ScoreContext& context, int currentDivision)
 	{
-		auto numSelected = context.selectedNotes.size() + context.selectedHiSpeedChanges.size() +
-		                   context.selectedMetaEvents.size();
-		if (numSelected == 0)
+		const auto& notes = context.selectedNotes;
+		const auto& speeds = context.selectedHiSpeedChanges;
+		auto& score = context.score;
+		const int count = (int)(notes.size() + speeds.size());
+		if (count < 2) draftSelection = 0;
+		if (count == 0 && context.selectedMetaEvents.empty())
 		{
-			ImGui::Text("%s", getString("note_properties_not_selected"));
+			ImGui::Dummy({0, std::max(0.f, (ImGui::GetContentRegionAvail().y - 90*unit())*0.4f)});
+			heading(ICON_FA_MOUSE_POINTER, "inspector_empty");
+			caption(getString("inspector_pick"));
 			return;
 		}
 
-		// Capture the score once, immediately before the first real change in this frame.
 		bool edited = false;
 		auto beginChange = [&] {
 			if (!edited)
-				context.history.beginEdit("Edit selection", context.score, ImGui::GetActiveID());
+				context.history.beginEdit("Edit selection", score, ImGui::GetActiveID());
 			edited = true;
 		};
 
-		if (!context.selectedMetaEvents.empty() && context.selectedNotes.empty() &&
-		    context.selectedHiSpeedChanges.empty())
+		if (count == 0)
 		{
 			if (context.selectedMetaEvents.size() > 1)
 			{
-				ImGui::Text("%s", getString("multi_meta"));
+				caption(getString("multi_meta"));
 				return;
 			}
-
 			const SelectedMetaEvent selectedMeta = *context.selectedMetaEvents.begin();
 			int selectedTick = context.getMetaEventTick(selectedMeta);
 			if (selectedTick < 0)
 			{
-				ImGui::Text("%s", getString("note_properties_not_selected"));
+				caption(getString("note_properties_not_selected"));
 				return;
 			}
-
-			if (ImGui::CollapsingHeader(IO::concat(ICON_FA_COG, getString("general"), " ").c_str(),
-			                            ImGuiTreeNodeFlags_DefaultOpen))
+			selectionTitle(getString("meta_event"), score, selectedTick);
+			if (editTime(selectedTick, currentDivision))
+				edited = context.setMetaEventTick(selectedMeta, selectedTick, ImGui::GetActiveID());
+			divider();
+			switch (selectedMeta.kind)
 			{
-				UI::beginPropertyColumns();
-				double beat = selectedTick / static_cast<float>(TICKS_PER_BEAT);
-				UI::propertyLabel(getString("beat"));
-				ImGui::SetNextItemWidth(-1);
-				double step = 4.0 / (currentDivision > 0 ? currentDivision : 4);
-				double step_fast = step * 4.0;
-				bool beatChanged =
-				    ImGui::InputDouble(IO::concat("##", getString("beat")).c_str(), &beat, step,
-				                       step_fast, "%.3f");
-				ImGui::NextColumn();
-
-				if (beatChanged)
-					selectedTick = static_cast<int>(std::round(beat * TICKS_PER_BEAT));
-				const bool tickChanged = config.showTickInProperties &&
-				                         UI::addIntProperty(getString("tick"), selectedTick);
-				if (beatChanged || tickChanged)
-					edited = context.setMetaEventTick(selectedMeta, selectedTick, ImGui::GetActiveID());
-				UI::endPropertyColumns();
-			}
-
-			if (ImGui::CollapsingHeader(getString("meta_event"),
-			                            ImGuiTreeNodeFlags_DefaultOpen))
-			{
-				UI::beginPropertyColumns();
-				switch (selectedMeta.kind)
+			case MetaEventKind::Waypoint:
+				for (Waypoint& waypoint : context.score.waypoints)
 				{
-				case MetaEventKind::Waypoint:
-					for (Waypoint& waypoint : context.score.waypoints)
+					if (waypoint.runtimeId != selectedMeta.key)
+						continue;
+					auto name = waypoint.name;
 					{
-						if (waypoint.runtimeId != selectedMeta.key)
-							continue;
-						auto name = waypoint.name;
-						UI::addStringProperty(getString("waypoint_name"), name);
-						if (name != waypoint.name)
-						{
-							beginChange();
-							waypoint.name = std::move(name);
-						}
+						Field field("waypoint_name");
+						ImGui::SetNextItemWidth(field.width);
+						ImGui::InputText("##name", &name);
 					}
-					break;
-				case MetaEventKind::Bpm:
-					for (Tempo& tempo : context.score.tempoChanges)
-					{
-						if (tempo.runtimeId != selectedMeta.key)
-							continue;
-						float bpm = tempo.bpm;
-						if (UI::addFloatProperty(getString("bpm"), bpm, "%g"))
-						{
-							beginChange();
-							tempo.bpm = std::clamp(bpm, static_cast<float>(MIN_BPM),
-							                       static_cast<float>(MAX_BPM));
-						}
-					}
-					break;
-				case MetaEventKind::TimeSignature:
-					if (context.score.timeSignatures.find((int)selectedMeta.key) !=
-					    context.score.timeSignatures.end())
-					{
-						int selectedMeasure = (int)selectedMeta.key;
-						TimeSignature& ts = context.score.timeSignatures[selectedMeasure];
-						int measure = ts.measure;
-						if (measure == 0)
-						{
-							UI::addReadOnlyProperty(getString("measure"), measure);
-						}
-						else if (UI::addIntProperty(getString("measure"), measure, 0, INT_MAX))
-						{
-							if (measure != selectedMeasure &&
-							    context.score.timeSignatures.find(measure) ==
-							        context.score.timeSignatures.end())
-							{
-								beginChange();
-								TimeSignature moved = ts;
-								context.score.timeSignatures.erase(selectedMeasure);
-								moved.measure = measure;
-								context.score.timeSignatures[measure] = moved;
-								context.selectedMetaEvents.clear();
-								context.selectedMetaEvents.insert(
-								    { MetaEventKind::TimeSignature, static_cast<id_t>(measure) });
-								selectedMeasure = measure;
-							}
-						}
-						auto updatedTsIt = context.score.timeSignatures.find(selectedMeasure);
-						if (updatedTsIt == context.score.timeSignatures.end())
-							break;
-						auto updatedTs = updatedTsIt->second;
-						if (UI::timeSignatureSelect(updatedTs.numerator, updatedTs.denominator))
-						{
-							beginChange();
-							updatedTs.numerator =
-							    std::clamp(abs(updatedTs.numerator), MIN_TIME_SIGNATURE,
-							               MAX_TIME_SIGNATURE_NUMERATOR);
-							updatedTs.denominator =
-							    std::clamp(abs(updatedTs.denominator), MIN_TIME_SIGNATURE,
-							               MAX_TIME_SIGNATURE_DENOMINATOR);
-							updatedTsIt->second = updatedTs;
-						}
-					}
-					break;
-				case MetaEventKind::Skill:
-					if (context.score.skills.find(selectedMeta.key) != context.score.skills.end())
-					{
-						SkillTrigger& skill = context.score.skills[selectedMeta.key];
-						int level = skill.level;
-						auto effect = skill.effect;
-						if (UI::addSelectProperty(getString("skill_effect"), effect, skillEffectTypes,
-						                          arrayLength(skillEffectTypes)))
-						{
-							beginChange();
-							skill.effect = effect;
-						}
-						if (UI::addIntProperty(getString("skill_level"), level, "Lv.%d", 1, 4))
-						{
-							beginChange();
-							skill.level = static_cast<uint8_t>(std::clamp(level, 1, 4));
-						}
-					}
-					break;
-				case MetaEventKind::FeverStart:
-				case MetaEventKind::FeverEnd:
-				{
-					auto fever = context.score.fever;
-					bool changed = UI::addIntProperty(getString("fever_start_tick"), fever.startTick, -1, INT_MAX);
-					changed |= UI::addIntProperty(getString("fever_end_tick"), fever.endTick, -1, INT_MAX);
-					if (changed)
+					if (name != waypoint.name)
 					{
 						beginChange();
-						if (fever.startTick >= 0 && fever.endTick >= 0)
-							fever.endTick = std::max(fever.startTick, fever.endTick);
-						context.score.fever = fever;
+						waypoint.name = std::move(name);
 					}
 				}
-					break;
+				break;
+			case MetaEventKind::Bpm:
+				for (Tempo& tempo : context.score.tempoChanges)
+				{
+					if (tempo.runtimeId != selectedMeta.key)
+						continue;
+					float bpm = tempo.bpm;
+					if (number("bpm", bpm, "%g"))
+					{
+						beginChange();
+						tempo.bpm = std::clamp(bpm, static_cast<float>(MIN_BPM),
+						                       static_cast<float>(MAX_BPM));
+					}
 				}
-				UI::endPropertyColumns();
+				break;
+			case MetaEventKind::TimeSignature:
+				if (context.score.timeSignatures.find((int)selectedMeta.key) !=
+				    context.score.timeSignatures.end())
+				{
+					int selectedMeasure = (int)selectedMeta.key;
+					TimeSignature& ts = context.score.timeSignatures[selectedMeasure];
+					int measure = ts.measure;
+					if (measure == 0)
+					{
+						Field field("measure");
+						ImGui::Text("%d", measure);
+					}
+					else if (number("measure", measure, 0, INT_MAX))
+					{
+						if (measure != selectedMeasure &&
+						    context.score.timeSignatures.find(measure) ==
+						        context.score.timeSignatures.end())
+						{
+							beginChange();
+							TimeSignature moved = ts;
+							context.score.timeSignatures.erase(selectedMeasure);
+							moved.measure = measure;
+							context.score.timeSignatures[measure] = moved;
+							context.selectedMetaEvents.clear();
+							context.selectedMetaEvents.insert(
+							    { MetaEventKind::TimeSignature, static_cast<id_t>(measure) });
+							selectedMeasure = measure;
+						}
+					}
+					auto updatedTsIt = context.score.timeSignatures.find(selectedMeasure);
+					if (updatedTsIt == context.score.timeSignatures.end())
+						break;
+					auto updatedTs = updatedTsIt->second;
+					if (timeSignature(updatedTs.numerator, updatedTs.denominator))
+					{
+						beginChange();
+						updatedTs.numerator =
+						    std::clamp(abs(updatedTs.numerator), MIN_TIME_SIGNATURE,
+						               MAX_TIME_SIGNATURE_NUMERATOR);
+						updatedTs.denominator =
+						    std::clamp(abs(updatedTs.denominator), MIN_TIME_SIGNATURE,
+						               MAX_TIME_SIGNATURE_DENOMINATOR);
+						updatedTsIt->second = updatedTs;
+					}
+				}
+				break;
+			case MetaEventKind::Skill:
+				if (context.score.skills.find(selectedMeta.key) != context.score.skills.end())
+				{
+					SkillTrigger& skill = context.score.skills[selectedMeta.key];
+					int level = skill.level;
+					auto effect = skill.effect;
+					if (select("skill_effect", effect, skillEffectTypes))
+					{
+						beginChange();
+						skill.effect = effect;
+					}
+					if (number("skill_level", level, 1, 4))
+					{
+						beginChange();
+						skill.level = static_cast<uint8_t>(std::clamp(level, 1, 4));
+					}
+				}
+				break;
+			case MetaEventKind::FeverStart:
+			case MetaEventKind::FeverEnd:
+			{
+				auto fever = context.score.fever;
+				bool changed = number("fever_start_tick", fever.startTick, -1, INT_MAX);
+				changed |= number("fever_end_tick", fever.endTick, -1, INT_MAX);
+				if (changed)
+				{
+					beginChange();
+					if (fever.startTick >= 0 && fever.endTick >= 0)
+						fever.endTick = std::max(fever.startTick, fever.endTick);
+					context.score.fever = fever;
+				}
+			}
+				break;
 			}
 
-			if (edited)
-				context.refreshAfterEdit(false);
+			if (edited) context.refreshAfterEdit(false);
 			return;
 		}
 
-		if (numSelected > 1)
-			ImGui::TextWrapped(getString("selection_count"), (int)context.selectedNotes.size(),
-			                   (int)context.selectedHiSpeedChanges.size());
-
-		int selectedTick;
-		int selectedLayer;
-		try
+		if ((!notes.empty() && !score.notes.count(*notes.begin())) ||
+		    (!speeds.empty() && !score.hiSpeedChanges.count(*speeds.begin()))) return;
+		const Note* first = notes.empty() ? nullptr : &score.notes.at(*notes.begin());
+		int tick = first ? first->tick : score.hiSpeedChanges.at(*speeds.begin()).tick;
+		const int layer = first ? first->layer : score.hiSpeedChanges.at(*speeds.begin()).layer;
+		bool mixedTick = false, mixedLayer = false;
+		ImGuiID selection = ImGui::GetID("##selection");
+		auto inspect = [&](const auto& item) {
+			mixedTick |= item.tick != tick;
+			mixedLayer |= item.layer != layer;
+			selection = ImHashData(&item.ID, sizeof(item.ID), selection);
+		};
+		for (auto id : notes) inspect(score.notes.at(id));
+		for (auto id : speeds) inspect(score.hiSpeedChanges.at(id));
+		ImGui::PushID((int)selection);
+		if (count > 1)
 		{
-			selectedTick =
-			    context.selectedNotes.size() >= 1
-			        ? context.score.notes.at(*context.selectedNotes.begin()).tick
-			        : context.score.hiSpeedChanges.at(*context.selectedHiSpeedChanges.begin()).tick;
-			selectedLayer =
-			    context.selectedNotes.size() >= 1
-			        ? context.score.notes.at(*context.selectedNotes.begin()).layer
-			        : context.score.hiSpeedChanges.at(*context.selectedHiSpeedChanges.begin())
-			              .layer;
+			const auto summary = IO::formatString(getString("selection_count"), (int)notes.size(), (int)speeds.size());
+			selectionTitle(summary.c_str(), score, mixedTick ? -1 : tick);
 		}
-		catch (const std::out_of_range& e)
+		else selectionTitle(getString(first ? selectionName(*first, score) : "hi_speed"), score, tick);
+
+		if (!mixedTick) draftSelection = 0;
+		if (mixedTick ? editMixedTime(selection, count, tick) : editTime(tick, currentDivision))
 		{
-			ImGui::Text("%s", getString("note_properties_not_selected"));
-			return;
+			beginChange();
+			for (auto id : notes) score.notes.at(id).tick = tick;
+			for (auto id : speeds) score.hiSpeedChanges.at(id).tick = tick;
 		}
-
-		if (ImGui::CollapsingHeader(IO::concat(ICON_FA_COG, getString("general"), " ").c_str(),
-		                            ImGuiTreeNodeFlags_DefaultOpen))
 		{
-			UI::beginPropertyColumns();
-
-			bool mixedTick = false, mixedLayer = false;
-			auto inspect = [&](const auto& item) {
-				mixedTick |= item.tick != selectedTick;
-				mixedLayer |= item.layer != selectedLayer;
-			};
-			if (numSelected > 1)
+			Field field("layer");
+			const auto label = mixedLayer ? getString("mixed_values")
+			    : layer >= 0 && layer < (int)score.layers.size() ? score.layers[layer].name.c_str() : "";
+			ImGui::SetNextItemWidth(field.width);
+			if (ImGui::BeginCombo("##layer", label))
 			{
-				for (auto id : context.selectedNotes) inspect(context.score.notes.at(id));
-				for (auto id : context.selectedHiSpeedChanges) inspect(context.score.hiSpeedChanges.at(id));
-			}
-			double beat = selectedTick / static_cast<double>(TICKS_PER_BEAT);
-
-			double step = 4.0 / (currentDivision > 0 ? currentDivision : 4);
-			double step_fast = step * 4.0;
-			
-			bool beatChanged = false;
-			if (mixedTick)
-				beatChanged = UI::addMixedNumberProperty(getString("beat"), beat);
-			else
-			{
-				UI::propertyLabel(getString("beat"));
-				beatChanged = ImGui::InputDouble(UI::labelID(getString("beat")), &beat, step, step_fast, "%.3f");
-				ImGui::NextColumn();
-			}
-
-			if (beatChanged)
-				selectedTick = (int)std::clamp(std::round(beat * TICKS_PER_BEAT), 0.0, (double)INT_MAX);
-			const bool tickChanged = config.showTickInProperties &&
-			    (mixedTick ? UI::addMixedNumberProperty(getString("tick"), selectedTick)
-			               : UI::addIntProperty(getString("tick"), selectedTick));
-			if (beatChanged || tickChanged)
-			{
-				beginChange();
-				for (auto id : context.selectedNotes)
-					context.score.notes.at(id).tick = selectedTick;
-				for (auto id : context.selectedHiSpeedChanges)
-					context.score.hiSpeedChanges.at(id).tick = selectedTick;
-			}
-
-			UI::propertyLabel(getString("layer"));
-			const std::string layer_name = mixedLayer ? getString("mixed_values") : context.score.layers[selectedLayer].name;
-			if (ImGui::BeginCombo(IO::concat("##", getString("layer")).c_str(), layer_name.c_str()))
-			{
-				for (int i = 0; i < context.score.layers.size(); i++)
+				for (int i = 0; i < (int)score.layers.size(); ++i)
 				{
-					auto& layer = context.score.layers[i];
-					bool selected = !mixedLayer && selectedLayer == i;
-					if (ImGui::Selectable(layer.name.c_str(), selected))
+					const bool selected = !mixedLayer && layer == i;
+					ImGui::PushID(i);
+					if (ImGui::Selectable(score.layers[i].name.c_str(), selected) && !selected)
 					{
 						beginChange();
-						for (auto& id : context.selectedNotes)
-						{
-							context.score.notes.at(id).layer = i;
-						}
-						for (auto& id : context.selectedHiSpeedChanges)
-						{
-							context.score.hiSpeedChanges.at(id).layer = i;
-						}
+						for (auto id : notes) score.notes.at(id).layer = i;
+						for (auto id : speeds) score.hiSpeedChanges.at(id).layer = i;
 					}
+					ImGui::PopID();
 				}
 				ImGui::EndCombo();
 			}
-
-			UI::endPropertyColumns();
 		}
 
-		if (context.selectedNotes.size() >= 1)
+		if (first)
 		{
-			bool isGuide = false;
-
-			bool multipleHold = false;
-			int holdIndex = -1;
-			for (id_t id : context.selectedNotes)
-			{
-				const Note& n = context.score.notes.at(id);
-				if (n.isHold())
-				{
-					auto prevHoldIndex = holdIndex;
-					if (n.getType() == NoteType::Hold)
-					{
-						holdIndex = id;
-					}
-					else
-					{
-						holdIndex = n.parentID;
-					}
-					if (prevHoldIndex != -1 && prevHoldIndex != holdIndex)
-					{
-						multipleHold = true;
-						break;
-					}
-				}
-			}
-
-			Note note = context.score.notes.at(*context.selectedNotes.begin());
+			divider();
+			Note note = *first;
 			auto mixed = [&](auto member) {
-				return std::any_of(context.selectedNotes.begin(), context.selectedNotes.end(),
-				    [&](id_t id) { return context.score.notes.at(id).*member != note.*member; });
+				return std::any_of(notes.begin(), notes.end(), [&](auto id) {
+					return score.notes.at(id).*member != note.*member;
+				});
 			};
-			bool widthChanged = false;
-			if (ImGui::CollapsingHeader(
-			        IO::concat(ICON_FA_COG, getString("note_properties_note"), " ").c_str(),
-			        ImGuiTreeNodeFlags_DefaultOpen))
-			{
-				UI::beginPropertyColumns();
-
-				if (mixed(&Note::lane) ? UI::addMixedNumberProperty(getString("lane"), note.lane)
-				                         : UI::addFloatProperty(getString("lane"), note.lane, "%.2f"))
-				{
-					beginChange();
-					for (auto& id : context.selectedNotes)
-					{
-						context.score.notes.at(id).lane = note.lane;
-					}
-				}
-
-				if (mixed(&Note::width) ? UI::addMixedNumberProperty(getString("width"), note.width)
-				                         : UI::addFloatProperty(getString("width"), note.width, "%.2f"))
-				{
-					beginChange();
-					widthChanged = true;
-					for (auto& id : context.selectedNotes)
-					{
-						auto& localNote = context.score.notes.at(id);
-						if (localNote.isHold())
-						{
-							auto& hold = context.score.holdNotes.at(
-							    localNote.parentID == -1 ? id : localNote.parentID);
-							if (!((localNote.getType() == NoteType::Hold &&
-							       hold.startType == HoldNoteType::Normal) ||
-							      (localNote.getType() == NoteType::HoldMid &&
-							       hold.steps.at(findHoldStep(hold, localNote.ID)).type ==
-							           HoldStepType::Normal) ||
-							      (localNote.getType() == NoteType::HoldEnd &&
-							       hold.endType == HoldNoteType::Normal)))
-							{
-								localNote.width = std::max(0.0f, note.width);
-								continue;
-							}
-						}
-
-						localNote.width = std::max(0.5f, note.width);
-					}
-				}
-			}
-
-			if (context.hasHoldInSelection())
-			{
-				if (!multipleHold)
-				{
-					auto& hold = context.score.holdNotes.at(holdIndex);
-					auto& holdStart = context.score.notes.at(hold.start.ID);
-
-					isGuide = hold.isGuide();
-					if (widthChanged && context.score.notes.at(note.ID).width == 0 && !isGuide)
-					{
-						if (note.getType() == NoteType::Hold)
-						{
-							hold.startType = HoldNoteType::Hidden;
-						}
-						else if (note.getType() == NoteType::HoldEnd)
-						{
-							hold.endType = HoldNoteType::Hidden;
-						}
-					}
-
-					if (!isGuide)
-					{
-						if (note.getType() == NoteType::Hold || note.getType() == NoteType::HoldEnd)
-						{
-							if (UI::addCheckboxProperty(getString("trace"), note.friction, mixed(&Note::friction)))
-							{
-								beginChange();
-								for (auto& id : context.selectedNotes)
-								{
-									auto& n = context.score.notes.at(id);
-									if (n.canTrace())
-									{
-										n.friction = note.friction;
-									}
-								}
-							}
-						}
-						if (UI::addCheckboxProperty(getString("critical"), note.critical, mixed(&Note::critical)))
-						{
-							beginChange();
-							context.score.notes.at(hold.start.ID).critical = note.critical;
-							for (auto& step : hold.steps)
-							{
-								context.score.notes.at(step.ID).critical = note.critical;
-							}
-							context.score.notes.at(hold.end).critical = note.critical;
-							for (auto& id : context.selectedNotes)
-							{
-								context.score.notes.at(id).critical = note.critical;
-							}
-						}
-
-						bool selectingAnyDummy = !std::all_of(
-						    context.selectedNotes.begin(), context.selectedNotes.end(),
-						    [&](id_t id)
-						    {
-							    auto& n = context.score.notes.at(id);
-							    if (!n.isHold())
-								    return false;
-							    auto& h = context.score.holdNotes.at(
-							        n.getType() == NoteType::Hold ? n.ID : n.parentID);
-							    switch (n.getType())
-							    {
-							    case NoteType::Hold:
-								    return h.startType == HoldNoteType::Hidden;
-							    case NoteType::HoldEnd:
-								    return h.endType == HoldNoteType::Hidden;
-							    case NoteType::HoldMid:
-								    return h[findHoldStep(h, id)].type == HoldStepType::Hidden;
-							    }
-							    return false;
-						    });
-
-						if (selectingAnyDummy &&
-						    UI::addCheckboxProperty(getString("dummy"), note.dummy, mixed(&Note::dummy)))
-						{
-							beginChange();
-							for (auto& id : context.selectedNotes)
-							{
-								auto& n = context.score.notes.at(id);
-								n.dummy = note.dummy;
-								if (n.dummy)
-									n.soundEffect = SoundEffectType::Default;
-							}
-						}
-					}
-
-					if (note.getType() == NoteType::HoldEnd && !isGuide)
-					{
-						if (UI::addFlickSelectPropertyWithNone(getString("flick"), note.flick,
-						                                       flickDirectionKeys,
-						                                       arrayLength(flickDirectionKeys), mixed(&Note::flick)))
-						{
-							beginChange();
-							context.score.notes.at(note.ID).flick = note.flick;
-							context.score.notes.at(hold.start.ID).flick = note.flick;
-							for (auto& id : context.selectedNotes)
-							{
-								auto& n = context.score.notes.at(id);
-								if (!n.isHold())
-								{
-									n.flick = note.flick;
-								}
-							}
-						}
-					}
-				}
-			}
-			else
-			{
-				if (UI::addCheckboxProperty(getString("trace"), note.friction, mixed(&Note::friction)))
-				{
-					beginChange();
-					for (auto& id : context.selectedNotes)
-					{
-						auto& n = context.score.notes.at(id);
-						if (n.canTrace())
-						{
-							n.friction = note.friction;
-						}
-					}
-				}
-				if (UI::addCheckboxProperty(getString("critical"), note.critical, mixed(&Note::critical)))
-				{
-					beginChange();
-					for (auto& id : context.selectedNotes)
-					{
-						context.score.notes.at(id).critical = note.critical;
-					}
-				}
-				if (UI::addFlickSelectPropertyWithNone(getString("flick"), note.flick,
-				                                       flickDirectionKeys,
-				                                       arrayLength(flickDirectionKeys), mixed(&Note::flick)))
-				{
-					beginChange();
-					for (auto& id : context.selectedNotes)
-					{
-						auto& n = context.score.notes.at(id);
-						if (n.canFlick())
-						{
-							n.flick = note.flick;
-						}
-					}
-				}
-
-				if (UI::addCheckboxProperty(getString("dummy"), note.dummy, mixed(&Note::dummy)))
-				{
-					beginChange();
-					for (auto& id : context.selectedNotes)
-					{
-						auto& n = context.score.notes.at(id);
-						n.dummy = note.dummy;
-						if (n.dummy)
-							n.soundEffect = SoundEffectType::Default;
-					}
-				}
-			}
-
-			bool hasEditableSoundEffect = false, mixedSound = false;
-			SoundEffectType soundEffect = note.soundEffect;
-			for (auto id : context.selectedNotes)
-			{
-				auto& n = context.score.notes.at(id);
-				if (!n.canSoundEffect())
-					continue;
-				if (!hasEditableSoundEffect)
-					soundEffect = n.soundEffect;
-					else if (n.soundEffect != soundEffect)
-						mixedSound = true;
-				hasEditableSoundEffect = true;
-			}
-
-			if (hasEditableSoundEffect &&
-			    UI::addSelectProperty(getString("sound_effect"), soundEffect,
-			                          soundEffectTypes, arrayLength(soundEffectTypes), mixedSound))
+			const float gap = ImGui::GetStyle().ItemSpacing.x;
+			const float available = ImGui::GetContentRegionAvail().x;
+			const float labels = ImGui::CalcTextSize(getString("lane")).x + ImGui::CalcTextSize(getString("width")).x;
+			const float inputWidth = (available - labels - gap*3)/2;
+			const bool stack = inputWidth < 58*unit();
+			auto placement = [&](const char* key, float& value, bool multiple) {
+				if (!stack) return placementInput(key, value, multiple, inputWidth);
+				Field field(key, 108);
+				return multiple ? mixedInput("##value", value, field.width)
+				                : UI::numberField("##value", ImGuiDataType_Float, &value, "%.2f", "", field.width)
+				                  && std::isfinite(value);
+			};
+			if (placement("lane", note.lane, mixed(&Note::lane)))
 			{
 				beginChange();
-				for (auto& id : context.selectedNotes)
-				{
-					auto& n = context.score.notes.at(id);
-					if (n.canSoundEffect())
-						n.soundEffect = soundEffect;
-				}
+				for (auto id : notes) score.notes.at(id).lane = note.lane;
 			}
-
-			UI::endPropertyColumns();
-			if (context.hasHoldInSelection())
+			if (!stack) ImGui::SameLine();
+			if (placement("width", note.width, mixed(&Note::width)))
 			{
-				if (ImGui::CollapsingHeader(IO::concat(ICON_FA_COG,
-				                                       isGuide
-				                                           ? getString("note_properties_guide")
-				                                           : getString("note_properties_hold_note"),
-				                                       " ")
-				                                .c_str(),
-				                            ImGuiTreeNodeFlags_DefaultOpen))
+				beginChange();
+				for (auto id : notes)
 				{
-
-					if (multipleHold)
+					auto& n = score.notes.at(id);
+					bool allowZero = false;
+					if (n.isHold())
 					{
-						ImGui::Text("%s", getString("note_properties_many_hold_notes"));
-					}
-					else
-					{
-						auto& hold = context.score.holdNotes.at(holdIndex);
-						UI::beginPropertyColumns();
-
-						const bool startSelected = context.selectedNotes.count(hold.start.ID) != 0;
-						const bool endSelected = context.selectedNotes.count(hold.end) != 0;
-						std::vector<HoldStep*> selectedSteps;
-						for (auto id : context.selectedNotes)
-						{
-							if (context.score.notes.at(id).getType() != NoteType::HoldMid) continue;
-							const int index = findHoldStep(hold, id);
-							if (index >= 0) selectedSteps.push_back(&hold.steps.at(index));
-						}
-
-						auto editSteps = [&](const char* label, auto field, const char* const* names,
-						                     int count, bool includeStart) {
-							const bool useStart = includeStart && startSelected;
-							if (!useStart && selectedSteps.empty()) return;
-							auto value = useStart ? hold.start.*field : selectedSteps.front()->*field;
-							const bool multiple = std::any_of(selectedSteps.begin(), selectedSteps.end(),
-							    [&](const HoldStep* step) { return step->*field != value; });
-							if (UI::addSelectProperty(getString(label), value, names, count, multiple))
-							{
-								beginChange();
-								if (useStart) hold.start.*field = value;
-								for (auto* step : selectedSteps) step->*field = value;
-							}
-						};
-						editSteps("ease_type", &HoldStep::ease, easeTypes, arrayLength(easeTypes), true);
-						editSteps("step_type", &HoldStep::type, stepTypes, arrayLength(stepTypes), false);
-						editSteps("hold_step_layer", &HoldStep::layer, holdStepLayers, arrayLength(holdStepLayers), true);
-
-
-						if (isGuide)
-						{
-							auto color = hold.guideColor;
-							auto fade = hold.fadeType;
-							bool changed = UI::addSelectProperty(getString("guide_color"), color,
-							                                     guideColorsForString, arrayLength(guideColors));
-							changed |= UI::addSelectProperty(getString("fade_type"), fade, fadeTypes,
-							                                 arrayLength(fadeTypes));
-							if (changed)
-							{
-								beginChange();
-								hold.guideColor = color;
-								hold.fadeType = fade;
-							}
-						}
+						const auto& h = score.holdNotes.at(n.getType() == NoteType::Hold ? id : n.parentID);
+						if (n.getType() == NoteType::Hold) allowZero = h.startType != HoldNoteType::Normal;
+						else if (n.getType() == NoteType::HoldEnd) allowZero = h.endType != HoldNoteType::Normal;
 						else
 						{
-							if (startSelected || endSelected)
-							{
-								auto holdType = startSelected ? hold.startType : hold.endType;
-								const bool mixedType = startSelected && endSelected && hold.startType != hold.endType;
-								if (UI::addSelectProperty(getString("hold_type"), holdType, holdTypes, 2, mixedType))
-								{
-									beginChange();
-									if (startSelected) hold.startType = holdType;
-									if (endSelected) hold.endType = holdType;
-								}
-							}
-
-
-							bool dummy = hold.dummy;
-							if (UI::addCheckboxProperty(getString("hold_dummy"), dummy))
-							{
-								beginChange();
-								hold.dummy = dummy;
-							}
+							const int index = findHoldStep(h, id);
+							allowZero = index >= 0 && h.steps[index].type != HoldStepType::Normal;
 						}
 					}
+					n.width = std::max(allowZero ? 0.f : 0.5f, note.width);
+				}
+			}
+			if (notes.size() == 1)
+			{
+				ImGui::Dummy({0,5*unit()});
+				selectionPreview(score, *first);
+			}
+			divider();
+
+			HoldNote* hold = nullptr;
+			bool multipleHold = false;
+			Note* flick = nullptr;
+			Note* trace = nullptr;
+			Note* sound = nullptr;
+			bool mixedFlick = false, mixedTrace = false, mixedSound = false;
+			bool allowDummy = false;
+			for (auto id : notes)
+			{
+				auto& n = score.notes.at(id);
+				if (n.isHold())
+				{
+					auto& h = score.holdNotes.at(n.getType() == NoteType::Hold ? id : n.parentID);
+					multipleHold |= hold && hold != &h;
+					hold = &h;
+					if (n.getType() == NoteType::Hold) allowDummy |= h.startType != HoldNoteType::Hidden;
+					else if (n.getType() == NoteType::HoldEnd) allowDummy |= h.endType != HoldNoteType::Hidden;
+					else
+					{
+						const int index = findHoldStep(h, id);
+						allowDummy |= index >= 0 && h.steps[index].type != HoldStepType::Hidden;
+					}
+				}
+				else allowDummy = true;
+				if (n.canFlick())
+				{
+					mixedFlick |= flick && flick->flick != n.flick;
+					flick = &n;
+				}
+				if (n.canTrace())
+				{
+					mixedTrace |= trace && trace->friction != n.friction;
+					trace = &n;
+				}
+				if (n.canSoundEffect())
+				{
+					mixedSound |= sound && sound->soundEffect != n.soundEffect;
+					sound = &n;
+				}
+			}
+
+			const bool isGuide = hold && hold->isGuide();
+			if (!multipleHold && !isGuide)
+			{
+				auto direction = flick ? flick->flick : FlickType::None;
+				if (flick && select("flick", direction, flickDirectionKeys, mixedFlick))
+				{
+					beginChange();
+					for (auto id : notes)
+					{
+						auto& n = score.notes.at(id);
+						if (!n.canFlick()) continue;
+						n.flick = direction;
+						if (n.getType() == NoteType::HoldEnd)
+							score.notes.at(n.parentID).flick = direction;
+					}
+				}
+				if (toggle("critical", note.critical, mixed(&Note::critical)))
+				{
+					beginChange();
+					if (hold)
+					{
+						score.notes.at(hold->start.ID).critical = note.critical;
+						for (const auto& step : hold->steps) score.notes.at(step.ID).critical = note.critical;
+						score.notes.at(hold->end).critical = note.critical;
+					}
+					for (auto id : notes) score.notes.at(id).critical = note.critical;
+				}
+				bool friction = trace && trace->friction;
+				if (trace && toggle("trace", friction, mixedTrace))
+				{
+					beginChange();
+					for (auto id : notes)
+					{
+						auto& n = score.notes.at(id);
+						if (n.canTrace()) n.friction = friction;
+					}
+				}
+				if (allowDummy && toggle("dummy", note.dummy, mixed(&Note::dummy)))
+				{
+					beginChange();
+					for (auto id : notes)
+					{
+						auto& n = score.notes.at(id);
+						n.dummy = note.dummy;
+						if (n.dummy) n.soundEffect = SoundEffectType::Default;
+					}
+					if (note.dummy) sound = nullptr;
+				}
+				if (allowDummy && !sound && note.dummy) caption(getString("inspector_muted"));
+			}
+			if (sound)
+			{
+				auto value = sound->soundEffect;
+				if (select("inspector_se", value, soundEffectTypes, mixedSound))
+				{
+					beginChange();
+					for (auto id : notes)
+						if (score.notes.at(id).canSoundEffect()) score.notes.at(id).soundEffect = value;
+				}
+			}
+			if (multipleHold)
+				caption(getString("note_properties_many_hold_notes"));
+			else if (hold)
+			{
+				divider();
+				heading(ICON_FA_LAYER_GROUP, isGuide ? "guide" : "hold");
+				const bool startSelected = notes.count(hold->start.ID) != 0;
+				const bool endSelected = notes.count(hold->end) != 0;
+				std::vector<HoldStep*> selectedSteps;
+				for (auto id : notes)
+				{
+					if (score.notes.at(id).getType() != NoteType::HoldMid) continue;
+					const int index = findHoldStep(*hold, id);
+					if (index >= 0) selectedSteps.push_back(&hold->steps.at(index));
 				}
 
-				UI::endPropertyColumns();
+				auto editSteps = [&](const char* label, auto field, const auto& names, bool includeStart) {
+					const bool useStart = includeStart && startSelected;
+					if (!useStart && selectedSteps.empty()) return;
+					auto value = useStart ? hold->start.*field : selectedSteps.front()->*field;
+					const bool multiple = std::any_of(selectedSteps.begin(), selectedSteps.end(),
+					    [&](const HoldStep* step) { return step->*field != value; });
+					if (select(label, value, names, multiple))
+					{
+						beginChange();
+						if (useStart) hold->start.*field = value;
+						for (auto* step : selectedSteps) step->*field = value;
+					}
+				};
+				editSteps("ease_type", &HoldStep::ease, easeTypes, true);
+				editSteps("step_type", &HoldStep::type, stepTypes, false);
+				editSteps("inspector_order", &HoldStep::layer, holdStepLayers, true);
+
+				if (isGuide)
+				{
+					auto color = hold->guideColor;
+					auto fade = hold->fadeType;
+					bool changed = guidePalette(color);
+					changed |= select("fade_type", fade, fadeTypes);
+					if (changed)
+					{
+						beginChange();
+						hold->guideColor = color;
+						hold->fadeType = fade;
+					}
+				}
+				else
+				{
+					if (startSelected || endSelected)
+					{
+						auto holdType = startSelected ? hold->startType : hold->endType;
+						const bool mixedType = startSelected && endSelected && hold->startType != hold->endType;
+						if (select("hold_type", holdType, holdTypes, mixedType, 0, 2))
+						{
+							beginChange();
+							if (startSelected) hold->startType = holdType;
+							if (endSelected) hold->endType = holdType;
+						}
+					}
+
+					bool dummy = hold->dummy;
+					if (toggle("hold_dummy", dummy))
+					{
+						beginChange();
+						hold->dummy = dummy;
+					}
+				}
 			}
 		}
-		if (context.selectedHiSpeedChanges.size() >= 1)
-		{
-			HiSpeedEdit edit;
-			auto input = context.score.hiSpeedChanges.at(*context.selectedHiSpeedChanges.begin());
-			auto mixed = [&](auto member) {
-				return std::any_of(context.selectedHiSpeedChanges.begin(), context.selectedHiSpeedChanges.end(),
-				    [&](id_t id) { return context.score.hiSpeedChanges.at(id).*member != input.*member; });
-			};
-			if (ImGui::CollapsingHeader(
-			        IO::concat(ICON_FA_FAST_FORWARD, getString("note_properties_hi_speed"), " ")
-			            .c_str(),
-			        ImGuiTreeNodeFlags_DefaultOpen))
-			{
-				UI::beginPropertyColumns();
-				edit.speed = mixed(&HiSpeedChange::speed)
-				    ? UI::addMixedNumberProperty(getString("hi_speed_speed"), input.speed)
-				    : UI::addFloatProperty(getString("hi_speed_speed"), input.speed, "%.3f");
-				edit.ease = UI::addSelectProperty(getString("hi_speed_ease"), input.ease, hiSpeedEaseNames,
-				                                  arrayLength(hiSpeedEaseNames), mixed(&HiSpeedChange::ease));
-				edit.skips = mixed(&HiSpeedChange::skips)
-				    ? UI::addMixedNumberProperty(getString("hi_speed_skip_beat"), input.skips)
-				    : UI::addFloatProperty(getString("hi_speed_skip_beat"), input.skips,
-				                           IO::formatString("%%.3f %s", getString("beat")).c_str());
-				edit.hideNotes = UI::addCheckboxProperty(getString("hi_speed_hide_notes"),
-				                                         input.hideNotes, mixed(&HiSpeedChange::hideNotes));
-				UI::endPropertyColumns();
-			}
 
+		if (!speeds.empty())
+		{
+			divider();
+			HiSpeedEdit edit;
+			auto input = score.hiSpeedChanges.at(*speeds.begin());
+			auto mixed = [&](auto member) {
+				return std::any_of(speeds.begin(), speeds.end(),
+				    [&](id_t id) { return score.hiSpeedChanges.at(id).*member != input.*member; });
+			};
+			edit.speed = mixedSpeed("hi_speed_speed", input.speed, mixed(&HiSpeedChange::speed), u8"\u00D7");
+			edit.ease = select("hi_speed_ease", input.ease, hiSpeedEaseNames, mixed(&HiSpeedChange::ease));
+			edit.skips = mixedSpeed("hi_speed_skip_beat", input.skips, mixed(&HiSpeedChange::skips), getString("beat"));
+			edit.hideNotes = toggle("hi_speed_hide_notes", input.hideNotes, mixed(&HiSpeedChange::hideNotes));
 			if (edit.changed())
 			{
 				beginChange();
-				for (auto id : context.selectedHiSpeedChanges)
-					edit.apply(context.score.hiSpeedChanges.at(id), input);
+				for (auto id : speeds) edit.apply(score.hiSpeedChanges.at(id), input);
 			}
 		}
-
-		if (edited)
-			context.refreshAfterEdit(false);
+		ImGui::PopID();
+		if (edited) context.refreshAfterEdit(false);
 	}
 }

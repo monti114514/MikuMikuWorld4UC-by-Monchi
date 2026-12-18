@@ -151,6 +151,9 @@
     <ClCompile Include="ScoreEditor\Windows\Inspector.cpp">
       <Filter>ScoreEditor\Windows</Filter>
     </ClCompile>
+    <ClCompile Include="ScoreEditor\Windows\NoteArtwork.cpp">
+      <Filter>ScoreEditor\Windows</Filter>
+    </ClCompile>
     <ClCompile Include="ScoreEditor\Windows\ScoreNotePropertiesWindow.cpp">
       <Filter>ScoreEditor\Windows</Filter>
     </ClCompile>

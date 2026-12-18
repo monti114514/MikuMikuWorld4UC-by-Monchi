@@ -408,22 +408,16 @@ namespace MikuMikuWorld
 			debugWindow.update(context, timeline);
 		}
 
-		if (ImGui::Begin(IMGUI_TITLE(ICON_FA_ALIGN_LEFT, "chart_properties"), NULL,
-		                 ImGuiWindowFlags_Static))
-		{
-			propertiesWindow.update(context);
-		}
-		ImGui::End();
-
-		if (ImGui::Begin(IMGUI_TITLE(ICON_FA_WRENCH, "note_properties"), NULL,
-		                 ImGuiWindowFlags_Static))
-		{
-			notePropertiesWindow.update(context, timeline.getDivision());
-		}
-		ImGui::End();
-
 		{
 			Inspector::Style style;
+			if (ImGui::Begin(IMGUI_TITLE(ICON_FA_FILE_ALT, "chart_properties"), nullptr, ImGuiWindowFlags_Static))
+				propertiesWindow.update(context);
+			ImGui::End();
+
+			if (ImGui::Begin(IMGUI_TITLE(ICON_FA_PEN, "note_properties"), nullptr, ImGuiWindowFlags_Static))
+				notePropertiesWindow.update(context, timeline.getDivision());
+			ImGui::End();
+
 			if (ImGui::Begin(IMGUI_TITLE(ICON_FA_SLIDERS_H, "quick_settings"), nullptr, ImGuiWindowFlags_Static))
 			{
 				auto tool = optionsWindow.update(context, edit, timeline.getMode(), settingsWindow.isBackgroundChangePending);
