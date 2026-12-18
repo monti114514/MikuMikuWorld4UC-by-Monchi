@@ -286,7 +286,11 @@ namespace MikuMikuWorld
 			}
 		}
 
+		// Splitters separate entire panes. Keep them distinct from in-panel rules.
+		const bool light = ImGui::GetStyleColorVec4(ImGuiCol_WindowBg).x > 0.5f;
+		ImGui::PushStyleColor(ImGuiCol_Separator, light ? IM_COL32(183,183,183,255) : IM_COL32(79,79,79,255));
 		ImGui::DockSpace(dockSpaceId, ImVec2(), ImGuiDockNodeFlags_PassthruCentralNode);
+		ImGui::PopStyleColor();
 		ImGui::End();
 	}
 

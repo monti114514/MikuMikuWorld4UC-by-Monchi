@@ -418,8 +418,13 @@ namespace MikuMikuWorld
 				notePropertiesWindow.update(context, timeline.getDivision());
 			ImGui::End();
 
+			// Use the tab's hover action and Window menu instead of a second close
+			// button permanently occupying the right edge of the dock.
+			ImGuiWindowClass inspectorClass;
+			inspectorClass.DockNodeFlagsOverrideSet = ImGuiDockNodeFlags_NoCloseButton;
 			if (config.showPlacementSettings)
 			{
+				ImGui::SetNextWindowClass(&inspectorClass);
 				// Keep the old window ID so saved layouts retain their placement dock.
 				const auto title = IO::formatString("%s %s###quick_settings", ICON_FA_SLIDERS_H, getString("placement_settings"));
 				if (ImGui::Begin(title.c_str(), &config.showPlacementSettings, ImGuiWindowFlags_Static))
@@ -428,6 +433,7 @@ namespace MikuMikuWorld
 			}
 			if (config.showPinnedSettings)
 			{
+				ImGui::SetNextWindowClass(&inspectorClass);
 				if (ImGui::Begin(IMGUI_TITLE(ICON_FA_THUMBTACK, "pinned_settings"), &config.showPinnedSettings, ImGuiWindowFlags_Static))
 					SettingsWindow::drawPinned(context, settingsWindow.isBackgroundChangePending);
 				ImGui::End();

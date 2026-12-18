@@ -17,10 +17,10 @@ namespace MikuMikuWorld::Preferences::Layout
 		                                      ? light : dark);
 	}
 
-	inline ImVec4 panel() { return tone(IM_COL32(245,246,248,255), IM_COL32(32,33,37,255)); }
-	inline ImVec4 body() { return tone(IM_COL32(255,255,255,255), IM_COL32(38,39,43,255)); }
-	inline ImVec4 muted() { return tone(IM_COL32(81,88,99,255), IM_COL32(194,197,205,255)); }
-	inline ImVec4 hover() { return tone(IM_COL32(233,237,243,255), IM_COL32(50,51,57,255)); }
+	inline ImVec4 panel() { return tone(IM_COL32(245,246,248,255), IM_COL32(32,32,32,255)); }
+	inline ImVec4 body() { return tone(IM_COL32(255,255,255,255), IM_COL32(38,38,38,255)); }
+	inline ImVec4 muted() { return tone(IM_COL32(81,88,99,255), IM_COL32(196,196,196,255)); }
+	inline ImVec4 hover() { return tone(IM_COL32(233,237,243,255), IM_COL32(52,52,52,255)); }
 	inline ImVec4 accent() { return ImGui::GetStyleColorVec4(ImGuiCol_SliderGrab); }
 	inline ImVec4 ink() { return ImGui::GetStyleColorVec4(ImGuiCol_Text); }
 
@@ -39,9 +39,9 @@ namespace MikuMikuWorld::Preferences::Layout
 			ImGui::PushStyleColor(ImGuiCol_NavHighlight, ImLerp(accent(), ink(), 0.30f));
 			ImGui::PushStyleColor(ImGuiCol_PopupBg, panel());
 			ImGui::PushStyleColor(ImGuiCol_ChildBg, body());
-			ImGui::PushStyleColor(ImGuiCol_Text, tone(IM_COL32(31,35,43,255), IM_COL32(245,246,249,255)));
-			ImGui::PushStyleColor(ImGuiCol_Border, tone(IM_COL32(209,215,224,255), IM_COL32(64,66,73,255)));
-			ImGui::PushStyleColor(ImGuiCol_FrameBg, tone(IM_COL32(249,250,252,255), IM_COL32(25,26,29,255)));
+			ImGui::PushStyleColor(ImGuiCol_Text, tone(IM_COL32(31,35,43,255), IM_COL32(246,246,246,255)));
+			ImGui::PushStyleColor(ImGuiCol_Border, tone(IM_COL32(209,215,224,255), IM_COL32(70,70,70,255)));
+			ImGui::PushStyleColor(ImGuiCol_FrameBg, tone(IM_COL32(249,250,252,255), IM_COL32(25,25,25,255)));
 			ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, hover());
 			ImGui::PushStyleColor(ImGuiCol_Button, body());
 			ImGui::PushStyleColor(ImGuiCol_ButtonHovered, hover());
@@ -116,7 +116,7 @@ namespace MikuMikuWorld::Preferences::Layout
 		ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, s);
 		ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ImGui::GetFrameHeight()/2);
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {pad, pad});
-		ImGui::PushStyleColor(ImGuiCol_ChildBg, tone(IM_COL32(255,255,255,255), IM_COL32(23,24,28,255)));
+		ImGui::PushStyleColor(ImGuiCol_ChildBg, tone(IM_COL32(255,255,255,255), IM_COL32(24,24,24,255)));
 		ImGui::PushStyleColor(ImGuiCol_Border, ImLerp(panel(), ink(), 0.22f));
 		UI::Decision action = UI::Decision::Pending;
 		if (ImGui::BeginChild("##pending_changes", {width, height}, true,

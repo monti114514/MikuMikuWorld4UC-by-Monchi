@@ -29,11 +29,7 @@ namespace MikuMikuWorld::Inspector
 
 	void heading(const char* icon, const char* key)
 	{
-		ImGui::AlignTextToFramePadding();
-		ImGui::TextColored(Layout::muted(), "%s", icon);
-		ImGui::SameLine();
-		Typography::Scope bold(Typography::Role::Emphasis);
-		ImGui::TextUnformatted(getString(key));
+		Layout::section(icon, getString(key), true);
 	}
 
 	void caption(const char* text)
