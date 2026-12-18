@@ -327,17 +327,14 @@ edit_target_audio, Audio Edit
 playback_speed, Playback Speed
 audio_lock, Audio Lock
 level_data, Level Data
-placement_settings,Placement Settings
-placement_hint,Choose a placement tool in the toolbar to set width, direction and other options.
+placement_settings,Input Defaults
+defaults_notes,Notes
+defaults_events,Events
 reset_workspace,Restore default panel layout
-inspector_color,Color
 inspector_lanes,lanes
 inspector_empty,Nothing selected
-inspector_pick,Select a note, speed change or event to edit it here.
-inspector_head,Hold start
-inspector_tail,Hold end
-inspector_measure,Measure %d
 inspector_position,Position
+inspector_attributes,Attributes
 inspector_align,Align %d items at beat %.3f
 inspector_invalid_time,Enter a valid position
 inspector_muted,Note SE is muted while Fake is on.

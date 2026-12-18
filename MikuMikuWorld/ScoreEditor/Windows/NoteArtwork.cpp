@@ -1,8 +1,6 @@
 #include "Inspector.h"
 #include "ScoreContext.h"
 #include "../../ResourceManager.h"
-#include "../../ScorePreview/ImageCrop.h"
-#include "../../Score.h"
 
 namespace MikuMikuWorld::Inspector
 {
@@ -95,57 +93,4 @@ namespace MikuMikuWorld::Inspector
 		noteImage(sample, center, side*1.35f, mode == TimelineMode::InsertLongMid ? side : side*0.66f);
 	}
 
-	void selectionPreview(const Score& score, const Note& note)
-	{
-		if (!std::isfinite(note.lane) || !std::isfinite(note.width)) return;
-		const float span = std::max(1.f, ImGui::GetContentRegionAvail().x);
-		const float s = unit();
-		const float height = 80*s;
-		const ImVec2 start = ImGui::GetCursorScreenPos();
-		ImGui::Dummy({span,height});
-		if (!ImGui::IsItemVisible()) return;
-
-		// Fit extended or fractional placements as well as the twelve standard lanes.
-		const float left = std::min(0.f, note.lane);
-		const float right = std::max(float(NUM_LANES), note.lane+note.width);
-		const float lane = std::min(32*s, span/(right-left+1));
-		const float mid = start.x + span/2;
-		const float zero = mid - (left+right)*0.5f*lane;
-		const ImVec2 end = start + ImVec2{span,height};
-		auto* draw = ImGui::GetWindowDrawList();
-		draw->PushClipRect(start,end,true);
-		draw->AddRectFilled(start,end,IM_COL32(13,15,28,255),5*s);
-
-		constexpr float judgement = Engine::STAGE_LANE_BOTTOM / Engine::STAGE_TEX_HEIGHT;
-		const float y = start.y + height*0.55f;
-		const float stageWidth = NUM_LANES*lane*Engine::STAGE_TEX_WIDTH/Engine::STAGE_LANE_WIDTH;
-		const float stageX = zero + NUM_LANES*lane/2 - stageWidth/2;
-		const float stageHeight = std::max(2*height, stageWidth*Engine::STAGE_TEX_HEIGHT/Engine::STAGE_TEX_WIDTH);
-		const float stageY = y - judgement*stageHeight;
-		const Region stage(ResourceManager::getTexture("stage"), SPR_SEKAI_STAGE);
-		stage.image({stageX, stageY}, {stageX+stageWidth, stageY+stageHeight});
-
-		const float l = zero + note.lane*lane, r = l + note.width*lane;
-		const ImVec2 center{(l+r)/2,y};
-		const float h = std::clamp(lane*1.25f, 12*s, 24*s);
-		bool visible = true;
-		if (note.isHold())
-		{
-			const auto it = score.holdNotes.find(note.getType() == NoteType::Hold ? note.ID : note.parentID);
-			if (it != score.holdNotes.end())
-			{
-				const auto& hold = it->second;
-				const bool head = note.getType() == NoteType::Hold, tail = note.getType() == NoteType::HoldEnd;
-				const Region path = hold.isGuide() ? Region(noteTextures.guideColors,(int)hold.guideColor)
-				                                   : Region(noteTextures.holdPath,note.critical ? 3 : 1);
-				path.image({l,tail ? y : start.y}, {r,head ? y : end.y}, {0,0.5f}, {1,0.5f});
-				const int step = !head && !tail ? findHoldStep(hold,note.ID) : -1;
-				visible = !hold.isGuide() && !(head && hold.startType == HoldNoteType::Hidden)
-				        && !(tail && hold.endType == HoldNoteType::Hidden)
-				        && !(step >= 0 && hold.steps[step].type == HoldStepType::Hidden);
-			}
-		}
-		if (visible && r > l) noteImage(note, center, r-l, h);
-		draw->PopClipRect();
-	}
 }

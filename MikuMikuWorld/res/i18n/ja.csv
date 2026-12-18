@@ -432,17 +432,14 @@ edit_target_audio, 音源編集
 playback_speed, 再生速度
 audio_lock, 音源ロック
 level_data, レベルデータ
-placement_settings, 配置設定
-placement_hint, 上のツールバーで配置する種類を選ぶと、ここで幅や向きなどを設定できます。
+placement_settings, 入力の初期値
+defaults_notes, ノーツ
+defaults_events, イベント
 reset_workspace, パネルを標準配置に戻す
-inspector_color, 色
 inspector_lanes, レーン
 inspector_empty, 選択なし
-inspector_pick, ノーツ、ハイスピード、BPMなどを選ぶと、ここで編集できます。
-inspector_head, スライド始点
-inspector_tail, スライド終点
-inspector_measure, %d 小節
 inspector_position, 位置
+inspector_attributes, 属性
 inspector_align, %d 件を %.3f 拍に揃えます
 inspector_invalid_time, 有効な位置を入力してください
 inspector_muted, フェイク中はSEを鳴らしません。

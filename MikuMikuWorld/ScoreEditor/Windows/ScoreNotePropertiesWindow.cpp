@@ -12,39 +12,6 @@ namespace MikuMikuWorld
 
 	namespace
 	{
-		const char* selectionName(const Note& note, const Score& score)
-		{
-			if (note.isHold())
-			{
-				const auto& hold = score.holdNotes.at(note.getType() == NoteType::Hold ? note.ID : note.parentID);
-				if (hold.isGuide()) return "guide";
-				if (note.getType() == NoteType::HoldMid) return "hold_step";
-				return note.getType() == NoteType::Hold ? "inspector_head" : "inspector_tail";
-			}
-			if (note.getType() == NoteType::Damage) return "damage";
-			if (note.isFlick()) return "flick";
-			return note.friction ? "trace" : "tap";
-		}
-
-		void selectionTitle(const char* label, const Score& score, int tick)
-		{
-			{
-				Typography::Scope font(Typography::Role::Section);
-				ImGui::AlignTextToFramePadding();
-				ImGui::TextWrapped("%s", label);
-			}
-			if (tick < 0 || score.timeSignatures.empty()) return;
-			const int bar = accumulateMeasures(tick, TICKS_PER_BEAT, score.timeSignatures);
-			const auto pos = IO::formatString(getString("inspector_measure"), bar);
-			Typography::Scope font(Typography::Role::Caption);
-			const float w = ImGui::CalcTextSize(pos.c_str()).x;
-			if (ImGui::GetContentRegionAvail().x > ImGui::GetItemRectSize().x + w + 8*unit())
-			{
-				ImGui::SameLine();
-				ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - w);
-				ImGui::TextColored(Layout::muted(), "%s", pos.c_str());
-			}
-		}
 
 		// Keep related values side by side, with labels above both inputs.
 		template<class Draw>
@@ -178,8 +145,7 @@ namespace MikuMikuWorld
 		{
 			const float s = unit();
 			const float room = ImGui::GetContentRegionAvail().x;
-			const float width = std::max(1.f, std::min(room - 12*s, 235*s));
-			ImGui::Dummy({0, std::max(0.f, (ImGui::GetContentRegionAvail().y - 100*s)*0.4f)});
+			ImGui::Dummy({0, std::max(0.f, (ImGui::GetContentRegionAvail().y - 50*s)*0.45f)});
 			auto center = [&](const char* text, ImVec4 color) {
 				const auto pad = std::max(0.f, (room - ImGui::CalcTextSize(text).x)/2);
 				ImGui::SetCursorPosX(ImGui::GetCursorPosX()+pad);
@@ -191,12 +157,6 @@ namespace MikuMikuWorld
 				Typography::Scope heading(Typography::Role::Section);
 				center(getString("inspector_empty"), Layout::ink());
 			}
-			ImGui::Dummy({0, 5*s});
-			ImGui::Indent((room-width)/2);
-			ImGui::PushTextWrapPos(ImGui::GetCursorPosX()+width);
-			ImGui::TextColored(Layout::muted(), "%s", getString("inspector_pick"));
-			ImGui::PopTextWrapPos();
-			ImGui::Unindent((room-width)/2);
 			return;
 		}
 
@@ -221,7 +181,7 @@ namespace MikuMikuWorld
 				caption(getString("note_properties_not_selected"));
 				return;
 			}
-			selectionTitle(getString("meta_event"), score, selectedTick);
+			heading(ICON_FA_CLOCK, "inspector_position");
 			if (editTime(selectedTick, currentDivision))
 				edited = context.setMetaEventTick(selectedMeta, selectedTick, ImGui::GetActiveID());
 			divider();
@@ -362,18 +322,12 @@ namespace MikuMikuWorld
 		if (count > 1)
 		{
 			const auto summary = IO::formatString(getString("selection_count"), (int)notes.size(), (int)speeds.size());
-			selectionTitle(summary.c_str(), score, mixedTick ? -1 : tick);
+			caption(summary.c_str());
 		}
-		else selectionTitle(getString(first ? selectionName(*first, score) : "hi_speed"), score, tick);
 
+		heading(ICON_FA_CLOCK, "inspector_position");
 		if (first)
 		{
-			ImGui::Dummy({0, 4*unit()});
-			if (notes.size() == 1)
-			{
-				selectionPreview(score, *first);
-				ImGui::Dummy({0, 7*unit()});
-			}
 			pairedFields("lane", "width", [&](bool width, float w) {
 				const auto member = width ? &Note::width : &Note::lane;
 				float value = first->*member;
@@ -408,8 +362,6 @@ namespace MikuMikuWorld
 				}
 			});
 		}
-		divider();
-		heading(ICON_FA_CLOCK, "inspector_position");
 		if (!mixedTick) draftSelection = 0;
 		if (mixedTick ? editMixedTime(selection, count, tick) : editTime(tick, currentDivision))
 		{
@@ -492,6 +444,8 @@ namespace MikuMikuWorld
 			}
 
 			const bool isGuide = hold && hold->isGuide();
+			if (isGuide && !multipleHold) heading(ICON_FA_LAYER_GROUP, "guide");
+			else heading(ICON_FA_SLIDERS_H, "inspector_attributes");
 			if (!multipleHold && !isGuide)
 			{
 				auto direction = flick ? flick->flick : FlickType::None;
@@ -551,8 +505,11 @@ namespace MikuMikuWorld
 				caption(getString("note_properties_many_hold_notes"));
 			else if (hold)
 			{
-				divider();
-				heading(ICON_FA_LAYER_GROUP, isGuide ? "guide" : "hold");
+				if (!isGuide)
+				{
+					divider();
+					heading(ICON_FA_LAYER_GROUP, "hold");
+				}
 				const bool startSelected = notes.count(hold->start.ID) != 0;
 				const bool endSelected = notes.count(hold->end) != 0;
 				std::vector<HoldStep*> selectedSteps;
@@ -620,6 +577,7 @@ namespace MikuMikuWorld
 		if (!speeds.empty())
 		{
 			divider();
+			heading(ICON_FA_BOLT, "hi_speed");
 			HiSpeedEdit edit;
 			auto input = score.hiSpeedChanges.at(*speeds.begin());
 			auto mixed = [&](auto member) {

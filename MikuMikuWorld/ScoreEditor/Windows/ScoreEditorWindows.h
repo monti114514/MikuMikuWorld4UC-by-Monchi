@@ -42,6 +42,10 @@ namespace MikuMikuWorld
 
 	class PlacementWindow
 	{
+		enum Page { Notes, Holds, Guides, Events };
+		Page page{ Notes };
+		TimelineMode lastMode{ TimelineMode::Select };
+
 	  public:
 		void update(EditArgs& edit, TimelineMode currentMode);
 	};

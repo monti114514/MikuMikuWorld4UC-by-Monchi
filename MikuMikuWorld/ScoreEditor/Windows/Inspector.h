@@ -8,7 +8,6 @@
 namespace MikuMikuWorld
 {
 	struct EditArgs;
-	struct Score;
 }
 
 namespace MikuMikuWorld::Inspector
@@ -86,6 +85,5 @@ namespace MikuMikuWorld::Inspector
 
 	std::string toolTexture(TimelineMode mode, const EditArgs& edit);
 	void toolIcon(const std::string& texture, ImVec2 center, float side);
-	void selectionPreview(const Score& score, const Note& note);
 	void statIcon(TimelineMode mode, ImVec2 center, float side);
 }

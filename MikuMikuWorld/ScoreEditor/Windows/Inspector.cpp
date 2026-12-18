@@ -105,6 +105,15 @@ namespace MikuMikuWorld::Inspector
 		return UI::timeSignatureFields(numerator, denominator, field.width);
 	}
 
+	// Choices use the whole next line so their hit targets don't shrink with a long label.
+	static float choiceLabel(const char* key, const Layout::Row& row)
+	{
+		const float pad = 3*unit();
+		ImGui::SetCursorScreenPos(row.start + ImVec2{pad, 4*unit()});
+		ImGui::TextUnformatted(getString(key));
+		return std::max(1.f, row.width - 2*pad);
+	}
+
 	bool guidePalette(GuideColor& color)
 	{
 		static constexpr ImU32 colors[] = {
@@ -114,15 +123,19 @@ namespace MikuMikuWorld::Inspector
 		};
 		constexpr int count = (int)GuideColor::GuideColorCount;
 		static_assert(std::size(colors) == count);
-		Field field("inspector_color", 200, 158);
-		const float cell = std::min(field.width/count, ImGui::GetFrameHeight());
+		const float labelHeight = ImGui::GetFontSize()+5*unit();
+		Layout::Row row(labelHeight + Layout::rowHeight());
+		const float span = choiceLabel("guide_color", row);
+		const float cell = std::min(span/count, ImGui::GetFrameHeight());
+		const float step = std::min(span/count, 33*unit());
+		ImGui::PushID("guide_color");
 		bool changed = false;
 		for (int i = 0; i < count; ++i)
 		{
-			if (i) ImGui::SameLine(0, 0);
+			row.at(3*unit() + i*step, labelHeight);
 			ImGui::PushID(i);
 			if (UI::colorSwatch("##swatch", ImGui::ColorConvertU32ToFloat4(colors[i]),
-			                    (int)color == i, cell - unit()) && (int)color != i)
+			                    (int)color == i, std::max(1.f, cell-unit())) && (int)color != i)
 			{
 				color = static_cast<GuideColor>(i);
 				changed = true;
@@ -130,6 +143,8 @@ namespace MikuMikuWorld::Inspector
 			UI::tooltip(getString(guideColorsForString[i]));
 			ImGui::PopID();
 		}
+		ImGui::PopID();
+		row.finish();
 		return changed;
 	}
 
@@ -205,18 +220,12 @@ namespace MikuMikuWorld::Inspector
 		const bool flick = art == ChoiceArt::Flick;
 		const bool showNone = flick && first == (int)FlickType::None;
 		const int columns = flick ? 3 + (int)showNone : count - first;
-		const char* label = getString(key);
-		const float labelWidth = ImGui::CalcTextSize(label).x + 12*s;
-		const float room = ImGui::GetContentRegionAvail().x - 2*pad;
-		const bool stack = room < labelWidth + 26*s*columns;
+		const float offset = ImGui::GetFontSize() + 5*s;
 		const float block = flick ? h*2 + gap : h;
-		const float offset = stack ? Layout::rowHeight() : 0;
 		Layout::Row row(block + offset + 8*s);
-		row.at(pad, stack ? 0 : (block-h)/2);
-		ImGui::AlignTextToFramePadding();
-		ImGui::TextUnformatted(label);
-		const float cell = std::clamp((room - (stack ? 0 : labelWidth) + gap)/columns - gap, 1.f, 36*s);
-		const float left = row.width - pad - (cell+gap)*columns + gap;
+		const float room = choiceLabel(key, row);
+		const float cell = std::clamp((room + gap)/columns - gap, 1.f, 52*s);
+		const float left = pad;
 		bool changed = false;
 		ImGui::PushID(key);
 		auto button = [&](int index, int column, float y) {
