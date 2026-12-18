@@ -175,12 +175,16 @@ namespace MikuMikuWorld
 
 		const ImVec2 start(origin.x, origin.y + (row - h) * 0.5f);
 		const ImVec2 end(start.x + w, start.y + h);
-		const auto track = ImGui::GetStyleColorVec4(value ? ImGuiCol_SliderGrab : ImGuiCol_FrameBg);
+		const auto& frame = ImGui::GetStyleColorVec4(ImGuiCol_FrameBg);
+		const auto& text = ImGui::GetStyleColorVec4(ImGuiCol_Text);
+		const auto track = value ? ImGui::GetStyleColorVec4(ImGuiCol_SliderGrab) : ImLerp(frame, text, 0.22f);
+		const auto thumb = value ? contrastText(track) : ImLerp(frame, text, 0.84f);
+		const float outline = ImGui::IsItemHovered() ? 0.8f : (value ? 0.32f : 0.48f);
 		auto* draw = ImGui::GetWindowDrawList();
 		draw->AddRectFilled(start, end, ImGui::GetColorU32(track), h / 2);
-		draw->AddRect(start, end, ImGui::GetColorU32(ImGuiCol_Text, ImGui::IsItemHovered() ? 0.8f : 0.32f), h / 2);
+		draw->AddRect(start, end, ImGui::GetColorU32(ImGuiCol_Text, outline), h / 2);
 		draw->AddCircleFilled({ value ? end.x - h / 2 : start.x + h / 2, start.y + h / 2 },
-		                      h * 0.33f, ImGui::GetColorU32(contrastText(track)));
+		                      h * 0.33f, ImGui::GetColorU32(thumb));
 		return clicked;
 	}
 
