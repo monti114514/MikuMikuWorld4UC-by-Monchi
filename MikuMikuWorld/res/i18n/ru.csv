@@ -355,7 +355,7 @@ inspector_tail,Hold end
 inspector_measure,Measure %d
 inspector_align,Align %d items at beat %.3f
 inspector_invalid_time,Enter a valid position
-inspector_muted,Fake notes are silent. SE resets to default.
+inspector_muted,Note SE is muted while Fake is on.
 inspector_se,Note SE
 inspector_order,Draw order
 inspector_info,Details

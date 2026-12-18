@@ -487,12 +487,8 @@ namespace MikuMikuWorld
 				if (allowDummy && toggle("dummy", note.dummy, mixed(&Note::dummy)))
 				{
 					beginChange();
-					for (auto id : notes)
-					{
-						auto& n = score.notes.at(id);
-						n.dummy = note.dummy;
-						if (n.dummy) n.soundEffect = SoundEffectType::Default;
-					}
+					// Playback already mutes fake notes. Keep each note's individual SE.
+					for (auto id : notes) score.notes.at(id).dummy = note.dummy;
 					if (note.dummy) sound = nullptr;
 				}
 				if (allowDummy && !sound && note.dummy) caption(getString("inspector_muted"));

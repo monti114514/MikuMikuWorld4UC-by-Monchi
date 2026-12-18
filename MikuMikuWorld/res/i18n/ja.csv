@@ -444,7 +444,7 @@ inspector_tail, スライド終点
 inspector_measure, %d 小節
 inspector_align, %d 件を %.3f 拍に揃えます
 inspector_invalid_time, 有効な位置を入力してください
-inspector_muted, フェイクは無音です。SEは既定に戻ります。
+inspector_muted, フェイク中はSEを鳴らしません。
 inspector_se, ノーツSE
 inspector_order, 重なり順
 inspector_info, 基本情報
