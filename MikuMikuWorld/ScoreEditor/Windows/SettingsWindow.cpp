@@ -242,9 +242,11 @@ namespace MikuMikuWorld
 				break;
 			case Control::File:
 			{
+				auto& path = p.*std::get<std::string P::*>(item.field);
+				const bool timeline = item.page == Page::Timeline;
 				ImGui::SetNextItemWidth(std::max(1.f, width - frame - gap));
-				ImGui::InputTextWithHint("##path", getString("default"), &p.backgroundImage);
-				if (ImGui::IsItemDeactivatedAfterEdit()) backgroundChanged = true;
+				ImGui::InputTextWithHint("##path", getString("default"), &path);
+				if (timeline && ImGui::IsItemDeactivatedAfterEdit()) backgroundChanged = true;
 				ImGui::SameLine();
 				if (ImGui::Button("...", {frame, frame}))
 				{
@@ -254,8 +256,8 @@ namespace MikuMikuWorld
 					file.parentWindowHandle = Application::windowState.windowHandle;
 					if (file.openFile() == IO::FileDialogResult::OK)
 					{
-						p.backgroundImage = file.outputFilename;
-						backgroundChanged = true;
+						path = file.outputFilename;
+						if (timeline) backgroundChanged = true;
 					}
 				}
 				break;
@@ -281,7 +283,11 @@ namespace MikuMikuWorld
 				key = "hispeed_graph_bg_opacity";
 			if (quick && item.control == Control::Count)
 				key = item.field == Field{&P::autoSaveInterval} ? "auto_save_interval" : "auto_save_count";
-			const auto label = getString(key);
+			if (quick && item.field == Field{&P::pvBackgroundBrightness}) key = "prefs_preview_brightness";
+			const bool prefix = quick && (item.control == Control::File || item.label == std::string_view("prefs_show_background"));
+			const std::string caption = prefix ? std::string(getString(tabs[(int)item.page])) + " · " + getString(key)
+			                                   : getString(key);
+			const auto label = caption.c_str();
 			const float labelWidth = ImGui::CalcTextSize(label).x + (shift ? 54 * scale : 0);
 			const bool simple = item.control == Control::Toggle || item.control == Control::Count ||
 			                    item.control == Control::Pixels || item.control == Control::Multiplier;

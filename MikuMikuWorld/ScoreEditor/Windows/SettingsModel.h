@@ -110,8 +110,12 @@ namespace MikuMikuWorld::Preferences
 		{ Page::Preview, "prefs_alpha", "previewGuideAlpha", "guides_alpha",
 		  &P::pvGuideAlpha, Control::Opacity },
 
-		{ Page::Preview, "background", "previewBackgroundBrightness", "prefs_preview_brightness",
-		  &P::pvBackgroundBrightness, Control::Percent, &P::drawBackground },
+		{ Page::Preview, "background", "previewDrawBackground", "prefs_show_background",
+		  &P::pvDrawBackground },
+		{ Page::Preview, "background", "previewBackgroundImage", "background_image",
+		  &P::pvBackgroundImage, Control::File, &P::pvDrawBackground },
+		{ Page::Preview, "background", "previewBackgroundBrightness", "background_brightnes",
+		  &P::pvBackgroundBrightness, Control::Percent, &P::pvDrawBackground },
 		{ Page::Preview, "background", "previewStageOpacity", "stage_opacity",
 		  &P::pvStageOpacity, Control::Percent },
 	};

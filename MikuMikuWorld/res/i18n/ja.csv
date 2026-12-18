@@ -483,7 +483,7 @@ prefs_cursor, カーソルの基準位置
 prefs_playback, 再生と表示
 prefs_pause, 一時停止時に最後の選択位置へ戻る
 prefs_tick, プロパティと下部の時刻欄に Tick を表示
-prefs_show_background, 背景を表示 (タイムライン・プレビュー共通)
+prefs_show_background, 背景を表示
 prefs_preview_brightness, プレビュー背景の明るさ
 prefs_alpha, 不透明度
 prefs_dirty, 未適用の変更あり

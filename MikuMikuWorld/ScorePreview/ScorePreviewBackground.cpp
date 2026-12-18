@@ -48,7 +48,7 @@ namespace MikuMikuWorld
 	void ScorePreviewBackground::update(Renderer* renderer, const Jacket& jacket)
 	{
 		init = true;
-		backgroundFile = config.backgroundImage;
+		backgroundFile = config.pvBackgroundImage;
 		jacketFile = jacket.getFilename();
 		brightness = config.pvBackgroundBrightness;
 		bool useDefaultTexture = backgroundFile.empty() || !IO::File::exists(backgroundFile);
@@ -172,7 +172,7 @@ namespace MikuMikuWorld
 
 	bool ScorePreviewBackground::shouldUpdate(const Jacket& jacket) const
 	{
-		return !init || backgroundFile != config.backgroundImage || jacketFile != jacket.getFilename();
+		return !init || backgroundFile != config.pvBackgroundImage || jacketFile != jacket.getFilename();
 	}
 
 	void ScorePreviewBackground::draw(Renderer *renderer, float scrWidth, float scrHeight) const

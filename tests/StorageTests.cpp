@@ -83,6 +83,11 @@ static void checkConfig(const fs::path& dir)
 {
 	const auto path = dir / L"設定.json";
 	const auto file = path.u8string();
+	std::ofstream(path) << R"({"timeline":{"draw_background":false,"background_image":"shared.png"}})";
+	config.read(file);
+	assert(!config.pvDrawBackground && config.pvBackgroundImage == "shared.png");
+	config.pvDrawBackground = true;
+	config.pvBackgroundImage.clear();
 	config.language = "ja";
 	config.settingsPos = {12, 38};
 	config.settingsSize = {650, 520};
@@ -91,6 +96,8 @@ static void checkConfig(const fs::path& dir)
 	config.recentFiles = { u8"曲.mchmmws" };
 	config.write(file);
 	config.read(file);
+	assert(config.pvDrawBackground && config.pvBackgroundImage.empty());
+	assert(!config.drawBackground && config.backgroundImage == "shared.png");
 	assert(config.settingsPos.x == 12 && config.settingsPos.y == 38);
 	assert(config.settingsSize.x == 650 && config.settingsSize.y == 520);
 	assert(config.input.save.bindings[0] == InputBinding(ImGuiKey_F8));

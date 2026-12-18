@@ -139,6 +139,8 @@ namespace MikuMikuWorld
 		bool pvFlickAnimation = true;
 		int pvEffectsProfile = 0;
 		bool pvDrawToolbar = true;
+		bool pvDrawBackground = true;
+		std::string pvBackgroundImage;
 		float pvBackgroundBrightness = 0.5f;
 		InputConfiguration input;
 	};

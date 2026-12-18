@@ -133,8 +133,15 @@ namespace MikuMikuWorld
 			    configJson["timeline"], "show_tick_in_properties", showTickInProperties);
 		}
 
+		// Older files stored the shared background only under timeline.
+		pvDrawBackground = drawBackground;
+		pvBackgroundImage = backgroundImage;
 		if (jsonIO::keyExists(configJson, "preview"))
 		{
+			pvDrawBackground = jsonIO::tryGetValue<bool>(
+			    configJson["preview"], "draw_background", pvDrawBackground);
+			pvBackgroundImage = jsonIO::tryGetValue<std::string>(
+			    configJson["preview"], "background_image", pvBackgroundImage);
 			pvNoteSpeed =
 			    jsonIO::tryGetValue<float>(configJson["preview"], "note_speed", pvNoteSpeed);
 			pvMirrorScore =
@@ -343,6 +350,8 @@ namespace MikuMikuWorld
 			                   { "show_tick_in_properties", showTickInProperties } };
 
 		config["preview"] = {
+			{ "draw_background", pvDrawBackground },
+			{ "background_image", pvBackgroundImage },
 			{ "note_speed", pvNoteSpeed },
 			{ "mirror_score", pvMirrorScore },
 			{ "draw_toolbar", pvDrawToolbar },

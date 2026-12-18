@@ -56,7 +56,7 @@ namespace MikuMikuWorld
 		ImDrawList* drawList = ImGui::GetWindowDrawList();
 		drawList->AddRectFilled(boundaries.Min, boundaries.Max, 0xff202020);
 		
-		if (config.drawBackground && background.shouldUpdate(context.workingData.jacket))
+		if (config.pvDrawBackground && background.shouldUpdate(context.workingData.jacket))
 			background.update(renderer, context.workingData.jacket);
 
 		if (!context.scorePreviewDrawData.effectView.isInitialized())
@@ -101,7 +101,7 @@ namespace MikuMikuWorld
 		previewBuffer.clear();
 
 		renderer->beginBatch();
-		if (config.drawBackground)
+		if (config.pvDrawBackground)
 		{
 			background.setBrightness(config.pvBackgroundBrightness);
 			background.draw(renderer, width, height);

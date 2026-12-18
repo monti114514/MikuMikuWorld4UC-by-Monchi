@@ -483,7 +483,7 @@ prefs_cursor,Cursor anchor position
 prefs_playback,Playback and display
 prefs_pause,Return to last selection on pause
 prefs_tick,Show ticks in properties and the status bar
-prefs_show_background,Show background in timeline and preview
+prefs_show_background,Show background
 prefs_preview_brightness,Preview background brightness
 prefs_alpha,Opacity
 prefs_dirty,Pending changes
