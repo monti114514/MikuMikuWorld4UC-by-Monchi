@@ -432,11 +432,16 @@ edit_target_audio, 音源編集
 playback_speed, 再生速度
 audio_lock, 音源ロック
 level_data, レベルデータ
-quick_settings, クイック設定
+inspector_tool, ツール
+inspector_next, 次に配置
+inspector_chart, 譜面に保存
+inspector_color, 色
+inspector_lanes, レーン
+quick_settings, 編集ツール
 edit_assist_settings, 編集補助設定
 pinned_settings, ピン留め設定
-pin_quick_setting, クイック設定に表示
-unpin_quick_setting, クイック設定から非表示
+pin_quick_setting, 編集ツールにピン留め
+unpin_quick_setting, ピン留めを解除
 no_pinned_settings, ピン留めされた設定はありません
 sus_export_compatibility_title,SUS出力の確認
 sus_export_compatibility_message,SUSでは一部の譜面情報を保存できません。以下を確認してから出力してください。

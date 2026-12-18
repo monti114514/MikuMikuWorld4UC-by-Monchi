@@ -1,111 +1,114 @@
 #include "ScoreEditorWindows.h"
-#include "../../Application.h"
-#include "../../ApplicationConfiguration.h"
-#include "../../Constants.h"
-#include "../../File.h"
-#include "../../NoteTypes.h"
+#include "Inspector.h"
 #include "ScoreContext.h"
-#include "../../AudioTrackUtils.h"
-#include "../../UI.h"
 #include "../../Utilities.h"
-#include <algorithm>
-#include <climits>
-#include <cmath>
 
 namespace MikuMikuWorld
 {
-	void ScoreOptionsWindow::update(ScoreContext& context, EditArgs& edit, TimelineMode currentMode,
-	                                bool& backgroundChangePending)
+	namespace
 	{
-		if (ImGui::CollapsingHeader(getString("edit_assist_settings"),
-		                            ImGuiTreeNodeFlags_DefaultOpen))
+		void pinnedHeader()
 		{
-			UI::beginPropertyColumns();
-			if (UI::addIntProperty(getString("lane_extension"), context.workingData.laneExtension,
-			                       0, 100))
-				context.commitProperties(ImGui::GetActiveID());
+			using namespace Preferences;
+			Inspector::heading(ICON_FA_THUMBTACK, "pinned_settings");
+			const auto label = getString("edit");
+			const float w = ImGui::CalcTextSize(label).x + 16*Layout::unit();
+			ImGui::SameLine();
+			if (ImGui::GetContentRegionAvail().x < w) ImGui::NewLine();
+			ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.f, ImGui::GetContentRegionAvail().x - w));
+			if (Layout::quietButton(label, {w, ImGui::GetFrameHeight()}, true, true))
+				ImGui::OpenPopup("##pins");
 
-			bool audioLocked = context.score.audioTrack.locked;
-			if (UI::addCheckboxProperty(getString("audio_lock"), audioLocked))
+			if (!ImGui::BeginPopup("##pins")) return;
+			const char* pages[] = {"general", "timeline", "preview"};
+			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {8*Layout::unit(), 6*Layout::unit()});
+			for (int i = 0; i < (int)std::size(pages); ++i)
 			{
-				Score prev = context.score;
-				context.score.audioTrack.locked = audioLocked;
-				context.pushHistory("Toggle Audio Lock", std::move(prev));
+				if (!ImGui::BeginMenu(getString(pages[i]))) continue;
+				std::string_view section;
+				for (const auto& item : settings)
+				{
+					if ((int)item.page != i) continue;
+					if (section != item.section)
+					{
+						section = item.section;
+						ImGui::TextColored(Layout::muted(), "%s", getString(item.section));
+					}
+					ImGui::PushID(item.id);
+					if (ImGui::Selectable(getString(item.label), pinned(config, item.id),
+					                      ImGuiSelectableFlags_DontClosePopups))
+						togglePin(config, config, item.id);
+					ImGui::PopID();
+				}
+				ImGui::EndMenu();
 			}
+			ImGui::PopStyleVar();
+			ImGui::EndPopup();
+		}
+	}
 
-			switch (currentMode)
-			{
-			default:
-			case TimelineMode::InsertTap:
-			case TimelineMode::InsertDamage:
-			case TimelineMode::MakeCritical:
-			case TimelineMode::MakeFriction:
-			case TimelineMode::MakeDummy:
-				UI::addIntProperty(getString("note_width"), edit.noteWidth, MIN_NOTE_WIDTH,
-				                   MAX_NOTE_WIDTH);
-				break;
-			case TimelineMode::InsertFlick:
-				UI::addIntProperty(getString("note_width"), edit.noteWidth, MIN_NOTE_WIDTH,
-				                   MAX_NOTE_WIDTH);
-				UI::addSelectProperty<FlickType>(getString("flick"), edit.flickType,
-				                                 flickDirectionKeys,
-				                                 arrayLength(flickDirectionKeys));
-				break;
-			case TimelineMode::InsertLong:
-				UI::addIntProperty(getString("note_width"), edit.noteWidth, MIN_NOTE_WIDTH,
-				                   MAX_NOTE_WIDTH);
-				UI::addSelectProperty<HoldEndType>(getString("hold_start_type"),
-				                                   edit.holdStartType, holdEndTypes,
-				                                   arrayLength(holdEndTypes));
-				UI::addSelectProperty<HoldEndType>(getString("hold_end_type"),
-				                                   edit.holdEndType, holdEndTypes,
-				                                   arrayLength(holdEndTypes));
-				UI::addSelectProperty(getString("ease_type"), edit.easeType, easeTypes,
-				                      arrayLength(easeTypes));
-				break;
-			case TimelineMode::InsertLongMid:
-				UI::addIntProperty(getString("note_width"), edit.noteWidth, MIN_NOTE_WIDTH,
-				                   MAX_NOTE_WIDTH);
-				UI::addSelectProperty(getString("step_type"), edit.stepType, stepTypes,
-				                      arrayLength(stepTypes));
-				break;
-			case TimelineMode::InsertGuide:
-				UI::addIntProperty(getString("note_width"), edit.noteWidth, MIN_NOTE_WIDTH,
-				                   MAX_NOTE_WIDTH);
-				UI::addSelectProperty(getString("ease_type"), edit.easeType, easeTypes,
-				                      arrayLength(easeTypes));
-				UI::addSelectProperty<GuideColor>(getString("guide_color"), edit.colorType,
-				                                  guideColorsForString, arrayLength(guideColors));
-				UI::addSelectProperty<FadeType>(getString("fade_type"), edit.fadeType, fadeTypes,
-				                                arrayLength(fadeTypes));
-				break;
-			case TimelineMode::InsertBPM:
-				UI::addFloatProperty(getString("bpm"), edit.bpm, "%g BPM");
+	TimelineMode ScoreOptionsWindow::update(ScoreContext& context, EditArgs& edit, TimelineMode currentMode,
+	                                        bool& backgroundChangePending)
+	{
+		using namespace Inspector;
+		int mode = (int)currentMode;
+		const bool placing = currentMode != TimelineMode::Select && currentMode != TimelineMode::MakeCritical &&
+		                     currentMode != TimelineMode::MakeDummy && currentMode != TimelineMode::MakeFriction;
+		choice(placing ? "inspector_next" : "inspector_tool", mode, timelineModes,
+		       (int)TimelineMode::TimelineModeMax, false, 0, &edit);
+		const auto next = static_cast<TimelineMode>(mode);
+		if (next == TimelineMode::InsertTap || next == TimelineMode::InsertDamage ||
+		    next == TimelineMode::InsertFlick || next == TimelineMode::InsertLong ||
+		    next == TimelineMode::InsertLongMid || next == TimelineMode::InsertGuide)
+			number("note_width", edit.noteWidth, MIN_NOTE_WIDTH, MAX_NOTE_WIDTH, getString("inspector_lanes"));
+		switch (next)
+		{
+		case TimelineMode::InsertFlick:
+			select("flick", edit.flickType, flickDirectionKeys, false, (int)FlickType::Default);
+			break;
+		case TimelineMode::InsertLong:
+			select("hold_start_type", edit.holdStartType, holdEndTypes);
+			select("hold_end_type", edit.holdEndType, holdEndTypes);
+			select("ease_type", edit.easeType, easeTypes);
+			break;
+		case TimelineMode::InsertLongMid:
+			select("step_type", edit.stepType, stepTypes);
+			break;
+		case TimelineMode::InsertGuide:
+			select("ease_type", edit.easeType, easeTypes);
+			guidePalette(edit.colorType);
+			select("fade_type", edit.fadeType, fadeTypes);
+			break;
+		case TimelineMode::InsertBPM:
+			if (number("bpm", edit.bpm))
 				edit.bpm = std::clamp(edit.bpm, MIN_BPM, MAX_BPM);
-				break;
-
-			case TimelineMode::InsertTimeSign:
-				UI::timeSignatureSelect(edit.timeSignatureNumerator,
-				                        edit.timeSignatureDenominator);
-				break;
-
-			case TimelineMode::InsertHiSpeed:
-				UI::addFloatProperty(getString("hi_speed_speed"), edit.hiSpeed, "%gx");
-				UI::addSelectProperty(getString("hi_speed_ease"), edit.hiSpeedEase,
-				                      hiSpeedEaseNames, arrayLength(hiSpeedEaseNames));
-				UI::addFloatProperty(
-				    getString("hi_speed_skip_beat"), edit.hiSpeedSkip,
-				    IO::formatString("%%.3f %s", getString("beat")).c_str());
-				UI::addCheckboxProperty(getString("hi_speed_hide_notes"), edit.hiSpeedHideNotes);
-				break;
-			}
-			UI::endPropertyColumns();
+			break;
+		case TimelineMode::InsertTimeSign:
+			timeSignature(edit.timeSignatureNumerator, edit.timeSignatureDenominator);
+			break;
+		case TimelineMode::InsertHiSpeed:
+			number("hi_speed_speed", edit.hiSpeed, "%g", u8"\u00D7");
+			select("hi_speed_ease", edit.hiSpeedEase, hiSpeedEaseNames);
+			number("hi_speed_skip_beat", edit.hiSpeedSkip, "%.3f", getString("beat"));
+			toggle("hi_speed_hide_notes", edit.hiSpeedHideNotes);
+			break;
 		}
 
-		if (ImGui::CollapsingHeader(getString("pinned_settings"),
-		                            ImGuiTreeNodeFlags_DefaultOpen))
+		divider();
+		heading(ICON_FA_FILE_ALT, "inspector_chart");
+		if (number("lane_extension", context.workingData.laneExtension, 0, 100, getString("inspector_lanes")))
+			context.commitProperties(ImGui::GetActiveID());
+		bool locked = context.score.audioTrack.locked;
+		if (toggle("audio_lock", locked))
 		{
-			SettingsWindow::drawPinned(context, backgroundChangePending);
+			Score prev = context.score;
+			context.score.audioTrack.locked = locked;
+			context.pushHistory("Toggle Audio Lock", std::move(prev));
 		}
+
+		divider();
+		pinnedHeader();
+		SettingsWindow::drawPinned(context, backgroundChangePending);
+		return next;
 	}
 }

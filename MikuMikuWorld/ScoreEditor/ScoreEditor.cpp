@@ -1,6 +1,7 @@
 #include <corecrt_math.h>
 #include "../Application.h"
 #include "EditorCommand.h"
+#include "Inspector.h"
 #include "../ApplicationConfiguration.h"
 #include "../Audio/Sound.h"
 #include "../AudioTrackUtils.h"
@@ -39,11 +40,6 @@ namespace MikuMikuWorld
 		&config.input.timelineHiSpeed,  nullptr,
 		nullptr,
 	};
-
-	constexpr const char* toolbarFlickNames[] = { "none", "default",   "left",      "right",
-		                                          "down", "down_left", "down_right" };
-
-	constexpr const char* toolbarStepNames[] = { "normal", "hidden", "skip" };
 
 	void ScoreEditor::restoreScoreHistory(bool undo)
 	{
@@ -426,12 +422,15 @@ namespace MikuMikuWorld
 		}
 		ImGui::End();
 
-		if (ImGui::Begin(IMGUI_TITLE(ICON_FA_WRENCH, "quick_settings"), NULL, ImGuiWindowFlags_Static))
 		{
-			optionsWindow.update(context, edit, timeline.getMode(),
-			                     settingsWindow.isBackgroundChangePending);
+			Inspector::Style style;
+			if (ImGui::Begin(IMGUI_TITLE(ICON_FA_SLIDERS_H, "quick_settings"), nullptr, ImGuiWindowFlags_Static))
+			{
+				auto tool = optionsWindow.update(context, edit, timeline.getMode(), settingsWindow.isBackgroundChangePending);
+				if (tool != timeline.getMode()) changeTimelineMode(tool);
+			}
+			ImGui::End();
 		}
-		ImGui::End();
 
 		if (ImGui::Begin(IMGUI_TITLE(ICON_FA_DRAFTING_COMPASS, "presets"), NULL,
 		                 ImGuiWindowFlags_Static))
@@ -930,17 +929,7 @@ namespace MikuMikuWorld
 
 		for (int i = 0; i < arrayLength(timelineModes); ++i)
 		{
-			std::string img{ IO::concat("timeline", timelineModes[i], "_") };
-			if (i == (int)TimelineMode::InsertFlick)
-				img.append("_").append(toolbarFlickNames[(int)edit.flickType]);
-			else if (i == (int)TimelineMode::InsertLongMid)
-				img.append("_").append(toolbarStepNames[(int)edit.stepType]);
-			else if (i == (int)TimelineMode::InsertGuide)
-			{
-				img.append("_").append(guideColors[(int)edit.colorType]);
-				img.append("_").append(
-				    std::string(fadeTypes[(int)edit.fadeType]).substr(5).c_str());
-			}
+			const auto img = Inspector::toolTexture(static_cast<TimelineMode>(i), edit);
 
 			const char* shortcut =
 			    timelineModeBindings[i] ? ToShortcutString(*timelineModeBindings[i]) : "";

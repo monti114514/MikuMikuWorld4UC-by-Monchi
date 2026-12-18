@@ -148,6 +148,9 @@
     <ClCompile Include="ScoreEditor\Windows\ScoreEditorDialogs.cpp">
       <Filter>ScoreEditor\Windows</Filter>
     </ClCompile>
+    <ClCompile Include="ScoreEditor\Windows\Inspector.cpp">
+      <Filter>ScoreEditor\Windows</Filter>
+    </ClCompile>
     <ClCompile Include="ScoreEditor\Windows\ScoreNotePropertiesWindow.cpp">
       <Filter>ScoreEditor\Windows</Filter>
     </ClCompile>
@@ -476,6 +479,9 @@
       <Filter>ScoreEditor\Windows</Filter>
     </ClInclude>
     <ClInclude Include="ScoreEditor\Windows\SettingsModel.h">
+      <Filter>ScoreEditor\Windows</Filter>
+    </ClInclude>
+    <ClInclude Include="ScoreEditor\Windows\Inspector.h">
       <Filter>ScoreEditor\Windows</Filter>
     </ClInclude>
     <ClInclude Include="ScoreEditor\Windows\SettingsLayout.h">

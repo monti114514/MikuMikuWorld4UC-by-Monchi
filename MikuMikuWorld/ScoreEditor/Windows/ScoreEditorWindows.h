@@ -35,8 +35,8 @@ namespace MikuMikuWorld
 	class ScoreOptionsWindow
 	{
 	  public:
-		void update(ScoreContext& context, EditArgs& edit, TimelineMode currentMode,
-		            bool& backgroundChangePending);
+		TimelineMode update(ScoreContext& context, EditArgs& edit, TimelineMode currentMode,
+		                    bool& backgroundChangePending);
 	};
 
 	class PresetsWindow

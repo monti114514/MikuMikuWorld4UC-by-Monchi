@@ -343,11 +343,16 @@ edit_target_audio, Audio Edit
 playback_speed, Playback Speed
 audio_lock, Audio Lock
 level_data, Level Data
-quick_settings,Quick Settings
+inspector_tool,Tool
+inspector_next,Place next
+inspector_chart,Saved with chart
+inspector_color,Color
+inspector_lanes,lanes
+quick_settings,Editing Tools
 edit_assist_settings,Edit Assist Settings
 pinned_settings,Pinned Settings
-pin_quick_setting,Show in Quick Settings
-unpin_quick_setting,Hide from Quick Settings
+pin_quick_setting,Pin to Editing Tools
+unpin_quick_setting,Unpin from Editing Tools
 no_pinned_settings,No pinned settings
 sus_export_compatibility_title,SUS Export Compatibility
 sus_export_compatibility_message,SUS cannot preserve some chart information. Review the items below before exporting.

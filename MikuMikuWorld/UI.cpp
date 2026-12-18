@@ -806,9 +806,14 @@ namespace MikuMikuWorld
 	bool UI::timeSignatureSelect(int& numerator, int& denominator)
 	{
 		propertyLabel(getString("time_signature"));
+		bool edit = timeSignatureFields(numerator, denominator, ImGui::GetContentRegionAvail().x);
+		ImGui::NextColumn();
+		return edit;
+	}
 
-		float controlWidth =
-		    (ImGui::GetContentRegionAvail().x / 2.0f) - (ImGui::CalcTextSize("/").x);
+	bool UI::timeSignatureFields(int& numerator, int& denominator, float width)
+	{
+		const float controlWidth = std::max(1.f, (width - ImGui::CalcTextSize("/").x) / 2 - ImGui::GetStyle().ItemSpacing.x);
 		bool edit = false;
 
 		ImGui::SetNextItemWidth(controlWidth);
@@ -845,7 +850,6 @@ namespace MikuMikuWorld
 			ImGui::EndCombo();
 		}
 
-		ImGui::NextColumn();
 		return edit;
 	}
 

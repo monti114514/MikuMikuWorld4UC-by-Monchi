@@ -118,6 +118,7 @@ namespace MikuMikuWorld
 		                         size_t count);
 		static bool zoomControl(const char* label, float& value, float min, float max, float width);
 		static bool timeSignatureSelect(int& numerator, int& denominator);
+		static bool timeSignatureFields(int& numerator, int& denominator, float width);
 		static bool toolbarButton(const char* icon, const char* label, const char* shortcut,
 		                          bool enabled = true, bool selected = false);
 		static bool toolbarImageButton(const char* img, const char* label, const char* shortcut,

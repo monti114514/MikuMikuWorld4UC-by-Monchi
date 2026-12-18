@@ -243,6 +243,7 @@
     <ClCompile Include="ScoreEditor\Context\ScoreContextMetaEvents.cpp" />
     <ClCompile Include="ScoreEditor\Windows\ScoreEditorDebugWindow.cpp" />
     <ClCompile Include="ScoreEditor\Windows\ScoreEditorDialogs.cpp" />
+    <ClCompile Include="ScoreEditor\Windows\Inspector.cpp" />
     <ClCompile Include="ScoreEditor\Windows\ScoreNotePropertiesWindow.cpp" />
     <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimeline.cpp" />
     <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimelineInput.cpp" />
@@ -348,6 +349,7 @@
     <ClInclude Include="ScoreEditor\Timeline\ScoreEditorTimeline.h" />
     <ClInclude Include="ScoreEditor\Windows\ScoreEditorWindows.h" />
     <ClInclude Include="ScoreEditor\Windows\SettingsModel.h" />
+    <ClInclude Include="ScoreEditor\Windows\Inspector.h" />
     <ClInclude Include="ScoreEditor\Windows\SettingsLayout.h" />
     <ClInclude Include="ScoreEditor\Context\HiSpeedEdit.h" />
     <ClInclude Include="ScoreEditor\Timeline\ScoreMetaEventUtils.h" />

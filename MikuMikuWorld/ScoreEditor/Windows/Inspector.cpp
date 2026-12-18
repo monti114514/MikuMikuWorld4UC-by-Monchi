@@ -1,0 +1,231 @@
+#include "Inspector.h"
+#include "ScoreContext.h"
+#include "../../MathUtils.h"
+#include "../../ResourceManager.h"
+
+namespace MikuMikuWorld::Inspector
+{
+	Style::Style()
+	{
+		const float s = unit();
+		ImGui::PushStyleColor(ImGuiCol_WindowBg, Layout::body());
+		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {10*s, 6*s});
+		ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {6*s, 3*s});
+		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {6*s, 0});
+	}
+
+	Style::~Style()
+	{
+		ImGui::PopStyleVar(3);
+		ImGui::PopStyleColor();
+	}
+
+	void divider()
+	{
+		ImGui::Dummy({0, 5*unit()});
+		ImGui::Separator();
+		ImGui::Dummy({0, 5*unit()});
+	}
+
+	void heading(const char* icon, const char* key)
+	{
+		ImGui::AlignTextToFramePadding();
+		ImGui::TextColored(Layout::muted(), "%s", icon);
+		ImGui::SameLine();
+		Typography::Scope bold(Typography::Role::Emphasis);
+		ImGui::TextUnformatted(getString(key));
+	}
+
+	void caption(const char* text)
+	{
+		ImGui::PushStyleColor(ImGuiCol_Text, Layout::muted());
+		ImGui::TextWrapped("%s", text);
+		ImGui::PopStyleColor();
+	}
+
+	Field::Field(const char* key, float preferred, float minimum)
+	    : row([](const char* key, float minimum) {
+		    const float needed = ImGui::CalcTextSize(getString(key)).x + (minimum + 12)*unit();
+		    return Layout::rowHeight() * (needed > ImGui::GetContentRegionAvail().x ? 2 : 1);
+	      }(key, minimum))
+	{
+		ImGui::PushID(key);
+		const bool stack = row.height > Layout::rowHeight();
+		const float pad = 3*unit();
+		auto label = getString(key);
+		const float room = std::max(1.f, row.width - 2*pad);
+		width = stack ? room : std::min(room - ImGui::CalcTextSize(label).x - 6*unit(),
+		    preferred ? preferred*unit() : std::clamp(room*0.57f, minimum*unit(), 240*unit()));
+		row.at(pad);
+		ImGui::AlignTextToFramePadding();
+		ImGui::TextUnformatted(label);
+		row.at(row.width - pad - width, stack ? Layout::rowHeight() : 0);
+	}
+
+	Field::~Field()
+	{
+		row.finish();
+		ImGui::PopID();
+	}
+
+	bool number(const char* key, int& value, int lo, int hi, const char* suffix)
+	{
+		Field field(key, 96);
+		int next = value;
+		if (!UI::numberField("##value", ImGuiDataType_S32, &next, "%d", suffix, field.width)) return false;
+		next = std::clamp(next, lo, hi);
+		if (value == next) return false;
+		value = next;
+		return true;
+	}
+
+	bool number(const char* key, float& value, const char* format, const char* suffix)
+	{
+		Field field(key, 108);
+		float next = value;
+		if (!UI::numberField("##value", ImGuiDataType_Float, &next, format, suffix, field.width)
+		    || !std::isfinite(next) || next == value) return false;
+		value = next;
+		return true;
+	}
+
+	bool toggle(const char* key, bool& value, bool mixed)
+	{
+		Field field(key, 34, 34);
+		ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.f, field.width - 34*unit()));
+		if (!mixed) return UI::toggleSwitch("##toggle", value);
+		bool checked = false;
+		ImGui::PushItemFlag(ImGuiItemFlags_MixedValue, true);
+		const bool changed = ImGui::Checkbox("##toggle", &checked);
+		ImGui::PopItemFlag();
+		UI::tooltip(getString("mixed_values"));
+		if (changed) value = checked;
+		return changed;
+	}
+
+	bool timeSignature(int& numerator, int& denominator)
+	{
+		Field field("time_signature", 154, 132);
+		return UI::timeSignatureFields(numerator, denominator, field.width);
+	}
+
+	bool guidePalette(GuideColor& color)
+	{
+		static constexpr ImU32 colors[] = {
+			IM_COL32(168,174,185,255), IM_COL32(236,82,97,255), IM_COL32(69,198,138,255),
+			IM_COL32(82,139,246,255), IM_COL32(251,210,84,255), IM_COL32(171,119,240,255),
+			IM_COL32(63,213,229,255), IM_COL32(18,18,20,255)
+		};
+		constexpr int count = (int)GuideColor::GuideColorCount;
+		static_assert(std::size(colors) == count);
+		Field field("inspector_color", 200, 158);
+		const float cell = std::min(field.width/count, ImGui::GetFrameHeight());
+		bool changed = false;
+		for (int i = 0; i < count; ++i)
+		{
+			if (i) ImGui::SameLine(0, 0);
+			ImGui::PushID(i);
+			if (UI::colorSwatch("##swatch", ImGui::ColorConvertU32ToFloat4(colors[i]),
+			                    (int)color == i, cell - unit()) && (int)color != i)
+			{
+				color = static_cast<GuideColor>(i);
+				changed = true;
+			}
+			UI::tooltip(getString(guideColorsForString[i]));
+			ImGui::PopID();
+		}
+		return changed;
+	}
+
+	std::string toolTexture(TimelineMode mode, const EditArgs& edit)
+	{
+		std::string name = std::string("timeline_") + timelineModes[(int)mode];
+		if (mode == TimelineMode::InsertFlick)
+			name.append("_").append(flickTypes[(int)edit.flickType]);
+		else if (mode == TimelineMode::InsertLongMid)
+			name.append("_").append(stepTypes[(int)edit.stepType]);
+		else if (mode == TimelineMode::InsertGuide)
+			name.append("_").append(guideColors[(int)edit.colorType]).append("_").append(fadeTypes[(int)edit.fadeType]+5);
+		return name;
+	}
+
+	void toolIcon(const std::string& name, ImVec2 center, float side)
+	{
+		int index = ResourceManager::getTexture(name);
+		if (index < 0) return;
+		const auto& tex = ResourceManager::textures[index];
+		const ImVec2 half{side/2, side/2};
+		if (tex.getID()) ImGui::GetWindowDrawList()->AddImage((ImTextureID)(intptr_t)tex.getID(), center-half, center+half);
+	}
+
+	static void curveIcon(int value, ImVec2 center, float side)
+	{
+		const auto ease = getEaseFunction(static_cast<EaseType>(value));
+		auto* draw = ImGui::GetWindowDrawList();
+		for (int i = 0; i <= 16; ++i)
+		{
+			const auto t = i/16.f;
+			draw->PathLineTo({center.x + side*(t-0.5f), center.y + side*(0.5f-ease(0.f,1.f,t))*0.65f});
+		}
+		draw->PathStroke(ImGui::GetColorU32(ImLerp(Layout::accent(), Layout::ink(), 0.42f)), 0, 1.6f*unit());
+	}
+
+	bool choice(const char* key, int& value, const char* const* items, int count,
+	            bool mixed, int first, const EditArgs* tools)
+	{
+		const bool curve = std::string_view(key) == "ease_type";
+		const bool flick = std::string_view(key) == "flick";
+		const bool decorated = tools || curve || flick;
+		Field field(key, 0, decorated ? 110 : 84);
+		const float h = ImGui::GetFrameHeight();
+		const float icon = h - 3*unit();
+		const auto preview = mixed ? getString("mixed_values")
+		                    : value >= first && value < count ? getString(items[value]) : "";
+		const bool image = decorated && !mixed && value >= first && value < count &&
+		                   (!flick || value != 0) && field.width > 2*h + ImGui::CalcTextSize(preview).x + 10*unit();
+		auto draw = [&](int index, ImVec2 center) {
+			if (curve) curveIcon(index, center, icon);
+			else if (tools) toolIcon(toolTexture(static_cast<TimelineMode>(index), *tools), center, icon);
+			else if (flick && index != 0) toolIcon(std::string("timeline_flick_") + flickTypes[index], center, icon);
+		};
+		ImGui::SetNextItemWidth(field.width);
+		const auto start = ImGui::GetCursorScreenPos();
+		const bool open = ImGui::BeginCombo("##choice", image ? "" : preview);
+		bool changed = false;
+		if (open)
+		{
+			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {6*unit(), 4*unit()});
+			for (int i = first; i < count; ++i)
+			{
+				ImGui::PushID(i);
+				const char* label = getString(items[i]);
+				const bool selected = !mixed && value == i;
+				const auto pos = ImGui::GetCursorScreenPos();
+				const float indent = decorated ? h + 4*unit() : 3*unit();
+				const float width = std::max(ImGui::GetContentRegionAvail().x, indent + ImGui::CalcTextSize(label).x + 4*unit());
+				if (ImGui::Selectable("##item", selected, 0, {width,h}) && !selected)
+				{
+					value = i;
+					changed = true;
+				}
+				if (selected) ImGui::SetItemDefaultFocus();
+				if (ImGui::IsItemVisible())
+				{
+					if (decorated) draw(i, pos + ImVec2{h/2,h/2});
+					ImGui::RenderTextClipped(pos + ImVec2{indent,0}, pos + ImVec2{width,h}, label, nullptr, nullptr, {0,0.5f});
+				}
+				ImGui::PopID();
+			}
+			ImGui::PopStyleVar();
+			ImGui::EndCombo();
+		}
+		if (image)
+		{
+			draw(value, start + ImVec2{h*0.65f,h/2});
+			ImGui::RenderTextClipped(start + ImVec2{h + 7*unit(),0}, start + ImVec2{field.width-h,h},
+			                         getString(items[value]), nullptr, nullptr, {0,0.5f});
+		}
+		else if (ImGui::CalcTextSize(preview).x + h + 10*unit() > field.width) UI::tooltip(preview);
+		return changed;
+	}
+}

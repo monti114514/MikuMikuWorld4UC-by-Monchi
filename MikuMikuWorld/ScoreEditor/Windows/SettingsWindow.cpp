@@ -150,7 +150,7 @@ namespace MikuMikuWorld
 			}
 		}
 
-		void drawNumber(P& p, const Setting& item, float width)
+		void drawNumber(P& p, const Setting& item, float width, bool compact)
 		{
 			const float scale = Layout::unit();
 			const auto kind = item.control;
@@ -166,7 +166,7 @@ namespace MikuMikuWorld
 			float& target = p.*std::get<float P::*>(item.field);
 			const float factor = percent ? 100.0f : 1.0f;
 			float value = target * factor;
-			const float field = std::min(width, 88 * scale);
+			const float field = std::min(width, (compact && percent ? 62 : 88) * scale);
 			bool changed = false;
 			if (slider && width > field + 64 * scale)
 			{
@@ -179,7 +179,7 @@ namespace MikuMikuWorld
 			if (changed && std::isfinite(value)) target = std::clamp(value, lo, hi) / factor;
 		}
 
-		void drawControl(ScoreContext& context, P& p, const Setting& item, float width, bool& backgroundChanged)
+		void drawControl(ScoreContext& context, P& p, const Setting& item, float width, bool& backgroundChanged, bool compact)
 		{
 			const float frame = ImGui::GetFrameHeight();
 			const float scale = Layout::unit();
@@ -244,7 +244,7 @@ namespace MikuMikuWorld
 				break;
 			}
 			default:
-				drawNumber(p, item, width);
+				drawNumber(p, item, width, compact);
 			}
 		}
 
@@ -255,7 +255,8 @@ namespace MikuMikuWorld
 			const float width = ImGui::GetContentRegionAvail().x;
 			const float indent = item.dependency && !quick ? 24 * scale : 6 * scale;
 			const float right = width - (quick ? 0 : Layout::controlsGutter());
-			const float controlWidth = std::min(272 * scale, right * (quick ? 0.52f : 0.445f));
+			const bool compactPercent = quick && (item.control == Control::Percent || item.control == Control::Opacity);
+			const float controlWidth = std::min(272 * scale, right * (compactPercent ? 0.66f : quick ? 0.52f : 0.445f));
 			const bool shift = !quick && item.field == Field{&P::scrollSpeedShift};
 			const char* key = item.label;
 			if (shift) key = "scroll_speed_normal";
@@ -277,7 +278,7 @@ namespace MikuMikuWorld
 			const float minimum = item.control == Control::HeightMode
 			    ? 2 * std::max(ImGui::CalcTextSize(getString("prefs_match_lane")).x,
 			                   ImGui::CalcTextSize(getString("prefs_manual")).x) + 16 * scale
-			    : item.control == Control::Profile ? 194 * scale : 168 * scale;
+			    : item.control == Control::Profile ? 194 * scale : (compactPercent ? 128 : 168) * scale;
 			const bool stack = labelWidth + indent + needed + 12 * scale > right ||
 			                   (!simple && controlWidth < minimum);
 			const float field = stack ? std::min(right, std::max(272 * scale, minimum)) : simple ? needed : controlWidth;
@@ -314,7 +315,7 @@ namespace MikuMikuWorld
 				ImGui::RenderTextClipped(lo, hi, "Shift", nullptr, nullptr, {0.5f, 0.5f});
 			}
 			row.at(right - field, offset);
-			drawControl(context, p, item, field, backgroundChanged);
+			drawControl(context, p, item, field, backgroundChanged, quick);
 			ImGui::EndDisabled();
 
 			if (!quick)
@@ -391,7 +392,7 @@ namespace MikuMikuWorld
 					shown = true;
 					break;
 				}
-		if (!shown) ImGui::TextDisabled("%s", getString("no_pinned_settings"));
+		if (!shown) ImGui::TextWrapped("%s", getString("no_pinned_settings"));
 	}
 
 	void SettingsWindow::drawPage(ScoreContext& context, bool barVisible)

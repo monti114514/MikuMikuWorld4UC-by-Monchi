@@ -1,0 +1,77 @@
+#pragma once
+#include "SettingsLayout.h"
+#include "TimelineMode.h"
+#include "../../Note.h"
+#include <climits>
+
+namespace MikuMikuWorld
+{
+	struct EditArgs;
+	struct Score;
+}
+
+namespace MikuMikuWorld::Inspector
+{
+	namespace Layout = Preferences::Layout;
+	using Layout::unit;
+
+	struct Style
+	{
+		Layout::Style base{unit()};
+		Style();
+		~Style();
+	};
+
+	void divider();
+	void heading(const char* icon, const char* key);
+	void caption(const char* text);
+
+	// Keep the value aligned right, moving it below the label in narrow docks.
+	class Field
+	{
+		Layout::Row row;
+	public:
+		float width;
+		explicit Field(const char* key, float preferred = 0, float minimum = 84);
+		~Field();
+		Field(const Field&) = delete;
+		Field& operator=(const Field&) = delete;
+	};
+
+	bool number(const char* key, int& value, int lo = INT_MIN, int hi = INT_MAX, const char* suffix = "");
+	bool number(const char* key, float& value, const char* format = "%g", const char* suffix = "");
+	bool toggle(const char* key, bool& value, bool mixed = false);
+	bool timeSignature(int& numerator, int& denominator);
+	bool guidePalette(GuideColor& color);
+	bool choice(const char* key, int& value, const char* const* items, int count,
+	            bool mixed, int first, const EditArgs* tools = nullptr);
+
+	template<class T, size_t N>
+	bool select(const char* key, T& value, const char* const (&items)[N], bool mixed = false, int first = 0, int count = N)
+	{
+		int index = static_cast<int>(value);
+		if (!choice(key, index, items, count, mixed, first)) return false;
+		value = static_cast<T>(index);
+		return true;
+	}
+
+	template<class T>
+	bool mixedInput(const char* id, T& value, float width)
+	{
+		char buffer[64]{};
+		ImGui::SetNextItemWidth(width);
+		if (!ImGui::InputTextWithHint(id, getString("mixed_values"), buffer, sizeof(buffer),
+		                              ImGuiInputTextFlags_CharsDecimal)) return false;
+		T next{};
+		const auto end = buffer + strlen(buffer);
+		const auto parsed = std::from_chars(buffer, end, next);
+		if (parsed.ec != std::errc{} || parsed.ptr != end || !std::isfinite(next)) return false;
+		value = next;
+		return true;
+	}
+
+	std::string toolTexture(TimelineMode mode, const EditArgs& edit);
+	void toolIcon(const std::string& texture, ImVec2 center, float side);
+	void selectionPreview(const Score& score, const Note& note);
+	void statIcon(TimelineMode mode, ImVec2 center, float side);
+}
