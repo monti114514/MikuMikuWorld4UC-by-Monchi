@@ -76,6 +76,7 @@ namespace Audio
 		void disposeMusic();
 
 		void playOneShotSound(std::string_view name);
+		void playOneShotSound(std::string_view name, size_t profile);
 		void playSoundEffect(std::string_view name, float start, float end, float currentTime);
 		void stopSoundEffects(bool all);
 		bool isSoundPlaying(std::string_view name) const;

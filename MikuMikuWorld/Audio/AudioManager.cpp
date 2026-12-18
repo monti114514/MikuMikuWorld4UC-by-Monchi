@@ -304,11 +304,15 @@ namespace Audio
 
 	void AudioManager::playOneShotSound(std::string_view name)
 	{
-		if (sounds[soundEffectsProfileIndex].pool.find(name) ==
-		    sounds[soundEffectsProfileIndex].pool.end())
-			return;
+		playOneShotSound(name, soundEffectsProfileIndex);
+	}
 
-		sounds[soundEffectsProfileIndex].pool.at(name)->play(0, -1);
+	void AudioManager::playOneShotSound(std::string_view name, size_t profile)
+	{
+		if (profile >= sounds.size()) return;
+		auto& pool = sounds[profile].pool;
+		auto it = pool.find(name);
+		if (it != pool.end() && it->second) it->second->play(0, -1);
 	}
 
 	void AudioManager::playSoundEffect(std::string_view name, float start, float end,
