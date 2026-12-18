@@ -21,7 +21,6 @@ namespace MikuMikuWorld
 	class ScorePropertiesWindow
 	{
 		bool statistics{};
-		std::string fileDraft;
 
 	  public:
 		std::string pendingLoadMusicFilename{};

@@ -343,19 +343,17 @@ inspector_order,Draw order
 inspector_info,Details
 inspector_audio,Audio
 inspector_play,Gameplay
-inspector_browse,Browse…
-inspector_music_warning,Changing audio resets clip edits, the offset and the audio lock.
+inspector_music_warning,Change audio and reset clip edits, offset and audio lock?
 inspector_stats_hint,Totals include hold endpoints and steps. Categories can overlap.
 inspector_change,Change
 inspector_unset,Not set
-inspector_path,Enter file path
 inspector_offset,Audio offset
 inspector_total,Total notes
 edit_assist_settings,Edit Assist Settings
 pinned_settings,Pinned Settings
 pin_quick_setting,Pin setting
 unpin_quick_setting,Unpin setting
-no_pinned_settings,Hover over an option in Settings and click the pin to add it here.
+no_pinned_settings,No pinned settings
 sus_export_compatibility_title,SUS Export Compatibility
 sus_export_compatibility_message,SUS cannot preserve some chart information. Review the items below before exporting.
 sus_export_errors,Items that prevent export

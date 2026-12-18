@@ -448,19 +448,17 @@ inspector_order, 重なり順
 inspector_info, 基本情報
 inspector_audio, 音源
 inspector_play, プレイ設定
-inspector_browse, ファイルを選択…
-inspector_music_warning, 音源を変更すると、現在のクリップ編集、オフセット、音源ロックがリセットされます。
+inspector_music_warning, クリップ編集・オフセット・音源ロックをリセットして音源を変更しますか？
 inspector_stats_hint, 総数は始点・終点・中継点を含みます。複数の種類に該当するノーツは重複して数えます。
 inspector_change, 変更
 inspector_unset, 未設定
-inspector_path, ファイルのパスを入力
 inspector_offset, 音源オフセット
 inspector_total, ノーツ総数
 edit_assist_settings, 編集補助設定
 pinned_settings, ピン留め設定
 pin_quick_setting, ピン留め設定に追加
 unpin_quick_setting, ピン留めを解除
-no_pinned_settings, アプリ設定で項目にカーソルを合わせ、ピンを押すとここに追加できます。
+no_pinned_settings, ピン留めなし
 sus_export_compatibility_title,SUS出力の確認
 sus_export_compatibility_message,SUSでは一部の譜面情報を保存できません。以下を確認してから出力してください。
 sus_export_errors,出力できない項目

@@ -23,6 +23,7 @@ namespace MikuMikuWorld
 				const auto pos = origin + ImVec2{width/2*i + 4*s, 3*s};
 				ImGui::SetCursorScreenPos(pos);
 				ImGui::TextColored(Layout::muted(), "%s", getString(key));
+				if (i == 0 && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", getString("inspector_stats_hint"));
 				ImGui::SetCursorScreenPos(pos + ImVec2{0, 21*s});
 				Typography::Scope title(Typography::Role::Title);
 				ImGui::Text("%d", count);
@@ -63,10 +64,6 @@ namespace MikuMikuWorld
 			stat(3, TimelineMode::InsertLongMid, "steps", stats.getSteps());
 			stat(4, TimelineMode::MakeFriction, "traces", stats.getTraces());
 			stat(5, TimelineMode::InsertGuide, "guides", stats.getGuides());
-			{
-				Typography::Scope captionFont(Typography::Role::Caption);
-				caption(getString("inspector_stats_hint"));
-			}
 			divider();
 			const auto pos = ImGui::GetCursorScreenPos();
 			statIcon(TimelineMode::InsertHiSpeed, pos+ImVec2{23*s,16*s}, 28*s);
@@ -78,62 +75,43 @@ namespace MikuMikuWorld
 			ImGui::Dummy({width,32*s});
 		}
 
-		// Browse and manual input share a draft so cancelling never changes the chart.
-		bool filePicker(const char* key, std::string& path, std::string& draft, bool jacket, bool warn)
+		bool chooseFile(const char* key, std::string& path, const IO::FileDialogFilter& filter)
 		{
-			if (!ImGui::BeginPopup(key)) return false;
-			const float s = unit();
-			if (ImGui::IsWindowAppearing()) draft = path;
-			const float width = std::min(400*s, ImGui::GetMainViewport()->WorkSize.x*0.8f);
-			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {8*s, 8*s});
-			heading(jacket ? ICON_FA_IMAGE : ICON_FA_MUSIC, key);
-			const auto browse = getString("inspector_browse");
-			if (ImGui::Button(browse))
-			{
-				IO::FileDialog dialog{};
-				dialog.title = getString(key);
-				dialog.filters = {jacket ? IO::imageFilter : IO::audioFilter};
-				dialog.parentWindowHandle = Application::windowState.windowHandle;
-				if (dialog.openFile() == IO::FileDialogResult::OK)
-					draft = dialog.outputFilename;
-			}
-			ImGui::SetNextItemWidth(width);
-			ImGui::InputTextWithHint("##path", getString("inspector_path"), &draft, ImGuiInputTextFlags_AutoSelectAll);
-			const bool different = draft != path;
-			if (different && warn)
-			{
-				ImGui::PushTextWrapPos(ImGui::GetCursorPosX()+width);
-				ImGui::TextColored(ImLerp(Layout::accent(), Layout::ink(), 0.6f), "%s", getString("inspector_music_warning"));
-				ImGui::PopTextWrapPos();
-			}
-			const float button = std::min(width/2 - 4*s, 108*s);
-			ImGui::SetCursorPosX(ImGui::GetCursorPosX()+width-2*button-8*s);
-			if (Layout::quietButton(getString("cancel"), {button,0})) ImGui::CloseCurrentPopup();
-			ImGui::SameLine();
-			ImGui::BeginDisabled(!different);
-			const bool apply = UI::primaryButton(getString("prefs_accept"), {button,0});
-			ImGui::EndDisabled();
-			if (apply)
-			{
-				path = draft;
-				ImGui::CloseCurrentPopup();
-			}
-			ImGui::PopStyleVar();
-			ImGui::EndPopup();
-			return apply;
+			IO::FileDialog dialog{};
+			dialog.title = getString(key);
+			dialog.filters = {filter};
+			dialog.parentWindowHandle = Application::windowState.windowHandle;
+			if (dialog.openFile() != IO::FileDialogResult::OK) return false;
+			path = std::move(dialog.outputFilename);
+			return true;
 		}
 
-		void drawMetadata(EditorScoreData& data, std::string& draft)
+		void drawMetadata(EditorScoreData& data)
 		{
 			const float s = unit();
-			const float room = ImGui::GetContentRegionAvail().x - 6*s;
-			const bool compact = room < 222*s;
-			const float side = std::min(88*s, std::max(1.f, room));
-			const auto start = ImGui::GetCursorScreenPos() + ImVec2{3*s,0};
-			auto* draw = ImGui::GetWindowDrawList();
-			ImGui::SetCursorScreenPos(start);
-			ImGui::BeginGroup();
+			const float room = std::max(1.f, ImGui::GetContentRegionAvail().x - 6*s);
+			const bool compact = room < 218*s;
+			const float captionHeight = Typography::font(Typography::Role::Caption)->FontSize;
+			const float top = 3*s;
+			const float height = 3*(captionHeight+2*s+ImGui::GetFrameHeight()) + 10*s;
+			const float side = std::min(compact ? std::min(room,80*s) : room*0.38f, height-top);
+			const auto origin = ImGui::GetCursorScreenPos() + ImVec2{3*s,0};
+			const auto start = origin + ImVec2{0,top};
 			const auto end = start + ImVec2{side,side};
+			ImGui::SetCursorScreenPos(start);
+			if (ImGui::Button("##jacket", {side,side}))
+			{
+				std::string file;
+				if (chooseFile("jacket", file, IO::imageFilter)) data.jacket.load(file);
+			}
+			const bool hovered = ImGui::IsItemHovered();
+			if (ImGui::BeginPopupContextItem("##cover_menu"))
+			{
+				if (ImGui::MenuItem(getString("clear"), nullptr, false, !data.jacket.getFilename().empty()))
+					data.jacket.clear();
+				ImGui::EndPopup();
+			}
+			auto* draw = ImGui::GetWindowDrawList();
 			if (data.jacket.getTexID())
 				draw->AddImageRounded((ImTextureID)(intptr_t)data.jacket.getTexID(), start, end,
 				                      {0,0}, {1,1}, IM_COL32_WHITE, 6*s);
@@ -142,26 +120,19 @@ namespace MikuMikuWorld
 				draw->AddRectFilled(start, end, ImGui::GetColorU32(ImGuiCol_FrameBg), 6*s);
 				ImGui::RenderTextClipped(start, end, ICON_FA_IMAGE, nullptr, nullptr, {0.5f,0.5f});
 			}
-			if (ImGui::InvisibleButton("##cover", {side,side})) ImGui::OpenPopup("jacket");
-			if (ImGui::IsItemHovered())
+			if (hovered)
 			{
 				ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
-				draw->AddRect(start, end, ImGui::GetColorU32(Layout::accent()), 6*s);
+				draw->AddRectFilled(start, end, IM_COL32(0,0,0,130), 6*s);
+				ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32_WHITE);
+				ImGui::RenderTextClipped(start, end, ICON_FA_FOLDER_OPEN, nullptr, nullptr, {0.5f,0.5f});
+				ImGui::PopStyleColor();
+				if (!data.jacket.getTexID()) UI::tooltip(getString("jacket"));
 			}
 			data.jacket.draw();
-			ImGui::Dummy({0, 6*s});
-			std::string file = data.jacket.getFilename();
-			const auto change = IO::formatString("%s %s", getString("jacket"), ICON_FA_CARET_DOWN);
-			if (ImGui::Button(change.c_str(), {side,0})) ImGui::OpenPopup("jacket");
-			UI::tooltip(file.empty() ? getString("inspector_change") : file.c_str());
-			if (filePicker("jacket", file, draft, true, false)) data.jacket.load(file);
-			ImGui::EndGroup();
-			if (!compact) ImGui::SameLine(0, 12*s);
-			else
-			{
-				ImGui::Dummy({0, 8*s});
-				ImGui::SetCursorPosX(ImGui::GetCursorPosX()+3*s);
-			}
+
+			// Share the top anchor rather than inheriting the button's text baseline.
+			ImGui::SetCursorScreenPos(origin + (compact ? ImVec2{0, top+side+8*s} : ImVec2{side+12*s,0}));
 			ImGui::BeginGroup();
 			auto field = [&](const char* key, std::string& value) {
 				ImGui::PushID(key);
@@ -182,7 +153,7 @@ namespace MikuMikuWorld
 			ImGui::EndGroup();
 		}
 
-		bool musicRow(const ScoreContext& context, std::string& music, std::string& draft)
+		bool musicRow(const ScoreContext& context, std::string& music)
 		{
 			const float s = unit();
 			Layout::Row row(44*s);
@@ -202,12 +173,22 @@ namespace MikuMikuWorld
 			if (row.hovered && !music.empty() && ImGui::GetIO().MousePos.x < right)
 				ImGui::SetTooltip("%s", music.c_str());
 			ImGui::SetCursorScreenPos(row.start + ImVec2{row.width-button-3*s,(row.height-ImGui::GetFrameHeight())/2});
-			if (ImGui::Button(label, {button,0})) ImGui::OpenPopup("music_file");
+			const bool browse = ImGui::Button(label, {button,0});
+			bool clear = false;
+			if (ImGui::BeginPopupContextItem("##music_menu"))
+			{
+				clear = ImGui::MenuItem(getString("clear"), nullptr, false, !music.empty());
+				ImGui::EndPopup();
+			}
 			row.finish();
-			if (!ImGui::IsPopupOpen("music_file")) return false;
+			if (clear) music.clear();
+			else if (!browse || !chooseFile("music_file", music, IO::audioFilter)) return false;
+			if (music == context.workingData.musicFilename) return false;
 			const bool warn = context.score.audioTrack.locked || context.workingData.musicOffset != 0 ||
 			                  AudioTrackUtils::hasAudioTrackEdits(context.score);
-			return filePicker("music_file", music, draft, false, warn);
+			return !warn || IO::messageBox(getString("music_file"), getString("inspector_music_warning"),
+			                                IO::MessageBoxButtons::YesNo, IO::MessageBoxIcon::Warning)
+			                    == IO::MessageBoxResult::Yes;
 		}
 	}
 
@@ -230,11 +211,11 @@ namespace MikuMikuWorld
 			else
 			{
 				auto& data = context.workingData;
-				drawMetadata(data, fileDraft);
+				drawMetadata(data);
 				divider();
 				heading(ICON_FA_MUSIC, "inspector_audio");
 				std::string music = data.musicFilename;
-				if (musicRow(context, music, fileDraft))
+				if (musicRow(context, music))
 				{
 					pendingLoadMusicFilename = std::move(music);
 					isPendingLoadMusic = true;
@@ -243,8 +224,7 @@ namespace MikuMikuWorld
 				{
 					Field offset("inspector_offset", 118);
 					float value = data.musicOffset;
-					ImGui::SetNextItemWidth(offset.width);
-					if (ImGui::DragFloat("##offset", &value, 1.f, 0.f, 0.f, "%.3f ms") &&
+					if (UI::numberField("##offset", ImGuiDataType_Float, &value, "%.3f", "ms", offset.width, 1.f) &&
 					    std::isfinite(value) && value != data.musicOffset)
 					{
 						data.musicOffset = value;
