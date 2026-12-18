@@ -427,13 +427,15 @@ namespace MikuMikuWorld
 
 	// Keep the unit inside the field's outline but outside the editable text.
 	bool UI::numberField(const char* id, ImGuiDataType type, void* value, const char* format,
-	                     const char* unit, float width)
+	                     const char* unit, float width, float dragSpeed)
 	{
-		const bool editing = ImGui::GetActiveID() == ImGui::GetID(id);
+		const auto field = ImGui::GetID(id);
+		const bool editing = dragSpeed > 0 ? ImGui::TempInputIsActive(field) : ImGui::GetActiveID() == field;
 		ImGui::SetNextItemWidth(width);
 		if (!editing) ImGui::PushStyleColor(ImGuiCol_Text, ImVec4{});
-		const bool changed = ImGui::InputScalar(id, type, value, nullptr, nullptr, format,
-		                                       ImGuiInputTextFlags_AutoSelectAll);
+		const bool changed = dragSpeed > 0
+		    ? ImGui::DragScalar(id, type, value, dragSpeed, nullptr, nullptr, format)
+		    : ImGui::InputScalar(id, type, value, nullptr, nullptr, format, ImGuiInputTextFlags_AutoSelectAll);
 		if (!editing)
 		{
 			ImGui::PopStyleColor();
@@ -814,43 +816,41 @@ namespace MikuMikuWorld
 	bool UI::timeSignatureFields(int& numerator, int& denominator, float width)
 	{
 		const float controlWidth = std::max(1.f, (width - ImGui::CalcTextSize("/").x) / 2 - ImGui::GetStyle().ItemSpacing.x);
-		bool edit = false;
-
-		ImGui::SetNextItemWidth(controlWidth);
-		if (ImGui::BeginCombo("##ts_num", std::to_string(numerator).c_str()))
-		{
-			for (int i = 1; i <= 32; ++i)
+		auto component = [&](const char* id, int& value, int count, auto valueAt) {
+			bool changed = false;
+			const auto pos = ImGui::GetCursorScreenPos();
+			const float h = ImGui::GetFrameHeight();
+			ImGui::SetNextItemWidth(controlWidth);
+			if (ImGui::BeginCombo(id, ""))
 			{
-				if (ImGui::Selectable(std::to_string(i).c_str()))
+				ImGui::PushStyleVar(ImGuiStyleVar_SelectableTextAlign, {1, 0.5f});
+				for (int i = 0; i < count; ++i)
 				{
-					edit = numerator != i;
-					numerator = i;
+					const int item = valueAt(i);
+					const bool selected = item == value;
+					if (ImGui::Selectable(std::to_string(item).c_str(), selected) && !selected)
+					{
+						value = item;
+						changed = true;
+					}
+					if (selected) ImGui::SetItemDefaultFocus();
 				}
+				ImGui::PopStyleVar();
+				ImGui::EndCombo();
 			}
-
-			ImGui::EndCombo();
-		}
-
+			const float right = std::max(1.f, controlWidth - h - ImGui::GetStyle().FramePadding.x);
+			ImGui::RenderTextClipped(pos, pos+ImVec2{right,h}, std::to_string(value).c_str(),
+			                         nullptr, nullptr, {1, 0.5f});
+			return changed;
+		};
+		bool changed = component("##ts_num", numerator, 32, [](int i) { return i+1; });
 		ImGui::SameLine();
-		ImGui::Text("/");
+		ImGui::AlignTextToFramePadding();
+		ImGui::TextUnformatted("/");
 		ImGui::SameLine();
-		ImGui::SetNextItemWidth(controlWidth);
-
-		if (ImGui::BeginCombo("##ts_denom", std::to_string(denominator).c_str()))
-		{
-			for (int i = 0; i < sizeof(timeSignatureDenominators) / sizeof(int); ++i)
-			{
-				if (ImGui::Selectable(std::to_string(timeSignatureDenominators[i]).c_str()))
-				{
-					edit = denominator != timeSignatureDenominators[i];
-					denominator = timeSignatureDenominators[i];
-				}
-			}
-
-			ImGui::EndCombo();
-		}
-
-		return edit;
+		changed |= component("##ts_denom", denominator, (int)std::size(timeSignatureDenominators),
+		                     [](int i) { return timeSignatureDenominators[i]; });
+		return changed;
 	}
 
 	void UI::setWindowTitle(std::string title)

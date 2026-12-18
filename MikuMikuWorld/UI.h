@@ -87,7 +87,7 @@ namespace MikuMikuWorld
 		                             const char* back, const char* accept, const char* discard = nullptr);
 		static void windowShadow();
 		static bool numberField(const char* id, ImGuiDataType type, void* value,
-		                        const char* format, const char* unit, float width);
+		                        const char* format, const char* unit, float width, float dragSpeed = 0);
 		static void beginPropertyColumns();
 		static void endPropertyColumns();
 		static void propertyLabel(const char* label);
