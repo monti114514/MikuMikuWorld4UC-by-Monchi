@@ -8,6 +8,7 @@ namespace MikuMikuWorld::Preferences::Layout
 	// A common right edge for values and a separate, permanently reserved action gutter.
 	inline float unit() { return Typography::scale(); }
 	inline float gutter() { return 36 * unit(); }
+	inline float controlsGutter() { return gutter() + ImGui::GetFrameHeight(); }
 	inline float rowHeight() { return ImGui::GetFrameHeight() + 8 * unit(); }
 
 	inline ImVec4 tone(ImU32 light, ImU32 dark)
@@ -35,6 +36,7 @@ namespace MikuMikuWorld::Preferences::Layout
 			ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 10 * scale);
 			ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0);
 			ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, 9 * scale);
+			ImGui::PushStyleColor(ImGuiCol_NavHighlight, ImLerp(accent(), ink(), 0.30f));
 			ImGui::PushStyleColor(ImGuiCol_PopupBg, panel());
 			ImGui::PushStyleColor(ImGuiCol_ChildBg, body());
 			ImGui::PushStyleColor(ImGuiCol_Text, tone(IM_COL32(31,35,43,255), IM_COL32(245,246,249,255)));
@@ -46,8 +48,17 @@ namespace MikuMikuWorld::Preferences::Layout
 			ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImLerp(hover(), ink(), 0.1f));
 			ImGui::PushStyleColor(ImGuiCol_Separator, ImGui::GetStyleColorVec4(ImGuiCol_Border));
 		}
-		~Style() { ImGui::PopStyleColor(10); ImGui::PopStyleVar(8); }
+		~Style() { ImGui::PopStyleColor(11); ImGui::PopStyleVar(8); }
 	};
+
+	// Only scroll when the new action bar would cover the edited row.
+	inline void keepAboveFooter(float footer)
+	{
+		if (footer <= 0) return;
+		const auto bottom = ImGui::GetCursorScreenPos().y;
+		const auto limit = ImGui::GetCurrentWindow()->ClipRect.Max.y - footer;
+		if (bottom > limit) ImGui::SetScrollY(ImGui::GetScrollY() + bottom - limit + 2*unit());
+	}
 
 	inline void section(const char* icon, const char* label, bool first)
 	{
@@ -87,6 +98,82 @@ namespace MikuMikuWorld::Preferences::Layout
 		return pressed;
 	}
 
+	struct Category
+	{
+		const char* label;
+		const char* icon;
+	};
+
+	// Leave the cursor at the top of the content column, next to the category rail.
+	inline bool categoryRail(const Category* items, int count, int& selected)
+	{
+		const float s = unit();
+		const float width = std::clamp(ImGui::GetContentRegionAvail().x * 0.23f, 144*s, 184*s);
+		const float height = ImGui::GetContentRegionAvail().y;
+		const auto start = ImGui::GetCursorScreenPos();
+		bool changed = false;
+		ImGui::BeginChild("##categories", {width, height});
+		ImGui::Dummy({0, 6*s});
+		for (int i = 0; i < count; ++i)
+		{
+			if (i == 1)
+			{
+				ImGui::Dummy({0, 8*s});
+				ImGui::Separator();
+				ImGui::Dummy({0, 8*s});
+			}
+			const bool active = selected == i;
+			ImGui::PushID(i);
+			const auto bg = active ? ImLerp(body(), accent(), 0.18f) : ImVec4{};
+			ImGui::PushStyleColor(ImGuiCol_Button, bg);
+			ImGui::PushStyleColor(ImGuiCol_ButtonHovered, active ? ImLerp(bg, ink(), 0.04f) : hover());
+			ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0);
+			if (ImGui::Button("##category", {-1, rowHeight()}) && !active)
+			{
+				selected = i;
+				changed = true;
+			}
+			ImGui::PopStyleVar();
+			ImGui::PopStyleColor(2);
+			auto lo = ImGui::GetItemRectMin(), hi = ImGui::GetItemRectMax();
+			const auto color = active ? ImLerp(accent(), ink(), 0.48f) : muted();
+			auto* draw = ImGui::GetWindowDrawList();
+			draw->AddText({lo.x + 10*s, lo.y + (hi.y-lo.y-ImGui::GetFontSize())/2},
+			              ImGui::GetColorU32(color), items[i].icon);
+			lo.x += 34*s;
+			hi.x -= 5*s;
+			Typography::Scope font(active ? Typography::Role::Emphasis : Typography::Role::Body);
+			ImGui::PushStyleColor(ImGuiCol_Text, active ? ink() : muted());
+			const char* label = getString(items[i].label);
+			ImGui::RenderTextClipped(lo, hi, label, nullptr, nullptr, {0, 0.5f});
+			ImGui::PopStyleColor();
+			if (ImGui::CalcTextSize(label).x > hi.x - lo.x) UI::tooltip(label);
+			ImGui::PopID();
+		}
+		ImGui::EndChild();
+		const float x = start.x + width + 10*s;
+		ImGui::GetWindowDrawList()->AddLine({x, start.y}, {x, start.y + height}, ImGui::GetColorU32(ImGuiCol_Border));
+		ImGui::SameLine(0, 20*s);
+		return changed;
+	}
+
+	// Suppress half-visible labels while still submitting controls for keyboard navigation.
+	struct RowClip
+	{
+		bool cropped;
+		RowClip(float height, bool enabled)
+		{
+			const auto clip = ImGui::GetCurrentWindow()->ClipRect;
+			const float top = ImGui::GetCursorScreenPos().y, bottom = top + height;
+			const float padding = (rowHeight() - ImGui::GetFrameHeight()) / 2;
+			cropped = enabled && height <= clip.GetHeight() &&
+			          ((top < clip.Min.y - padding && bottom > clip.Min.y) ||
+			           (bottom > clip.Max.y + padding && top < clip.Max.y));
+			if (cropped) ImGui::PushClipRect(clip.Max, clip.Max, true);
+		}
+		~RowClip() { if (cropped) ImGui::PopClipRect(); }
+	};
+
 	struct Row
 	{
 		ImVec2 start = ImGui::GetCursorScreenPos();
@@ -108,7 +195,15 @@ namespace MikuMikuWorld::Preferences::Layout
 			ImGui::SetCursorScreenPos({start.x + x, start.y + (rowHeight() - ImGui::GetFrameHeight()) / 2 + y});
 		}
 
-		float right() const { return width - gutter(); }
+		bool restoreButton() const
+		{
+			const float frame = ImGui::GetFrameHeight();
+			at(width - controlsGutter() + 3*unit());
+			const bool visible = hovered || ImGui::GetID(ICON_FA_UNDO) == ImGui::GetFocusID();
+			const bool pressed = quietButton(ICON_FA_UNDO, {frame, frame}, visible, true);
+			UI::tooltip(getString("prefs_restore"));
+			return pressed;
+		}
 
 		void finish() const
 		{

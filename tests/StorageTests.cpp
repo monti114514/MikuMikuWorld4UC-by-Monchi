@@ -49,6 +49,18 @@ static void checkSettingsDraft()
 	saved.timelineWidth = 37;
 	auto draft = saved;
 	assert(!changed(draft, saved));
+	togglePin(draft, saved, "masterVolume");
+	assert(modifiedPages(draft, saved)[(int)Page::General]);
+	togglePin(draft, saved, "masterVolume");
+	assert(!changed(draft, saved) && draft.pinnedQuickSettings == saved.pinnedQuickSettings);
+	draft.pvDrawBackground = false;
+	draft.pvBackgroundImage = "different.png";
+	assert(modifiedPages(draft, saved)[(int)Page::Preview]);
+	resetPage(draft, Page::Timeline);
+	assert(!draft.pvDrawBackground && draft.pvBackgroundImage == "different.png");
+	resetPage(draft, Page::Preview);
+	assert(draft.pvDrawBackground && draft.pvBackgroundImage.empty());
+	draft = saved;
 	draft.autoSaveMaxCount = 2;
 	draft.drawHiSpeedAutomation = false;
 	draft.pinnedQuickSettings.push_back("hiSpeedGraphLimit");

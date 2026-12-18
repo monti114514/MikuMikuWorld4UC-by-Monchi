@@ -506,14 +506,14 @@ prefs_no_results,No matching actions.
 prefs_environment,Environment
 prefs_language,Display language
 prefs_autosave_toggle,Save automatically
-prefs_interval,Interval (minutes)
-prefs_files,Files to keep
+prefs_interval,Save interval
+prefs_files,Maximum backups
 prefs_custom,Custom…
 prefs_done,Done
 prefs_keys,Shortcuts
 prefs_close_only,Close
 prefs_reset_prompt,Reset the settings in %s?
-prefs_reset_note,You can cancel before applying the changes.
+prefs_reset_note,You can discard these changes before applying them.
 prefs_reset_action,Reset to defaults
 prefs_transport,Playback and navigation
 prefs_tools,Editing tools
@@ -522,3 +522,16 @@ prefs_waiting,Listening…
 prefs_unbound,Unassigned
 prefs_key_options,Add, reorder or remove shortcuts
 prefs_rebind,Reassign
+prefs_minutes,min
+prefs_file_unit,files
+prefs_accept,Apply
+prefs_revert,Discard changes
+prefs_confirm_note,You have unapplied changes.
+prefs_height,Height
+prefs_match_lane,Match lane width
+prefs_manual,Custom
+prefs_listen,Play selected note sound
+prefs_restore,Revert to applied value
+prefs_all,All
+prefs_default_image,Default image
+prefs_height_mode,Note height mode

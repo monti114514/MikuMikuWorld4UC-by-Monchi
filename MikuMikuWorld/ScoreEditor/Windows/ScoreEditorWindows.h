@@ -67,14 +67,15 @@ namespace MikuMikuWorld
 		bool active{}, requestClose{}, hadKeyboardNav{}, hadNestedPopup{};
 		int listeningAction = -1, listeningSlot = -1;
 		std::string keySearch;
+		std::array<int, 4> categories{};
 		const char* keyConflict = nullptr;
 		int conflictAction = -1;
 		bool revealBinding{};
 
-		void updateKeyConfig();
+		void updateKeyConfig(float newFooter);
 		void stopListening();
-		void drawPage(ScoreContext& context);
-		void finish(ScoreContext& context, bool apply);
+		void drawPage(ScoreContext& context, float newFooter);
+		void resolveChanges(ScoreContext& context, bool apply, bool close);
 
 	public:
 		bool open = false;

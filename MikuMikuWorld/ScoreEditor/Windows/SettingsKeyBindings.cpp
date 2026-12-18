@@ -6,6 +6,12 @@ namespace MikuMikuWorld
 {
 	using namespace Preferences;
 
+	static std::string compactKey(std::string text)
+	{
+		text.erase(std::remove(text.begin(), text.end(), ' '), text.end());
+		return text;
+	}
+
 	void SettingsWindow::stopListening()
 	{
 		listeningAction = listeningSlot = -1;
@@ -14,9 +20,19 @@ namespace MikuMikuWorld
 		revealBinding = false;
 	}
 
-	void SettingsWindow::updateKeyConfig()
+	void SettingsWindow::updateKeyConfig(float newFooter)
 	{
 		auto list = allBindings(draft.input);
+		const auto saved = allBindings(config.input);
+		const auto& input = draft.input;
+		const Layout::Category groups[] = {
+			{"prefs_all", ICON_FA_TH_LARGE}, {"file", ICON_FA_FILE_ALT}, {"edit", ICON_FA_PEN},
+			{"prefs_transport", ICON_FA_PLAY}, {"view", ICON_FA_EYE},
+			{"prefs_tools", ICON_FA_COLUMNS}, {"prefs_other", ICON_FA_TOOLS}
+		};
+		const MultiInputBinding* starts[] = {nullptr, &input.create, &input.undo, &input.togglePlayback,
+		                                    &input.decreaseNoteSize, &input.timelineSelect, &input.openHelp};
+		static_assert(std::size(starts) == std::size(groups));
 		const float gap = ImGui::GetStyle().ItemSpacing.x;
 		const float frame = ImGui::GetFrameHeight();
 		const float scale = Layout::unit();
@@ -41,17 +57,32 @@ namespace MikuMikuWorld
 			stopListening();
 		};
 
-		// Keep the filter and both columns aligned even in a maximized settings window.
-		const float content = width - ImGui::GetStyle().ScrollbarSize;
-		const float inset = std::max(0.f, std::floor((content - 468 * scale) / 2));
+		int& filter = categories[(int)Page::Keys];
+		const bool wide = width >= 590*scale;
+		bool filtered = wide && Layout::categoryRail(groups, IM_ARRAYSIZE(groups), filter);
+		ImGui::BeginChild("##bindings", {0, 0});
 		ImGui::Dummy({0, 6 * scale});
-		ImGui::SetCursorPosX(ImGui::GetCursorPosX() + inset);
-		ImGui::SetNextItemWidth(content - 2 * inset);
+		if (!wide)
+		{
+			ImGui::SetNextItemWidth(std::min(154*scale, width*0.38f));
+			if (ImGui::BeginCombo("##category", getString(groups[filter].label)))
+			{
+				for (int i = 0; i < IM_ARRAYSIZE(groups); ++i)
+					if (ImGui::Selectable(getString(groups[i].label), i == filter))
+					{
+						filter = i;
+						filtered = true;
+					}
+				ImGui::EndCombo();
+			}
+			ImGui::SameLine();
+		}
+		ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ScrollbarSize);
 		const auto search = std::string(ICON_FA_SEARCH "   ") + getString("prefs_search");
 		ImGui::PushStyleColor(ImGuiCol_TextDisabled, Layout::muted());
-		const bool filtered = ImGui::InputTextWithHint("##key_search", search.c_str(), &keySearch);
+		filtered |= ImGui::InputTextWithHint("##key_search", search.c_str(), &keySearch);
 		ImGui::PopStyleColor();
-		if (filtered || ImGui::IsItemActive()) stopListening();
+		if (filtered || ImGui::IsItemActive() || ImGui::IsPopupOpen("##category")) stopListening();
 		ImGui::Dummy({0, 10 * scale});
 
 		if (listeningAction >= 0)
@@ -66,10 +97,7 @@ namespace MikuMikuWorld
 			}
 		}
 
-		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {inset, 0});
-		ImGui::BeginChild("##actions", {0, 0}, false,
-		                  ImGuiWindowFlags_AlwaysUseWindowPadding | ImGuiWindowFlags_AlwaysVerticalScrollbar);
-		ImGui::PopStyleVar();
+		ImGui::BeginChild("##actions");
 		if (filtered) ImGui::SetScrollY(0);
 		const float rowWidth = ImGui::GetContentRegionAvail().x;
 		const float insetX = 10 * scale;
@@ -80,41 +108,27 @@ namespace MikuMikuWorld
 		const char* prompt = getString("prefs_press_keys");
 		const char* bind = getString("prefs_bind_escape");
 		const char* stop = getString("prefs_stop_listening");
-		const float controls = ImGui::CalcTextSize(bind).x + ImGui::CalcTextSize(stop).x
-		                     + 4 * ImGui::GetStyle().FramePadding.x + gap;
+		const float controls = ImGui::CalcTextSize(stop).x + 2 * ImGui::GetStyle().FramePadding.x;
 		const bool wrap = ImGui::CalcTextSize(prompt).x + controls + gap > inner;
 
-		const auto& input = draft.input;
-		const char* group = "file";
-		const char* icon = ICON_FA_FILE_ALT;
-		bool first = true, sectionPending = true;
+		const auto query = compactKey(keySearch);
+		int group = 0, previous = 0;
 		for (int i = 0; i < (int)list.size(); ++i)
 		{
 			auto& action = *list[i];
-			auto category = [&](const MultiInputBinding& firstAction, const char* key, const char* symbol) {
-				if (&action == &firstAction)
-				{
-					group = key;
-					icon = symbol;
-					sectionPending = true;
-				}
-			};
-			category(input.undo, "edit", ICON_FA_PEN);
-			category(input.togglePlayback, "prefs_transport", ICON_FA_PLAY);
-			category(input.decreaseNoteSize, "view", ICON_FA_EYE);
-			category(input.timelineSelect, "prefs_tools", ICON_FA_COLUMNS);
-			category(input.openHelp, "prefs_other", ICON_FA_TOOLS);
-
+			if (group + 1 < IM_ARRAYSIZE(starts) && &action == starts[group + 1]) ++group;
+			if (filter && group != filter) continue;
 			const char* name = getString(action.name);
-			if (!keySearch.empty() && !ImStristr(name, nullptr, keySearch.c_str(), nullptr) &&
-			    !ImStristr(getString(group), nullptr, keySearch.c_str(), nullptr) &&
-			    !ImStristr(ToFullShortcutsString(action).c_str(), nullptr, keySearch.c_str(), nullptr))
+			const char* heading = getString(groups[group].label);
+			if (listeningAction != i && !query.empty() &&
+			    !ImStristr(name, nullptr, keySearch.c_str(), nullptr) &&
+			    !ImStristr(heading, nullptr, keySearch.c_str(), nullptr) &&
+			    !ImStristr(compactKey(ToFullShortcutsString(action)).c_str(), nullptr, query.c_str(), nullptr) &&
+			    (action.count || !ImStristr(getString("prefs_unbound"), nullptr, keySearch.c_str(), nullptr)))
 				continue;
-			if (sectionPending)
-			{
-				Layout::section(icon, getString(group), first);
-				first = sectionPending = false;
-			}
+			if (!filter && group != previous)
+				Layout::section(groups[group].icon, heading, previous == 0);
+			previous = group;
 
 			ImGui::PushID(i);
 			const bool recording = listeningAction == i;
@@ -140,11 +154,7 @@ namespace MikuMikuWorld
 			// Keep partly visible rows in keyboard navigation, but hide cut-off labels and keycaps.
 			const float top = ImGui::GetCursorScreenPos().y;
 			const float bottom = top + height;
-			const float padding = (Layout::rowHeight() - frame) / 2;
-			const bool cropped = !recording && !menuOpen && errorHeight == 0 && height <= clip.GetHeight() &&
-			                     ((top < clip.Min.y - padding && bottom > clip.Min.y) ||
-			                      (bottom > clip.Max.y + padding && top < clip.Max.y));
-			if (cropped) ImGui::PushClipRect(clip.Max, clip.Max, true);
+			Layout::RowClip rowClip(height, !recording && !menuOpen && errorHeight == 0);
 			Layout::Row row(height, recording || menuOpen || errorHeight > 0);
 			if (recording)
 			{
@@ -184,8 +194,6 @@ namespace MikuMikuWorld
 				ImGui::AlignTextToFramePadding();
 				ImGui::TextColored(Layout::muted(), "%s", prompt);
 				row.at(row.width - insetX - controls, mainHeight + (wrap ? Layout::rowHeight() : 0));
-				if (Layout::quietButton(bind)) assign(InputBinding(ImGuiKey_Escape));
-				ImGui::SameLine();
 				if (Layout::quietButton(stop, {}, true, true)) stopListening();
 			}
 			if (errorHeight > 0)
@@ -216,29 +224,7 @@ namespace MikuMikuWorld
 			UI::tooltip(getString("prefs_key_options"));
 			if (ImGui::BeginPopup("##key_menu"))
 			{
-				ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {gap, gap});
-				if (ImGui::MenuItem(getString("prefs_add_key"), nullptr, false,
-				                    action.count < (int)action.bindings.size()))
-					listen(i, action.count);
-				for (int j = 0; j < action.count; ++j)
-				{
-					ImGui::PushID(j);
-					if (ImGui::BeginMenu(ToShortcutString(action.bindings[j])))
-					{
-						if (ImGui::MenuItem(getString("prefs_rebind"))) listen(i, j);
-						if (ImGui::MenuItem(getString("prefs_move_up"), nullptr, false, j > 0)) action.moveUp(j);
-						if (ImGui::MenuItem(getString("prefs_move_down"), nullptr, false, j + 1 < action.count))
-							action.moveDown(j);
-						if (ImGui::MenuItem(getString("delete"))) action.removeAt(j);
-						ImGui::EndMenu();
-					}
-					ImGui::PopID();
-				}
-				ImGui::Separator();
-				if (ImGui::MenuItem(getString("prefs_reset_key")))
-				{
-					InputConfiguration defaults;
-					const auto original = *allBindings(defaults)[i];
+				auto restore = [&](const MultiInputBinding& original) {
 					auto probe = draft.input;
 					allBindings(probe)[i]->count = 0;
 					keyConflict = nullptr;
@@ -250,15 +236,49 @@ namespace MikuMikuWorld
 						conflictAction = i;
 						revealBinding = true;
 					}
+				};
+				auto bindEscape = [&](int slot) {
+					listen(i, slot);
+					assign(InputBinding(ImGuiKey_Escape));
+				};
+				ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {gap, gap});
+				if (ImGui::MenuItem(getString("prefs_add_key"), nullptr, false,
+				                    action.count < (int)action.bindings.size()))
+					listen(i, action.count);
+				if (ImGui::MenuItem(bind, nullptr, false, action.count < (int)action.bindings.size()))
+					bindEscape(action.count);
+				for (int j = 0; j < action.count; ++j)
+				{
+					ImGui::PushID(j);
+					if (ImGui::BeginMenu(ToShortcutString(action.bindings[j])))
+					{
+						if (ImGui::MenuItem(getString("prefs_rebind"))) listen(i, j);
+						if (ImGui::MenuItem(bind)) bindEscape(j);
+						if (ImGui::MenuItem(getString("prefs_move_up"), nullptr, false, j > 0)) action.moveUp(j);
+						if (ImGui::MenuItem(getString("prefs_move_down"), nullptr, false, j + 1 < action.count))
+							action.moveDown(j);
+						if (ImGui::MenuItem(getString("delete"))) action.removeAt(j);
+						ImGui::EndMenu();
+					}
+					ImGui::PopID();
+				}
+				ImGui::Separator();
+				if (bindingChanged(action, *saved[i]) && ImGui::MenuItem(getString("prefs_restore")))
+					restore(*saved[i]);
+				if (ImGui::MenuItem(getString("prefs_reset_key")))
+				{
+					InputConfiguration defaults;
+					restore(*allBindings(defaults)[i]);
 				}
 				ImGui::PopStyleVar();
 				ImGui::EndPopup();
 			}
 			row.finish();
-			if (cropped) ImGui::PopClipRect();
+			if (newFooter && bindingChanged(action, *saved[i])) Layout::keepAboveFooter(newFooter);
 			ImGui::PopID();
 		}
-		if (first) ImGui::TextWrapped("%s", getString("prefs_no_results"));
+		if (!previous) ImGui::TextWrapped("%s", getString("prefs_no_results"));
+		ImGui::EndChild();
 		ImGui::EndChild();
 	}
 }

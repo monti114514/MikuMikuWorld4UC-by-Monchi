@@ -506,14 +506,14 @@ prefs_no_results, 一致する操作がありません。
 prefs_environment, 環境
 prefs_language, 表示言語
 prefs_autosave_toggle, 自動で保存する
-prefs_interval, 保存間隔 (分)
-prefs_files, 残すファイル数
+prefs_interval, 保存間隔
+prefs_files, 保存ファイル数の上限
 prefs_custom, カスタム…
 prefs_done, 完了
 prefs_keys, キー設定
 prefs_close_only, 閉じる
 prefs_reset_prompt, 「%s」の設定を初期値に戻しますか？
-prefs_reset_note, 適用するまではキャンセルで元に戻せます。
+prefs_reset_note, 適用するまでは「変更を破棄」で元に戻せます。
 prefs_reset_action, 初期値に戻す
 prefs_transport, 再生・移動
 prefs_tools, 編集ツール
@@ -522,3 +522,16 @@ prefs_waiting, 入力待ち…
 prefs_unbound, 未設定
 prefs_key_options, 割り当ての追加・並べ替え・削除
 prefs_rebind, 割り当てを変更
+prefs_minutes, 分
+prefs_file_unit, 件
+prefs_accept, 適用
+prefs_revert, 変更を破棄
+prefs_confirm_note, 適用していない設定の変更があります。
+prefs_height, 高さ
+prefs_match_lane, レーン幅に合わせる
+prefs_manual, 個別指定
+prefs_listen, 選択したノーツSEを試聴
+prefs_restore, 適用済みの設定に戻す
+prefs_all, すべて
+prefs_default_image, 既定の画像
+prefs_height_mode, ノーツの高さの決め方

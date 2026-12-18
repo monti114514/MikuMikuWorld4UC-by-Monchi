@@ -10,7 +10,7 @@ namespace MikuMikuWorld::Preferences
 	using P = EditorPreferences;
 	enum class Page { General, Timeline, Preview, Keys };
 	enum class Control { Toggle, Pixels, Count, Multiplier, Limit, Percent, Opacity, Time, Speed,
-	                     Language, Theme, Profile, File };
+	                     Language, Theme, Profile, File, HeightMode };
 	using Field = std::variant<bool P::*, int P::*, float P::*, std::string P::*, BaseTheme P::*>;
 
 	struct Setting
@@ -53,9 +53,9 @@ namespace MikuMikuWorld::Preferences
 
 		{ Page::Timeline, "prefs_lanes", "timelineWidth", "prefs_width",
 		  &P::timelineWidth, Control::Pixels },
-		{ Page::Timeline, "prefs_lanes", "matchNotesSizeToTimeline", "match_notes_size_to_timeline",
-		  &P::matchNotesSizeToTimeline },
-		{ Page::Timeline, "prefs_lanes", "notesHeight", "notes_height",
+		{ Page::Timeline, "prefs_lanes", "matchNotesSizeToTimeline", "notes_height",
+		  &P::matchNotesSizeToTimeline, Control::HeightMode },
+		{ Page::Timeline, "prefs_lanes", "notesHeight", "prefs_height",
 		  &P::notesHeight, Control::Pixels, &P::matchNotesSizeToTimeline, true },
 
 		{ Page::Timeline, "prefs_hispeed", "drawHiSpeedAutomation", "draw_hispeed_automation",
@@ -134,19 +134,64 @@ namespace MikuMikuWorld::Preferences
 		if (page == Page::Keys) draft.input = defaults.input;
 	}
 
-	inline bool changed(P& draft, P& saved)
+	inline bool colorsChanged(const P& draft, const P& saved)
 	{
-		if (draft.pinnedQuickSettings != saved.pinnedQuickSettings ||
-		    draft.accentColor != saved.accentColor || draft.userColor != saved.userColor) return true;
+		return draft.accentColor != saved.accentColor || draft.userColor != saved.userColor;
+	}
+
+	inline bool bindingChanged(const MultiInputBinding& a, const MultiInputBinding& b)
+	{
+		return a.count != b.count || !std::equal(a.bindings.begin(), a.bindings.begin() + a.count,
+		                                         b.bindings.begin());
+	}
+
+	inline bool valueChanged(const Setting& item, const P& draft, const P& saved)
+	{
+		return std::visit([&](auto field) { return draft.*field != saved.*field; }, item.field);
+	}
+
+	inline bool pinned(const P& prefs, const char* id)
+	{
+		const auto& pins = prefs.pinnedQuickSettings;
+		return std::find(pins.begin(), pins.end(), id) != pins.end();
+	}
+
+	// Toggling a saved pin back on restores its position instead of moving it to the end.
+	inline void togglePin(P& draft, const P& saved, const char* id)
+	{
+		auto& pins = draft.pinnedQuickSettings;
+		auto it = std::find(pins.begin(), pins.end(), id);
+		if (it != pins.end()) { pins.erase(it); return; }
+		const auto& original = saved.pinnedQuickSettings;
+		const auto old = std::find(original.begin(), original.end(), id);
+		if (old == original.end()) { pins.emplace_back(id); return; }
+		const auto before = std::find_if(pins.begin(), pins.end(), [&](const auto& key) {
+			return std::find(original.begin(), original.end(), key) > old;
+		});
+		pins.emplace(before, id);
+	}
+
+	inline std::array<bool, 4> modifiedPages(P& draft, P& saved)
+	{
+		std::array<bool, 4> modified{colorsChanged(draft, saved)};
+		const bool pinsChanged = draft.pinnedQuickSettings != saved.pinnedQuickSettings;
 		for (const auto& item : settings)
-			if (std::visit([&](auto field) { return draft.*field != saved.*field; }, item.field))
-				return true;
+			if (valueChanged(item, draft, saved) || (pinsChanged && pinned(draft, item.id) != pinned(saved, item.id)))
+				modified[static_cast<size_t>(item.page)] = true;
 		auto a = allBindings(draft.input), b = allBindings(saved.input);
 		for (size_t i = 0; i < a.size(); ++i)
-			if (a[i]->count != b[i]->count ||
-			    !std::equal(a[i]->bindings.begin(), a[i]->bindings.begin() + a[i]->count,
-			                b[i]->bindings.begin())) return true;
-		return false;
+			if (bindingChanged(*a[i], *b[i]))
+			{
+				modified[static_cast<size_t>(Page::Keys)] = true;
+				break;
+			}
+		return modified;
+	}
+
+	inline bool changed(P& draft, P& saved)
+	{
+		const auto pages = modifiedPages(draft, saved);
+		return std::any_of(pages.begin(), pages.end(), [](bool modified) { return modified; });
 	}
 
 	inline const char* conflict(InputConfiguration& input, int action, int slot, const InputBinding& key)
