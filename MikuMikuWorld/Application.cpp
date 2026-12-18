@@ -189,16 +189,15 @@ namespace MikuMikuWorld
 
 		imgui->initializeLayout();
 
-		const auto& appearance = editor->appearance();
-		const bool customChanged = appearance.userColor != Color::fromImVec4(UI::accentColors[0]);
-		UI::accentColors[0] = appearance.userColor.toImVec4();
-		if (appearance.baseTheme != imgui->getBaseTheme())
+		const bool customChanged = config.userColor != Color::fromImVec4(UI::accentColors[0]);
+		UI::accentColors[0] = config.userColor.toImVec4();
+		if (config.baseTheme != imgui->getBaseTheme())
 		{
-			imgui->setBaseTheme(appearance.baseTheme);
-			UI::setDarkMode(appearance.baseTheme == BaseTheme::DARK);
+			imgui->setBaseTheme(config.baseTheme);
+			UI::setDarkMode(config.baseTheme == BaseTheme::DARK);
 		}
-		if (appearance.accentColor != imgui->getAccentColor() || (customChanged && !appearance.accentColor))
-			imgui->applyAccentColor(appearance.accentColor);
+		if (config.accentColor != imgui->getAccentColor() || (customChanged && !config.accentColor))
+			imgui->applyAccentColor(config.accentColor);
 
 		if (windowState.closing && editor->closeSettings())
 			windowState.closing = false;

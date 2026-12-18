@@ -116,6 +116,34 @@ static void checkConfig(const fs::path& dir)
 	assert(config.pinnedQuickSettings == std::vector<std::string>({"notesSe", "hiSpeedGraphLimit"}));
 	assert(config.language == "ja" && config.recentFiles.at(0) == u8"曲.mchmmws");
 
+	// A gallery save during preview must not make an unaccepted edit permanent.
+	config.beginPreferencesEdit();
+	config.timelineWidth = 39;
+	config.followCursorInPlayback = false;
+	config.resolvePreferencesEdit(true, false);
+	config.timelineWidth = 45;
+	config.language = "en";
+	config.input.save.removeAt(0);
+	config.pvBackgroundImage = "temporary.png";
+	config.pinnedQuickSettings.clear();
+	config.settingsSize.x = 720;
+	config.write(file);
+	ApplicationConfiguration disk;
+	disk.read(file);
+	assert(disk.timelineWidth == 39 && !disk.followCursorInPlayback);
+	assert(disk.language == "ja" && disk.pvBackgroundImage.empty());
+	assert(disk.input.save.count == 1 && disk.pinnedQuickSettings.size() == 2);
+	assert(config.timelineWidth == 45 && config.appliedPreferences().timelineWidth == 39);
+	config.resolvePreferencesEdit(false, false);
+	assert(config.timelineWidth == 39 && config.language == "ja" && config.settingsSize.x == 720);
+	config.timelineWidth = 47;
+	config.resolvePreferencesEdit(false, true);
+	assert(config.timelineWidth == 39);
+	config.beginPreferencesEdit();
+	config.timelineWidth = 44;
+	config.resolvePreferencesEdit(true, true);
+	assert(config.timelineWidth == 44 && config.appliedPreferences().timelineWidth == 44);
+
 	for (const std::string bad : { "{\"language\":", "{\"language\":\"ja\",\"recent_files\":[5]}" })
 	{
 		std::ofstream(path) << bad;

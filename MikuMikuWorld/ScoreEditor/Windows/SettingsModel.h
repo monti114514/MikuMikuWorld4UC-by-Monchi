@@ -171,7 +171,7 @@ namespace MikuMikuWorld::Preferences
 		pins.emplace(before, id);
 	}
 
-	inline std::array<bool, 4> modifiedPages(P& draft, P& saved)
+	inline std::array<bool, 4> modifiedPages(const P& draft, const P& saved)
 	{
 		std::array<bool, 4> modified{colorsChanged(draft, saved)};
 		const bool pinsChanged = draft.pinnedQuickSettings != saved.pinnedQuickSettings;
@@ -188,7 +188,7 @@ namespace MikuMikuWorld::Preferences
 		return modified;
 	}
 
-	inline bool changed(P& draft, P& saved)
+	inline bool changed(const P& draft, const P& saved)
 	{
 		const auto pages = modifiedPages(draft, saved);
 		return std::any_of(pages.begin(), pages.end(), [](bool modified) { return modified; });

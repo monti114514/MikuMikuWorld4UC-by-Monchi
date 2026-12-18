@@ -333,6 +333,7 @@ namespace MikuMikuWorld
 					changeTimelineMode(static_cast<TimelineMode>(i));
 		}
 
+		settingsWindow.update(context);
 		timeline.laneWidth = config.timelineWidth;
 		timeline.notesHeight =
 		    config.matchNotesSizeToTimeline ? config.timelineWidth : config.notesHeight;
@@ -362,7 +363,8 @@ namespace MikuMikuWorld
 			propertiesWindow.isPendingLoadMusic = false;
 		}
 
-		if (config.autoSaveEnabled && autoSaveTimer.elapsedMinutes() >= config.autoSaveInterval)
+		const auto& applied = config.appliedPreferences();
+		if (applied.autoSaveEnabled && autoSaveTimer.elapsedMinutes() >= applied.autoSaveInterval)
 		{
 			autoSave();
 			autoSaveTimer.reset();
@@ -375,7 +377,6 @@ namespace MikuMikuWorld
 				                         recentFileNotFoundDialog.removeIndex);
 		}
 
-		settingsWindow.update(context);
 		aboutDialog.update();
 		serializeWindow.update(*this, context, timeline);
 		if (updateCheck.valid() && updateCheck.wait_for(std::chrono::seconds(0)) == std::future_status::ready &&
@@ -964,7 +965,7 @@ namespace MikuMikuWorld
 		const auto directory = std::filesystem::u8path(autoSavePath);
 		context.score.metadata = context.workingData.toScoreMetadata();
 		const auto newest = AutoSave::create(context.score, directory, Utilities::getCurrentDateTime());
-		AutoSave::prune(directory, config.autoSaveMaxCount, newest,
+		AutoSave::prune(directory, config.appliedPreferences().autoSaveMaxCount, newest,
 		                std::filesystem::u8path(context.workingData.filename));
 	}
 	catch (const std::exception& err)

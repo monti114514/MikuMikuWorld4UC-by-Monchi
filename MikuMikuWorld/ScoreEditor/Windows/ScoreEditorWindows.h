@@ -61,7 +61,6 @@ namespace MikuMikuWorld
 
 	class SettingsWindow
 	{
-		EditorPreferences draft;
 		Preferences::Page page{ Preferences::Page::Timeline };
 		Preferences::Page resetTarget{ Preferences::Page::General };
 		bool active{}, requestClose{}, hadKeyboardNav{}, hadNestedPopup{};
@@ -75,15 +74,11 @@ namespace MikuMikuWorld
 		void updateKeyConfig(float newFooter);
 		void stopListening();
 		void drawPage(ScoreContext& context, float newFooter);
-		void resolveChanges(ScoreContext& context, bool apply, bool close);
+		void resolveChanges(bool apply, bool close);
 
 	public:
 		bool open = false;
 		bool isBackgroundChangePending = false;
-		const EditorPreferences& appearance() const
-		{
-			return active ? draft : static_cast<const EditorPreferences&>(config);
-		}
 		bool interceptClose()
 		{
 			if (active) requestClose = true;

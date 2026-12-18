@@ -22,9 +22,9 @@ namespace MikuMikuWorld
 
 	void SettingsWindow::updateKeyConfig(float newFooter)
 	{
-		auto list = allBindings(draft.input);
-		const auto saved = allBindings(config.input);
-		const auto& input = draft.input;
+		auto list = allBindings(config.input);
+		const auto saved = allBindings(config.appliedPreferences().input);
+		const auto& input = config.input;
 		const Layout::Category groups[] = {
 			{"prefs_all", ICON_FA_TH_LARGE}, {"file", ICON_FA_FILE_ALT}, {"edit", ICON_FA_PEN},
 			{"prefs_transport", ICON_FA_PLAY}, {"view", ICON_FA_EYE},
@@ -44,7 +44,7 @@ namespace MikuMikuWorld
 			listeningSlot = slot;
 		};
 		auto assign = [&](InputBinding key) {
-			keyConflict = conflict(draft.input, listeningAction, listeningSlot, key);
+			keyConflict = conflict(config.input, listeningAction, listeningSlot, key);
 			if (keyConflict)
 			{
 				conflictAction = listeningAction;
@@ -225,7 +225,7 @@ namespace MikuMikuWorld
 			if (ImGui::BeginPopup("##key_menu"))
 			{
 				auto restore = [&](const MultiInputBinding& original) {
-					auto probe = draft.input;
+					auto probe = config.input;
 					allBindings(probe)[i]->count = 0;
 					keyConflict = nullptr;
 					for (int k = 0; !keyConflict && k < original.count; ++k)

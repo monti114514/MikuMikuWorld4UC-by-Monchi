@@ -44,6 +44,7 @@ namespace MikuMikuWorld
 
 		void drawColors(P& p)
 		{
+			const auto& saved = config.appliedPreferences();
 			const float scale = Layout::unit();
 			const float gap = 5 * scale;
 			const float available = ImGui::GetContentRegionAvail().x - Layout::controlsGutter();
@@ -83,10 +84,10 @@ namespace MikuMikuWorld
 					else ImGui::OpenPopup("##custom_color");
 				}
 			}
-			if (colorsChanged(p, config) && row.restoreButton())
+			if (colorsChanged(p, saved) && row.restoreButton())
 			{
-				p.accentColor = config.accentColor;
-				p.userColor = config.userColor;
+				p.accentColor = saved.accentColor;
+				p.userColor = saved.userColor;
 			}
 			if (ImGui::BeginPopup("##custom_color"))
 			{
@@ -318,17 +319,18 @@ namespace MikuMikuWorld
 
 			if (!quick)
 			{
+				const auto& saved = config.appliedPreferences();
 				const bool isPinned = pinned(p, item.id);
-				const bool pinChanged = isPinned != pinned(config, item.id);
-				if ((valueChanged(item, p, config) || pinChanged) && row.restoreButton())
+				const bool pinChanged = isPinned != pinned(saved, item.id);
+				if ((valueChanged(item, p, saved) || pinChanged) && row.restoreButton())
 				{
-					std::visit([&](auto member) { p.*member = config.*member; }, item.field);
-					if (pinChanged) togglePin(p, config, item.id);
+					std::visit([&](auto member) { p.*member = saved.*member; }, item.field);
+					if (pinChanged) togglePin(p, saved, item.id);
 				}
 				const bool show = isPinned || row.hovered || ImGui::GetID("###pin") == ImGui::GetFocusID();
 				row.at(width - frame - 2 * scale);
 				if (Layout::quietButton(ICON_FA_THUMBTACK "###pin", {frame, frame}, show, isPinned))
-					togglePin(p, config, item.id);
+					togglePin(p, saved, item.id);
 				UI::tooltip(getString(isPinned ? "unpin_quick_setting" : "pin_quick_setting"));
 			}
 			row.finish();
@@ -394,6 +396,7 @@ namespace MikuMikuWorld
 
 	void SettingsWindow::drawPage(ScoreContext& context, float newFooter)
 	{
+		const auto& saved = config.appliedPreferences();
 		if (page == Page::Keys) { updateKeyConfig(newFooter); return; }
 		Layout::Category groups[std::size(settings) + 2]{{"prefs_all", ICON_FA_TH_LARGE}};
 		int count = 1;
@@ -433,36 +436,24 @@ namespace MikuMikuWorld
 				if (!filter) Layout::section(groups[group].icon, getString(item.section), group == 1);
 			}
 			if (filter && filter != group) continue;
-			drawRow(context, draft, item, false, unused);
-			if (newFooter && (valueChanged(item, draft, config) || pinned(draft, item.id) != pinned(config, item.id)))
+			drawRow(context, config, item, false, unused);
+			if (newFooter && (valueChanged(item, config, saved) || pinned(config, item.id) != pinned(saved, item.id)))
 				Layout::keepAboveFooter(newFooter);
 			if (item.control == Control::Theme)
 			{
-				drawColors(draft);
-				if (newFooter && colorsChanged(draft, config)) Layout::keepAboveFooter(newFooter);
+				drawColors(config);
+				if (newFooter && colorsChanged(config, saved)) Layout::keepAboveFooter(newFooter);
 			}
 		}
 		if (page == Page::General && (!filter || filter == count - 1))
-			drawResetSection(draft, resetTarget, !filter);
+			drawResetSection(config, resetTarget, !filter);
 		ImGui::Dummy({0, 8 * Layout::unit()});
 		ImGui::EndChild();
-		syncAudio(context, draft);
 	}
 
-	void SettingsWindow::resolveChanges(ScoreContext& context, bool apply, bool close)
+	void SettingsWindow::resolveChanges(bool apply, bool close)
 	{
-		if (apply)
-		{
-			if (draft.backgroundImage != config.backgroundImage) isBackgroundChangePending = true;
-			if (draft.vsync != Application::windowState.vsync)
-			{
-				Application::windowState.vsync = draft.vsync;
-				glfwSwapInterval(draft.vsync ? 1 : 0);
-			}
-			static_cast<P&>(config) = draft;
-		}
-		else draft = config;
-		syncAudio(context, config);
+		config.resolvePreferencesEdit(apply, close);
 		stopListening();
 		requestClose = false;
 		if (!close) return;
@@ -477,7 +468,7 @@ namespace MikuMikuWorld
 		constexpr const char* confirm = "###apply_preferences";
 		if (open && !active)
 		{
-			draft = config;
+			config.beginPreferencesEdit();
 			hadNestedPopup = false;
 			active = true;
 			hadKeyboardNav = (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_NavEnableKeyboard) != 0;
@@ -486,6 +477,17 @@ namespace MikuMikuWorld
 		}
 		open = false;
 		if (!active) return;
+
+		const auto previousImage = config.backgroundImage;
+		auto syncLiveSettings = [&] {
+			if (previousImage != config.backgroundImage) isBackgroundChangePending = true;
+			if (Application::windowState.vsync != config.vsync)
+			{
+				Application::windowState.vsync = config.vsync;
+				glfwSwapInterval(config.vsync ? 1 : 0);
+			}
+			syncAudio(context, config);
+		};
 
 		auto* viewport = ImGui::GetMainViewport();
 		const auto base = viewport->WorkPos;
@@ -517,7 +519,8 @@ namespace MikuMikuWorld
 		{
 			if (!ImGui::IsPopupOpen(window) && active)
 			{
-				syncAudio(context, config);
+				config.resolvePreferencesEdit(false, true);
+				syncLiveSettings();
 				if (!hadKeyboardNav) ImGui::GetIO().ConfigFlags &= ~ImGuiConfigFlags_NavEnableKeyboard;
 				stopListening();
 				active = requestClose = false;
@@ -570,7 +573,7 @@ namespace MikuMikuWorld
 		UI::tooltip(getString("prefs_close"));
 
 		ImGui::SetCursorPos({margin - 6 * scale, frame + 12 * scale});
-		const auto modified = modifiedPages(draft, config);
+		const auto modified = modifiedPages(config, config.appliedPreferences());
 		const bool reserveFooter = std::any_of(modified.begin(), modified.end(), [](bool v) { return v; });
 		float total = 0;
 		float tabWidths[IM_ARRAYSIZE(tabs)]{};
@@ -622,7 +625,7 @@ namespace MikuMikuWorld
 		ImGui::PopStyleVar();
 		ImGui::PopID();
 
-		const bool dirty = changed(draft, config);
+		const bool dirty = changed(config, config.appliedPreferences());
 		if (dirty)
 		{
 			const float textWidth = title->CalcTextSizeA(title->FontSize, FLT_MAX, 0, getString("settings")).x;
@@ -641,9 +644,9 @@ namespace MikuMikuWorld
 			const float actions = primaryWidth + ImGui::CalcTextSize(discard).x + padding + gap;
 			ImGui::Separator();
 			ImGui::SetCursorPos({actual.x - actions - margin, actual.y - frame - 12 * scale});
-			if (Layout::quietButton(discard)) resolveChanges(context, false, false);
+			if (Layout::quietButton(discard)) resolveChanges(false, false);
 			ImGui::SameLine();
-			if (UI::primaryButton(apply, {primaryWidth, frame})) resolveChanges(context, true, false);
+			if (UI::primaryButton(apply, {primaryWidth, frame})) resolveChanges(true, false);
 		}
 
 		if (requestClose && !nested)
@@ -651,14 +654,15 @@ namespace MikuMikuWorld
 			requestClose = false;
 			stopListening();
 			if (dirty) ImGui::OpenPopup(confirm);
-			else resolveChanges(context, false, true);
+			else resolveChanges(false, true);
 		}
 		const auto decision = UI::confirmation(confirm, getString("prefs_confirm"), getString("prefs_confirm_note"),
 		                                        getString("prefs_continue"), getString("prefs_apply"),
 		                                        getString("prefs_discard"));
 		hadNestedPopup = GImGui->OpenPopupStack.Size > GImGui->BeginPopupStack.Size;
 		if (decision == UI::Decision::Accept || decision == UI::Decision::Discard)
-			resolveChanges(context, decision == UI::Decision::Accept, true);
+			resolveChanges(decision == UI::Decision::Accept, true);
+		syncLiveSettings();
 		ImGui::EndPopup();
 	}
 }

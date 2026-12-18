@@ -4,6 +4,7 @@
 #include "MathUtils.h"
 #include "InputBinding.h"
 #include <unordered_map>
+#include <optional>
 
 namespace MikuMikuWorld
 {
@@ -93,7 +94,7 @@ namespace MikuMikuWorld
 		bool isSearchPathsOpen = true;
 	};
 
-	// A dialog edits only these values. Gallery, session and document state stay live.
+	// Only these values participate in settings preview and rollback.
 	struct EditorPreferences
 	{
 		bool vsync = true;
@@ -174,13 +175,30 @@ namespace MikuMikuWorld
 		void write(const std::string& filename);
 		void restoreDefault();
 
+		// Renderers use the live values. File writes and irreversible operations
+		// use the last applied preferences until the user accepts the preview.
+		const EditorPreferences& appliedPreferences() const
+		{
+			return applied ? *applied : static_cast<const EditorPreferences&>(*this);
+		}
+		void beginPreferencesEdit() { applied.emplace(static_cast<const EditorPreferences&>(*this)); }
+		void resolvePreferencesEdit(bool accept, bool close)
+		{
+			if (!applied) return;
+			if (!accept) static_cast<EditorPreferences&>(*this) = *applied;
+			else if (!close) *applied = static_cast<const EditorPreferences&>(*this);
+			if (close) applied.reset();
+		}
+
 	private:
+		std::optional<EditorPreferences> applied;
 		bool preserveConfigFile{};
 	};
 
 	extern ApplicationConfiguration config;
 
-	inline auto allBindings(InputConfiguration& input)
+	template<typename Input>
+	inline auto allBindings(Input& input)
 	{
 		std::array list{
 			&input.create,

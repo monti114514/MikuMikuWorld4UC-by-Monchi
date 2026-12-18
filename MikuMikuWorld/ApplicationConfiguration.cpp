@@ -126,6 +126,8 @@ namespace MikuMikuWorld
 			returnToLastSelectedTickOnPause = jsonIO::tryGetValue<bool>(
 			    configJson["timeline"], "return_to_last_tick_on_pause",
 			    returnToLastSelectedTickOnPause);
+			followCursorInPlayback = jsonIO::tryGetValue<bool>(
+			    configJson["timeline"], "follow_cursor_in_playback", followCursorInPlayback);
 			cursorPositionThreshold = jsonIO::tryGetValue<float>(
 			    configJson["timeline"], "cursor_position_threshold", cursorPositionThreshold);
 
@@ -311,10 +313,11 @@ namespace MikuMikuWorld
 		if (preserveConfigFile)
 			return;
 		json config;
+		const auto& prefs = appliedPreferences();
 
 		// update to latest version
 		config["version"] = CONFIG_VERSION;
-		config["language"] = language;
+		config["language"] = prefs.language;
 		config["debug"] = debugEnabled;
 		config["file"]["minify_output"] = minifyOutput;
 		config["file"]["export_format"] = defaultExportFormat;
@@ -325,65 +328,66 @@ namespace MikuMikuWorld
 		config["window"]["settings_size"] = { { "x", settingsSize.x }, { "y", settingsSize.y } };
 
 		config["window"]["maximized"] = maximized;
-		config["window"]["vsync"] = vsync;
+		config["window"]["vsync"] = prefs.vsync;
 		config["window"]["show_fps"] = showFPS;
 
-		config["timeline"] = { { "lane_width", timelineWidth },
-			                   { "notes_height", notesHeight },
-			                   { "match_notes_size_to_timeline", matchNotesSizeToTimeline },
+		config["timeline"] = { { "lane_width", prefs.timelineWidth },
+			                   { "notes_height", prefs.notesHeight },
+			                   { "match_notes_size_to_timeline", prefs.matchNotesSizeToTimeline },
 			                   { "division", division },
 			                   { "zoom", zoom },
-			                   { "lane_opacity", laneOpacity },
-			                   { "background_brightness", backgroundBrightness },
-			                   { "draw_background", drawBackground },
-			                   { "background_image", backgroundImage },
-			                   { "smooth_scrolling_enable", useSmoothScrolling },
-			                   { "smooth_scrolling_time", smoothScrollingTime },
-			                   { "scroll_speed_normal", scrollSpeedNormal },
-			                   { "scroll_speed_fast", scrollSpeedShift },
-			                   { "draw_waveform", drawWaveform },
-			                   { "draw_hispeed_automation", drawHiSpeedAutomation },
-			                   { "hispeed_graph_limit", hiSpeedGraphLimit },
-			                   { "hispeed_graph_bg_opacity", hiSpeedGraphBgOpacity },
-			                   { "return_to_last_tick_on_pause", returnToLastSelectedTickOnPause },
-			                   { "cursor_position_threshold", cursorPositionThreshold },
-			                   { "show_tick_in_properties", showTickInProperties } };
+			                   { "lane_opacity", prefs.laneOpacity },
+			                   { "background_brightness", prefs.backgroundBrightness },
+			                   { "draw_background", prefs.drawBackground },
+			                   { "background_image", prefs.backgroundImage },
+			                   { "smooth_scrolling_enable", prefs.useSmoothScrolling },
+			                   { "smooth_scrolling_time", prefs.smoothScrollingTime },
+			                   { "scroll_speed_normal", prefs.scrollSpeedNormal },
+			                   { "scroll_speed_fast", prefs.scrollSpeedShift },
+			                   { "draw_waveform", prefs.drawWaveform },
+			                   { "draw_hispeed_automation", prefs.drawHiSpeedAutomation },
+			                   { "hispeed_graph_limit", prefs.hiSpeedGraphLimit },
+			                   { "hispeed_graph_bg_opacity", prefs.hiSpeedGraphBgOpacity },
+			                   { "return_to_last_tick_on_pause", prefs.returnToLastSelectedTickOnPause },
+			                   { "follow_cursor_in_playback", prefs.followCursorInPlayback },
+			                   { "cursor_position_threshold", prefs.cursorPositionThreshold },
+			                   { "show_tick_in_properties", prefs.showTickInProperties } };
 
 		config["preview"] = {
-			{ "draw_background", pvDrawBackground },
-			{ "background_image", pvBackgroundImage },
-			{ "note_speed", pvNoteSpeed },
-			{ "mirror_score", pvMirrorScore },
-			{ "draw_toolbar", pvDrawToolbar },
-			{ "background_brightness", pvBackgroundBrightness },
-			{ "stage_opacity", pvStageOpacity },
-			{ "stage_cover", pvStageCover },
-			{ "effects_profile", pvEffectsProfile },
-			{ "flick_animation", pvFlickAnimation },
-			{ "hold_animation", pvHoldAnimation },
-			{ "simultaneous_line", pvSimultaneousLine },
-			{ "hold_alpha", pvHoldAlpha },
-			{ "guide_alpha", pvGuideAlpha }
+			{ "draw_background", prefs.pvDrawBackground },
+			{ "background_image", prefs.pvBackgroundImage },
+			{ "note_speed", prefs.pvNoteSpeed },
+			{ "mirror_score", prefs.pvMirrorScore },
+			{ "draw_toolbar", prefs.pvDrawToolbar },
+			{ "background_brightness", prefs.pvBackgroundBrightness },
+			{ "stage_opacity", prefs.pvStageOpacity },
+			{ "stage_cover", prefs.pvStageCover },
+			{ "effects_profile", prefs.pvEffectsProfile },
+			{ "flick_animation", prefs.pvFlickAnimation },
+			{ "hold_animation", prefs.pvHoldAnimation },
+			{ "simultaneous_line", prefs.pvSimultaneousLine },
+			{ "hold_alpha", prefs.pvHoldAlpha },
+			{ "guide_alpha", prefs.pvGuideAlpha }
 		};
 
-		config["theme"] = { { "accent_color", accentColor },
+		config["theme"] = { { "accent_color", prefs.accentColor },
 			                { "user_color",
-			                  { { "r", userColor.r },
-			                    { "g", userColor.g },
-			                    { "b", userColor.b },
-			                    { "a", userColor.a } } },
-			                { "base_theme", static_cast<int>(baseTheme) } };
+			                  { { "r", prefs.userColor.r },
+			                    { "g", prefs.userColor.g },
+			                    { "b", prefs.userColor.b },
+			                    { "a", prefs.userColor.a } } },
+			                { "base_theme", static_cast<int>(prefs.baseTheme) } };
 
-		config["save"] = { { "auto_save_enabled", autoSaveEnabled },
-			               { "auto_save_interval", autoSaveInterval },
-			               { "auto_save_max_count", autoSaveMaxCount } };
+		config["save"] = { { "auto_save_enabled", prefs.autoSaveEnabled },
+			               { "auto_save_interval", prefs.autoSaveInterval },
+			               { "auto_save_max_count", prefs.autoSaveMaxCount } };
 
-		config["audio"] = { { "se_profile", seProfileIndex },
-			                { "master_volume", masterVolume },
-			                { "bgm_volume", bgmVolume },
-			                { "se_volume", seVolume } };
+		config["audio"] = { { "se_profile", prefs.seProfileIndex },
+			                { "master_volume", prefs.masterVolume },
+			                { "bgm_volume", prefs.bgmVolume },
+			                { "se_volume", prefs.seVolume } };
 
-		config["pinnedQuickSettings"] = pinnedQuickSettings;
+		config["pinnedQuickSettings"] = prefs.pinnedQuickSettings;
 
 		config["gallery"]["charts"] = json::object();
 		for (const auto& [filepath, state] : gallery.charts)
@@ -401,7 +405,7 @@ namespace MikuMikuWorld
 		config["gallery"]["isSearchPathsOpen"] = gallery.isSearchPathsOpen;
 
 		json keyBindings;
-		for (auto* binding : allBindings(input))
+		for (auto* binding : allBindings(prefs.input))
 		{
 			json keys;
 			for (int k = 0; k < binding->count; ++k)
@@ -426,6 +430,7 @@ namespace MikuMikuWorld
 	{
 		version = CONFIG_VERSION;
 
+		applied.reset();
 		static_cast<EditorPreferences&>(*this) = EditorPreferences{};
 		settingsPos = Vector2(-1, -1);
 		settingsSize = {};
