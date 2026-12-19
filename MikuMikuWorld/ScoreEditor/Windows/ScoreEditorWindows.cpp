@@ -1,97 +1,262 @@
 #include "ScoreEditorWindows.h"
 #include "Inspector.h"
-#include "ScoreContext.h"
 #include "../../Utilities.h"
 
 namespace MikuMikuWorld
 {
-	void PlacementWindow::update(EditArgs& edit, TimelineMode currentMode)
+	namespace
 	{
-		using namespace Inspector;
-		// Changing a drawing tool can reveal its defaults. Browsing these tabs
-		// never changes the active tool or the notes already on the chart.
-		if (lastMode != currentMode)
+		namespace Layout = Inspector::Layout;
+		constexpr float columnWidths[] = {48, 86, 122};
+
+		int columnCount(float width)
 		{
-			lastMode = currentMode;
-			switch (currentMode)
-			{
-			case TimelineMode::InsertTap:
-			case TimelineMode::InsertDamage:
-			case TimelineMode::InsertFlick: page = Notes; break;
-			case TimelineMode::InsertLong:
-			case TimelineMode::InsertLongMid: page = Holds; break;
-			case TimelineMode::InsertGuide: page = Guides; break;
-			case TimelineMode::InsertBPM:
-			case TimelineMode::InsertTimeSign:
-			case TimelineMode::InsertHiSpeed: page = Events; break;
-			}
+			return width >= 118*Layout::unit() ? 3 : width >= 82*Layout::unit() ? 2 : 1;
 		}
 
-		constexpr const char* pages[] = {"defaults_notes", "hold", "guide", "defaults_events"};
-		const float s = unit();
-		const float available = ImGui::GetContentRegionAvail().x;
-		float tab = 0;
-		for (auto key : pages)
-			tab = std::max(tab, ImGui::CalcTextSize(getString(key)).x + 14*s);
-		const bool compact = tab * std::size(pages) > available;
-		prepareTabStrip(compact);
-		if (compact)
+		// Mark the edge that actually resizes this dock. Keep both the splitter
+		// and the tab draggable by only cycling columns on a stationary click.
+		void paletteSplitter(ImGuiWindow* window, int columns)
 		{
-			ImGui::SetNextItemWidth(-1);
-			if (ImGui::BeginCombo("##category", getString(pages[page])))
+			auto* node = window->DockNode;
+			if (!node || !node->ParentNode || node->ParentNode->SplitAxis != ImGuiAxis_X ||
+			    node->Windows.Size != 1)
+				return;
+
+			auto* left = node->ParentNode->ChildNodes[0];
+			auto* right = node->ParentNode->ChildNodes[1];
+			auto* sibling = left == node ? right : left;
+			if (!sibling->IsVisible) return;
+			const ImRect split({left->Pos.x + left->Size.x, left->Pos.y},
+			                   {right->Pos.x, right->Pos.y + right->Size.y});
+			const ImVec2 half{1.5f, 15*Layout::unit()};
+			auto* draw = ImGui::GetWindowDrawList();
+			draw->PushClipRect(split.Min, split.Max, false);
+			draw->AddRectFilled(split.GetCenter()-half, split.GetCenter()+half,
+			                    ImGui::GetColorU32(ImGuiCol_Text, 0.35f), half.x);
+			draw->PopClipRect();
+
+			UI::tooltip(getString("tool_columns"));
+			if (!ImGui::IsMouseReleased(ImGuiMouseButton_Left)) return;
+			const auto& io = ImGui::GetIO();
+			const auto& tab = window->DockTabItemRect;
+			const auto clicked = [&](const ImRect& r) { return r.Contains(io.MouseClickedPos[0]) && r.Contains(io.MousePos); };
+			auto* hovered = ImGui::GetCurrentContext()->HoveredWindow;
+			if ((hovered != window && hovered != node->HostWindow) || (!clicked(tab) && !clicked(split)) ||
+			    io.MouseDragMaxDistanceSqr[0] >= io.MouseDragThreshold * io.MouseDragThreshold ||
+			    ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup))
+				return;
+
+			const float space = node->Size.x + sibling->Size.x;
+			const float target = columnWidths[columns % std::size(columnWidths)] * Layout::unit();
+			const float minimum = ImGui::GetStyle().WindowMinSize.x;
+			if (space < 2*minimum) return;
+			node->SizeRef.x = std::min(target, space - minimum);
+			sibling->SizeRef.x = space - node->SizeRef.x;
+			ImGui::MarkIniSettingsDirty();
+		}
+
+		void lengthPicker(int& beats)
+		{
+			Inspector::Field field("tool_length", 108);
+			const auto value = beats ? std::to_string(beats) : getString("snap_mode");
+			ImGui::SetNextItemWidth(field.width);
+			if (ImGui::BeginCombo("##length", value.c_str()))
 			{
-				for (int i = 0; i < (int)std::size(pages); ++i)
-					if (ImGui::Selectable(getString(pages[i]), page == i)) page = static_cast<Page>(i);
+				ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {6*Layout::unit(), 4*Layout::unit()});
+				for (int length : {0, 1, 2, 3, 4, 8, 16, 32})
+				{
+					const auto label = length ? std::to_string(length) : getString("snap_mode");
+					if (ImGui::Selectable(label.c_str(), length == beats)) beats = length;
+					if (length == beats) ImGui::SetItemDefaultFocus();
+				}
+				ImGui::PopStyleVar();
 				ImGui::EndCombo();
 			}
-			ImGui::Dummy({0,4*s});
 		}
-		else
-		{
-			for (int i = 0; i < (int)std::size(pages); ++i)
-			{
-				if (i) ImGui::SameLine(0, 0);
-				if (UI::sectionTab(getString(pages[i]), page == i, std::min(available/std::size(pages), 90*s)))
-					page = static_cast<Page>(i);
-			}
-		}
+	}
 
-		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {3*s, 6*s});
-		const bool visible = ImGui::BeginChild(pages[page], {}, false, ImGuiWindowFlags_AlwaysUseWindowPadding);
-		ImGui::PopStyleVar();
+	ImGuiID ToolPalette::dockBeside(ImGuiID timeline)
+	{
+		auto* node = ImGui::DockBuilderGetNode(timeline);
+		const float width = columnWidths[0] * Inspector::unit();
+		const float available = std::max(node->Size.x, node->SizeRef.x);
+		ImGuiID remaining;
+		const auto tools = ImGui::DockBuilderSplitNode(timeline, ImGuiDir_Right,
+		    width / std::max(available, 2*width), nullptr, &remaining);
+		ImGui::DockBuilderGetNode(tools)->SizeRef.x = width;
+		ImGui::DockBuilderDockWindow(windowId, tools);
+		return remaining;
+	}
+
+	void ToolPalette::activate(TimelineMode mode)
+	{
+		// The pointer edits existing notes. Leave the last drawing tool's
+		// defaults available independently of the selection inspector.
+		if (mode != TimelineMode::Select)
+			propertyMode = mode;
+	}
+
+	TimelineMode ToolPalette::draw(TimelineMode active, MultiInputBinding* const* shortcuts)
+	{
+		using namespace Inspector;
+		const float s = unit();
+		const auto* previous = ImGui::FindWindowByName(windowId);
+		std::string title = ICON_FA_PEN;
+		const auto label = getString("tools");
+		if (previous && previous->Size.x >= std::max(82*s, ImGui::CalcTextSize(label).x + 36*s))
+			title.append(" ").append(label);
+		title.append(windowId);
+
+		ImGuiWindowClass paletteClass;
+		paletteClass.DockNodeFlagsOverrideSet = ImGuiDockNodeFlags_NoCloseButton;
+		ImGui::SetNextWindowClass(&paletteClass);
+		ImGui::SetNextWindowSize({columnWidths[0]*s, 620*s}, ImGuiCond_FirstUseEver);
+		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {4*s, 5*s});
+		ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, 5*s);
+		ImGui::PushStyleColor(ImGuiCol_WindowBg, Layout::body());
+		const bool visible = ImGui::Begin(title.c_str(), nullptr, ImGuiWindowFlags_Static);
+		ImGui::PopStyleColor();
+		ImGui::PopStyleVar(2);
+
+		auto requested = TimelineMode::TimelineModeMax;
 		if (visible)
 		{
-			if (page != Events)
-				number("note_width", edit.noteWidth, MIN_NOTE_WIDTH, MAX_NOTE_WIDTH, getString("inspector_lanes"));
-			switch (page)
+			const int columns = columnCount(ImGui::GetWindowWidth());
+			paletteSplitter(ImGui::GetCurrentWindow(), columns);
+			const float gap = 2*s;
+			const float available = ImGui::GetContentRegionAvail().x;
+			const float cell = std::clamp(std::floor((available+gap)/columns-gap), 1.f, 36*s);
+			const float start = ImGui::GetCursorPosX() + std::max(0.f, std::floor((available-(cell+gap)*columns+gap)/2));
+			const auto accent = Layout::accent();
+			const auto selected = ImLerp(Layout::body(), accent, 0.25f);
+			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {gap, gap});
+			ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 5*s);
+			ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImLerp(Layout::body(), accent, 0.4f));
+			ImGui::PushStyleColor(ImGuiCol_Separator, ImLerp(Layout::body(), Layout::ink(), 0.15f));
+			int column = 0;
+			for (int i = 0; i < std::size(timelineModes); ++i)
 			{
-			case Notes:
-				select("flick", edit.flickType, flickDirectionKeys, false, (int)FlickType::Default);
-				break;
-			case Holds:
-				select("hold_start_type", edit.holdStartType, holdEndTypes);
-				select("hold_end_type", edit.holdEndType, holdEndTypes);
-				select("step_type", edit.stepType, stepTypes);
-				select("ease_type", edit.easeType, easeTypes);
-				break;
-			case Guides:
-				guidePalette(edit.colorType);
-				select("fade_type", edit.fadeType, fadeTypes);
-				select("ease_type", edit.easeType, easeTypes);
-				break;
-			case Events:
-				if (number("bpm", edit.bpm))
-					edit.bpm = std::clamp(edit.bpm, MIN_BPM, MAX_BPM);
-				timeSignature(edit.timeSignatureNumerator, edit.timeSignatureDenominator);
-				divider();
-				heading(ICON_FA_BOLT, "hi_speed");
-				number("hi_speed_speed", edit.hiSpeed, "%g", u8"\u00D7");
-				select("hi_speed_ease", edit.hiSpeedEase, hiSpeedEaseNames);
-				number("hi_speed_skip_beat", edit.hiSpeedSkip, "%.3f", getString("beat"));
-				toggle("hi_speed_hide_notes", edit.hiSpeedHideNotes);
-				break;
+				const auto mode = static_cast<TimelineMode>(i);
+				if (mode == TimelineMode::InsertTap || mode == TimelineMode::InsertGuide ||
+				    mode == TimelineMode::InsertBPM || mode == TimelineMode::InsertSkill)
+				{
+					ImGui::Dummy({0, 2*s});
+					ImGui::Separator();
+					ImGui::Dummy({0, 2*s});
+					column = 0;
+				}
+				if (column) ImGui::SameLine(0, gap);
+				else ImGui::SetCursorPosX(start);
+				column = (column + 1) % columns;
+
+				const bool on = mode == active;
+				ImGui::PushID(i);
+				ImGui::PushStyleColor(ImGuiCol_Button, on ? selected : ImVec4{});
+				ImGui::PushStyleColor(ImGuiCol_ButtonHovered, on ? ImLerp(selected, accent, 0.12f) : Layout::hover());
+				if (ImGui::Button("##tool", {cell, 34*s})) requested = mode;
+				ImGui::PopStyleColor(2);
+				if (ImGui::IsItemVisible())
+				{
+					const auto a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+					if (on)
+						ImGui::GetWindowDrawList()->AddRect(a, b, ImGui::GetColorU32(ImLerp(accent, Layout::ink(), 0.20f)),
+						                                     5*s, 0, 1.5f*s);
+					toolIcon(toolTexture(mode, defaults[i]), (a+b)*0.5f, std::min(cell, 26*s));
+					if (ImGui::IsItemHovered())
+					{
+						std::string hint = getString(timelineModes[i]);
+						const char* key = shortcuts[i] ? ToShortcutString(*shortcuts[i]) : "";
+						if (*key) hint.append("  ").append(key);
+						UI::tooltip(hint.c_str());
+					}
+				}
+				ImGui::PopID();
 			}
+			ImGui::PopStyleColor(2);
+			ImGui::PopStyleVar(2);
 		}
-		ImGui::EndChild();
+		ImGui::End();
+		return requested;
+	}
+
+	void ToolPalette::drawProperties()
+	{
+		using namespace Inspector;
+		auto& edit = current();
+		const float s = unit();
+		const int index = static_cast<int>(propertyMode);
+		ImGui::PushID(index);
+		const auto start = ImGui::GetCursorScreenPos();
+		ImGui::Dummy({26*s, 30*s});
+		toolIcon(toolTexture(propertyMode, edit), start + ImVec2{13*s, 15*s}, 26*s);
+		ImGui::SameLine(0, 6*s);
+		{
+			Typography::Scope font(Typography::Role::Section);
+			ImGui::SetCursorScreenPos(start + ImVec2{32*s, std::floor((30*s-ImGui::GetFontSize())/2)});
+			ImGui::TextWrapped("%s", getString(timelineModes[index]));
+		}
+
+		if (propertyMode >= TimelineMode::InsertTap && propertyMode <= TimelineMode::MakeDummy)
+		{
+			Field width("note_width", 96, 96);
+			UI::integerStepper("##width", edit.noteWidth, MIN_NOTE_WIDTH, MAX_NOTE_WIDTH, width.width);
+		}
+
+		switch (propertyMode)
+		{
+		case TimelineMode::InsertTap:
+			toggle("critical", edit.critical);
+			toggle("trace", edit.trace);
+			break;
+		case TimelineMode::InsertFlick:
+			select("flick", edit.flickType, flickDirectionKeys, false, (int)FlickType::Default);
+			toggle("critical", edit.critical);
+			break;
+		case TimelineMode::MakeCritical:
+			toggle("trace", edit.trace);
+			break;
+		case TimelineMode::MakeFriction:
+			toggle("critical", edit.critical);
+			break;
+		case TimelineMode::InsertLong:
+			lengthPicker(edit.lengthBeats);
+			toggle("critical", edit.critical);
+			select("hold_start_type", edit.holdStartType, holdEndTypes);
+			select("hold_end_type", edit.holdEndType, holdEndTypes);
+			select("ease_type", edit.easeType, easeTypes);
+			break;
+		case TimelineMode::InsertLongMid:
+			select("step_type", edit.stepType, stepTypes);
+			select("ease_type", edit.easeType, easeTypes);
+			break;
+		case TimelineMode::InsertGuide:
+			lengthPicker(edit.lengthBeats);
+			guidePalette(edit.colorType);
+			select("fade_type", edit.fadeType, fadeTypes);
+			select("ease_type", edit.easeType, easeTypes);
+			break;
+		case TimelineMode::InsertBPM:
+			if (number("bpm", edit.bpm))
+				edit.bpm = std::clamp(edit.bpm, MIN_BPM, MAX_BPM);
+			break;
+		case TimelineMode::InsertTimeSign:
+			timeSignature(edit.timeSignatureNumerator, edit.timeSignatureDenominator);
+			break;
+		case TimelineMode::InsertHiSpeed:
+			number("hi_speed_speed", edit.hiSpeed, "%g", u8"\u00D7");
+			select("hi_speed_ease", edit.hiSpeedEase, hiSpeedEaseNames);
+			number("hi_speed_skip_beat", edit.hiSpeedSkip, "%.3f", getString("beat"));
+			toggle("hi_speed_hide_notes", edit.hiSpeedHideNotes);
+			break;
+		case TimelineMode::InsertSkill:
+			select("skill_effect", edit.skillEffect, skillEffectTypes);
+			number("skill_level", edit.skillLevel, 1, 4);
+			break;
+		case TimelineMode::InsertFever:
+			lengthPicker(edit.lengthBeats);
+			break;
+		}
+		ImGui::PopID();
 	}
 }

@@ -11,7 +11,6 @@ namespace MikuMikuWorld
 	{
 	  private:
 		ScoreContext context{};
-		EditArgs edit{};
 		std::unique_ptr<Renderer> renderer;
 		PresetManager presetManager;
 
@@ -19,7 +18,7 @@ namespace MikuMikuWorld
 		ScorePreviewWindow previewWindow{};
 		ScorePropertiesWindow propertiesWindow{};
 		ScoreNotePropertiesWindow notePropertiesWindow{};
-		PlacementWindow placementWindow{};
+		ToolPalette tools{};
 		PresetsWindow presetsWindow{};
 		DebugWindow debugWindow{};
 		LayersWindow layersWindow{};

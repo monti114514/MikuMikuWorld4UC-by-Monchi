@@ -25,7 +25,7 @@ namespace MikuMikuWorld::Inspector
 	};
 
 	void divider();
-	void prepareTabStrip(bool compact = false);
+	void prepareTabStrip();
 	void heading(const char* icon, const char* key);
 	void caption(const char* text);
 

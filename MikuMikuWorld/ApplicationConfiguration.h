@@ -157,7 +157,8 @@ namespace MikuMikuWorld
 		Vector2 settingsSize{};
 		bool maximized;
 		bool showFPS;
-		bool showPlacementSettings{true};
+		bool showTools{true};
+		bool showToolProperties{true};
 		bool showPinnedSettings{true};
 		bool resetWorkspaceRequested{};
 		int division;

@@ -432,9 +432,9 @@ edit_target_audio, 音源編集
 playback_speed, 再生速度
 audio_lock, 音源ロック
 level_data, レベルデータ
-placement_settings, 入力の初期値
-defaults_notes, ノーツ
-defaults_events, イベント
+tool_properties, ツールプロパティ
+tool_columns, ツールの列数を切り替え
+tool_length, 長さ (拍)
 reset_workspace, パネルを標準配置に戻す
 inspector_lanes, レーン
 inspector_empty, 選択なし

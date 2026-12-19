@@ -390,9 +390,9 @@ insert_skill,Insert Skill
 set_fever_start,Set FEVER Start
 set_fever_end,Set FEVER End
 level_data,Level Data
-placement_settings,Input Defaults
-defaults_notes,Notes
-defaults_events,Events
+tool_properties,Tool Properties
+tool_columns,Cycle tool columns
+tool_length,Length (beats)
 reset_workspace,Restore default panel layout
 inspector_lanes,lanes
 inspector_empty,Nothing selected

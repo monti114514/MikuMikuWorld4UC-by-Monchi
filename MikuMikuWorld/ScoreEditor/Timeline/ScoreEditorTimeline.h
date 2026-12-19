@@ -288,11 +288,12 @@ namespace MikuMikuWorld
 
 		void drawInputNote(Renderer* renderer);
 		void previewInput(const ScoreContext& context, EditArgs& edit, Renderer* renderer);
-		void previewFeverInput(ScoreContext& context);
+		int clickLengthTicks(const EditArgs& edit) const;
+		void previewFeverInput(ScoreContext& context, int lengthTicks);
 		void previewPaste(ScoreContext& context, Renderer* renderer);
 		void executeInput(ScoreContext& context, EditArgs& edit);
-		void updateFeverInsertion(ScoreContext& context);
-		void commitFeverInsertion(ScoreContext& context);
+		void updateFeverInsertion(ScoreContext& context, const EditArgs& edit);
+		void commitFeverInsertion(ScoreContext& context, int lengthTicks);
 		void eventEditor(ScoreContext& context);
 
 		void insertNote(ScoreContext& context, EditArgs& edit);

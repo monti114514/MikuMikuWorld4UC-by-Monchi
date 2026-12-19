@@ -59,13 +59,14 @@ namespace MikuMikuWorld
 		inputNotes.tap.tick = tick;
 		inputNotes.tap.flick =
 		    currentMode == TimelineMode::InsertFlick ? edit.flickType : FlickType::None;
-		inputNotes.tap.critical = currentMode == TimelineMode::MakeCritical;
-		inputNotes.tap.friction = currentMode == TimelineMode::MakeFriction;
+		inputNotes.tap.critical = currentMode == TimelineMode::MakeCritical || edit.critical;
+		inputNotes.tap.friction = currentMode == TimelineMode::MakeFriction || edit.trace;
 		inputNotes.tap.dummy = currentMode == TimelineMode::MakeDummy;
 
 		inputNotes.holdStep.lane = lane;
 		inputNotes.holdStep.width = width;
 		inputNotes.holdStep.tick = tick;
+		inputNotes.holdStart.critical = inputNotes.holdEnd.critical = edit.critical;
 
 		if (insertingHold)
 		{
@@ -73,14 +74,9 @@ namespace MikuMikuWorld
 			inputNotes.holdEnd.width = width;
 			inputNotes.holdEnd.tick = tick;
 
-			if (edit.holdEndType == HoldEndType::Trace)
-			{
-				inputNotes.holdEnd.friction = true;
-			}
-			else
-			{
-				inputNotes.holdEnd.friction = false;
-			}
+			inputNotes.holdEnd.friction = edit.holdEndType == HoldEndType::Trace;
+			if (inputNotes.holdStart.tick == tick)
+				inputNotes.holdEnd.tick += clickLengthTicks(edit);
 		}
 		else
 		{
@@ -88,14 +84,7 @@ namespace MikuMikuWorld
 			inputNotes.holdStart.width = width;
 			inputNotes.holdStart.tick = tick;
 
-			if (edit.holdStartType == HoldEndType::Trace)
-			{
-				inputNotes.holdStart.friction = true;
-			}
-			else
-			{
-				inputNotes.holdStart.friction = false;
-			}
+			inputNotes.holdStart.friction = edit.holdStartType == HoldEndType::Trace;
 		}
 
 		inputNotes.damage.lane = lane;
@@ -155,7 +144,7 @@ namespace MikuMikuWorld
 			Score prev = context.score;
 			const id_t id = getNextSkillID();
 			context.score.skills.emplace(
-			    id, SkillTrigger{ id, hoverTick, SkillEffect::Score, static_cast<uint8_t>(1) });
+			    id, SkillTrigger{ id, hoverTick, edit.skillEffect, static_cast<uint8_t>(edit.skillLevel) });
 			context.pushHistory("Insert skill", std::move(prev));
 		}
 	}
@@ -197,9 +186,7 @@ namespace MikuMikuWorld
 			}
 			else
 			{
-				float lane = laneFromCenterPosition(context, hoverLane, edit.noteWidth);
-				Note fakeHold = Note{ NoteType::Hold, hoverTick, lane, (float)edit.noteWidth };
-				drawNote(fakeHold, renderer, hoverTint);
+				drawNote(inputNotes.holdStart, renderer, hoverTint);
 			}
 			break;
 
@@ -233,7 +220,7 @@ namespace MikuMikuWorld
 				}
 				if (inputNotes.holdStart.tick > inputNotes.holdEnd.tick)
 					std::swap(a1, a2);
-				drawHoldCurve(inputNotes.holdStart, inputNotes.holdEnd, EaseType::Linear, true,
+				drawHoldCurve(inputNotes.holdStart, inputNotes.holdEnd, edit.easeType, true,
 				              false, renderer, noteTint, 1, 0, a1, a2, edit.colorType);
 				drawOutline(StepDrawData(inputNotes.holdStart, color));
 				drawOutline(StepDrawData(inputNotes.holdEnd, color));
@@ -260,7 +247,7 @@ namespace MikuMikuWorld
 			break;
 
 		case TimelineMode::InsertSkill:
-			skillControl(context, hoverTick, SkillEffect::Score, 1, false);
+			skillControl(context, hoverTick, edit.skillEffect, edit.skillLevel, false);
 			break;
 
 		case TimelineMode::InsertDamage:
@@ -273,22 +260,29 @@ namespace MikuMikuWorld
 		}
 	}
 
-	void ScoreEditorTimeline::previewFeverInput(ScoreContext& context)
+	int ScoreEditorTimeline::clickLengthTicks(const EditArgs& edit) const
+	{
+		return edit.lengthBeats > 0 ? edit.lengthBeats * TICKS_PER_BEAT : getSnapStepTicks();
+	}
+
+	void ScoreEditorTimeline::previewFeverInput(ScoreContext& context, int lengthTicks)
 	{
 		int startTick = insertingFever ? feverDragStartTick : hoverTick;
-		int endTick = insertingFever ? feverDragEndTick : hoverTick + getSnapStepTicks();
+		int endTick = hoverTick;
 		if (startTick < 0 || endTick < 0)
 			return;
+		if (startTick == endTick) endTick += lengthTicks;
 
 		feverRangeControl(context, std::min(startTick, endTick), std::max(startTick, endTick),
 		                  false);
 	}
 
-	void ScoreEditorTimeline::updateFeverInsertion(ScoreContext& context)
+	void ScoreEditorTimeline::updateFeverInsertion(ScoreContext& context, const EditArgs& edit)
 	{
+		const int lengthTicks = clickLengthTicks(edit);
 		const bool inFeverLane = isMouseInFeverDisplayLane(context);
 		if (hoverTick >= 0 && (inFeverLane || insertingFever))
-			previewFeverInput(context);
+			previewFeverInput(context, lengthTicks);
 
 		if (!insertingFever)
 		{
@@ -301,14 +295,14 @@ namespace MikuMikuWorld
 			return;
 		}
 
-		if (hoverTick >= 0 && ImGui::IsMouseDown(0))
+		if (hoverTick >= 0 && (ImGui::IsMouseDown(0) || ImGui::IsMouseReleased(0)))
 			feverDragEndTick = hoverTick;
 
 		if (ImGui::IsMouseReleased(0))
-			commitFeverInsertion(context);
+			commitFeverInsertion(context, lengthTicks);
 	}
 
-	void ScoreEditorTimeline::commitFeverInsertion(ScoreContext& context)
+	void ScoreEditorTimeline::commitFeverInsertion(ScoreContext& context, int lengthTicks)
 	{
 		if (feverDragStartTick < 0 || feverDragEndTick < 0)
 		{
@@ -321,7 +315,7 @@ namespace MikuMikuWorld
 		int startTick = std::min(feverDragStartTick, feverDragEndTick);
 		int endTick = std::max(feverDragStartTick, feverDragEndTick);
 		if (startTick == endTick)
-			endTick = startTick + getSnapStepTicks();
+			endTick = startTick + lengthTicks;
 
 		Score prev = context.score;
 		context.score.fever.startTick = startTick;
@@ -403,6 +397,7 @@ namespace MikuMikuWorld
 			}
 		}
 
+		if (currentMode != mode) insertingHold = false;
 		currentMode = mode;
 		insertingFever = false;
 		feverDragStartTick = -1;
@@ -504,15 +499,12 @@ namespace MikuMikuWorld
 
 		HoldEndType startType = edit.holdStartType;
 		HoldEndType endType = edit.holdEndType;
-		if (holdStart.tick == holdEnd.tick)
-		{
-			holdEnd.tick += TICKS_PER_BEAT / (static_cast<float>(division) / 4);
-		}
-		else if (holdStart.tick > holdEnd.tick)
+		if (holdStart.tick > holdEnd.tick)
 		{
 			std::swap(holdStart.tick, holdEnd.tick);
 			std::swap(holdStart.width, holdEnd.width);
 			std::swap(holdStart.lane, holdEnd.lane);
+			std::swap(holdStart.friction, holdEnd.friction);
 			std::swap(startType, endType);
 		}
 

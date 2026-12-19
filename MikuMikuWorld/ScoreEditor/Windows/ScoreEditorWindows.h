@@ -39,14 +39,18 @@ namespace MikuMikuWorld
 		void update(ScoreContext& context, int currentDivision);
 	};
 
-	class PlacementWindow
+	class ToolPalette
 	{
-		enum Page { Notes, Holds, Guides, Events };
-		Page page{ Notes };
-		TimelineMode lastMode{ TimelineMode::Select };
+		EditArgs defaults[static_cast<int>(TimelineMode::TimelineModeMax)]{};
+		TimelineMode propertyMode{ TimelineMode::InsertTap };
 
 	  public:
-		void update(EditArgs& edit, TimelineMode currentMode);
+		static constexpr const char* windowId = "###tool_palette";
+		static ImGuiID dockBeside(ImGuiID timeline);
+		EditArgs& current() { return defaults[static_cast<int>(propertyMode)]; }
+		void activate(TimelineMode mode);
+		TimelineMode draw(TimelineMode active, MultiInputBinding* const* shortcuts);
+		void drawProperties();
 	};
 
 	class PresetsWindow

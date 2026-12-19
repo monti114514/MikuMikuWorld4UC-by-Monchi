@@ -343,9 +343,9 @@ edit_target_audio, Audio Edit
 playback_speed, Playback Speed
 audio_lock, Audio Lock
 level_data, Level Data
-placement_settings,Input Defaults
-defaults_notes,Notes
-defaults_events,Events
+tool_properties,Tool Properties
+tool_columns,Cycle tool columns
+tool_length,Length (beats)
 reset_workspace,Restore default panel layout
 inspector_lanes,lanes
 inspector_empty,Nothing selected

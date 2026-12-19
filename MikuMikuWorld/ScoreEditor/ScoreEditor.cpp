@@ -40,6 +40,7 @@ namespace MikuMikuWorld
 		&config.input.timelineHiSpeed,  nullptr,
 		nullptr,
 	};
+	static_assert(std::size(timelineModeBindings) == std::size(timelineModes));
 
 	void ScoreEditor::restoreScoreHistory(bool undo)
 	{
@@ -259,7 +260,8 @@ namespace MikuMikuWorld
 			context.timelineEditTarget = TimelineEditTarget::Notes;
 			context.selectedAudioClip = static_cast<id_t>(-1);
 		}
-		timeline.changeMode(mode, edit);
+		tools.activate(mode);
+		timeline.changeMode(mode, tools.current());
 	}
 
 	void ScoreEditor::update()
@@ -284,6 +286,12 @@ namespace MikuMikuWorld
 
 		drawMenubar();
 		drawToolbar();
+		if (config.showTools)
+		{
+			const auto requested = tools.draw(timeline.getMode(), timelineModeBindings);
+			if (requested != TimelineMode::TimelineModeMax)
+				changeTimelineMode(requested);
+		}
 
 		if (!ImGui::GetIO().WantCaptureKeyboard)
 		{
@@ -308,9 +316,9 @@ namespace MikuMikuWorld
 			if (ImGui::IsAnyPressed(config.input.zoomIn, true))
 				timeline.setZoom(timeline.getZoom() + 0.25f);
 			if (ImGui::IsAnyPressed(config.input.decreaseNoteSize, true))
-				edit.noteWidth = std::clamp(edit.noteWidth - 1, MIN_NOTE_WIDTH, MAX_NOTE_WIDTH);
+				tools.current().noteWidth = std::max(MIN_NOTE_WIDTH, tools.current().noteWidth - 1);
 			if (ImGui::IsAnyPressed(config.input.increaseNoteSize, true))
-				edit.noteWidth = std::clamp(edit.noteWidth + 1, MIN_NOTE_WIDTH, MAX_NOTE_WIDTH);
+				tools.current().noteWidth = std::min(MAX_NOTE_WIDTH, tools.current().noteWidth + 1);
 			if (ImGui::IsAnyPressed(config.input.shrinkDown))
 				context.shrinkSelection(Direction::Down);
 			if (ImGui::IsAnyPressed(config.input.shrinkUp))
@@ -393,7 +401,7 @@ namespace MikuMikuWorld
 		ImGui::Begin(IMGUI_TITLE(ICON_FA_MUSIC, "notes_timeline"), NULL,
 		             ImGuiWindowFlags_Static | ImGuiWindowFlags_NoScrollbar |
 		                 ImGuiWindowFlags_NoScrollWithMouse);
-		timeline.update(context, edit, renderer.get());
+		timeline.update(context, tools.current(), renderer.get());
 		ImGui::End();
 
 		// Let the preview fill the pane without changing the overlay controls' padding.
@@ -428,13 +436,13 @@ namespace MikuMikuWorld
 			// button permanently occupying the right edge of the dock.
 			ImGuiWindowClass inspectorClass;
 			inspectorClass.DockNodeFlagsOverrideSet = ImGuiDockNodeFlags_NoCloseButton;
-			if (config.showPlacementSettings)
+			if (config.showToolProperties)
 			{
 				ImGui::SetNextWindowClass(&inspectorClass);
 				// Keep the old window ID so saved layouts retain their placement dock.
-				const auto title = IO::formatString("%s %s###quick_settings", ICON_FA_SLIDERS_H, getString("placement_settings"));
-				if (style.begin(title.c_str(), &config.showPlacementSettings))
-					placementWindow.update(edit, timeline.getMode());
+				const auto title = IO::formatString("%s %s###quick_settings", ICON_FA_SLIDERS_H, getString("tool_properties"));
+				if (style.begin(title.c_str(), &config.showToolProperties))
+					tools.drawProperties();
 				ImGui::End();
 			}
 			if (config.showPinnedSettings)
@@ -850,11 +858,12 @@ namespace MikuMikuWorld
 
 		if (ImGui::BeginMenu(getString("window")))
 		{
-			ImGui::MenuItem(getString("placement_settings"), nullptr, &config.showPlacementSettings);
+			ImGui::MenuItem(getString("tools"), nullptr, &config.showTools);
+			ImGui::MenuItem(getString("tool_properties"), nullptr, &config.showToolProperties);
 			ImGui::MenuItem(getString("pinned_settings"), nullptr, &config.showPinnedSettings);
 			if (ImGui::MenuItem(getString("reset_workspace")))
 			{
-				config.showPlacementSettings = config.showPinnedSettings = true;
+				config.showTools = config.showToolProperties = config.showPinnedSettings = true;
 				config.resetWorkspaceRequested = true;
 			}
 			ImGui::Separator();
@@ -947,20 +956,6 @@ namespace MikuMikuWorld
 		if (UI::transparentButton(ICON_FA_PLUS, UI::toolbarBtnSize, false,
 		                          timeline.getPlaybackSpeed() < 1.0f))
 			timeline.setPlaybackSpeed(context, timeline.getPlaybackSpeed() + 0.25f);
-
-		UI::toolbarSeparator();
-
-		for (int i = 0; i < arrayLength(timelineModes); ++i)
-		{
-			const auto img = Inspector::toolTexture(static_cast<TimelineMode>(i), edit);
-
-			const char* shortcut =
-			    timelineModeBindings[i] ? ToShortcutString(*timelineModeBindings[i]) : "";
-			if (UI::toolbarImageButton(img.c_str(), getString(timelineModes[i]),
-			                           shortcut, true,
-			                           (int)timeline.getMode() == i))
-				changeTimelineMode(static_cast<TimelineMode>(i));
-		}
 
 		ImGui::PopStyleColor(3);
 		ImGui::PopStyleVar(2);

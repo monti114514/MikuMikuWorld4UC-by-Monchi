@@ -146,7 +146,7 @@ namespace MikuMikuWorld
 		{
 			if (currentMode == TimelineMode::InsertFever)
 			{
-				updateFeverInsertion(context);
+				updateFeverInsertion(context, edit);
 			}
 			else
 			{

@@ -24,6 +24,9 @@ namespace MikuMikuWorld
 	struct EditArgs
 	{
 		int noteWidth{ 3 };
+		bool critical{};
+		bool trace{};
+		int lengthBeats{}; // Zero uses the current snap interval for single clicks.
 		FlickType flickType{ FlickType::Default };
 		HoldStepType stepType{ HoldStepType::Normal };
 		EaseType easeType{ EaseType::Linear };
@@ -39,6 +42,8 @@ namespace MikuMikuWorld
 		float hiSpeedSkip{ 0.0f };
 		HiSpeedEaseType hiSpeedEase{ HiSpeedEaseType::None };
 		bool hiSpeedHideNotes{ false };
+		SkillEffect skillEffect{ SkillEffect::Score };
+		int skillLevel{ 1 };
 	};
 
 	class EditorScoreData

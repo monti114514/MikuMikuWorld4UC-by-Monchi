@@ -247,23 +247,26 @@ namespace MikuMikuWorld
 			ImGui::DockBuilderAddNode(dockSpaceId, ImGuiDockNodeFlags_DockSpace);
 			ImGui::DockBuilderSetNodeSize(dockSpaceId, size);
 
-			// Keep the timeline in the central node. Use tabs when there isn't room
-			// for three readable inspectors alongside it.
+			// Keep the drawing tools beside the timeline and their defaults under the preview.
 			ImGuiID timeline = dockSpaceId;
 			ImGuiID preview = ImGui::DockBuilderSplitNode(timeline, ImGuiDir_Right,
 			                                               width >= 1200 ? 0.48f : 0.45f, nullptr, &timeline);
-			ImGuiID placement = ImGui::DockBuilderSplitNode(preview, ImGuiDir_Down, 0.46f, nullptr, &preview);
-			ImGuiID layers = placement, bookmarks = placement;
-			ImGuiID chart = placement, notes = placement, pins = placement;
+			ImGuiID placement = ImGui::DockBuilderSplitNode(preview, ImGuiDir_Down, 0.52f, nullptr, &preview);
+			ImGuiID chart = width >= 900
+			    ? ImGui::DockBuilderSplitNode(placement, ImGuiDir_Right, 0.52f, nullptr, &placement)
+			    : placement;
+			const ImGuiID notes = ImGui::DockBuilderSplitNode(placement, ImGuiDir_Down, 0.50f, nullptr, &placement);
+			if (width < 900) chart = notes;
+			ImGuiID layers = notes, bookmarks = notes;
+			ImGuiID pins = chart;
 			if (width >= 1200)
 			{
 				layers = ImGui::DockBuilderSplitNode(timeline, ImGuiDir_Left, 0.25f, nullptr, &timeline);
 				bookmarks = ImGui::DockBuilderSplitNode(layers, ImGuiDir_Down, 0.40f, nullptr, &layers);
-				chart = ImGui::DockBuilderSplitNode(placement, ImGuiDir_Right,
-				                                   width >= 1550 ? 0.35f : 0.52f, nullptr, &placement);
-				notes = width >= 1550 ? ImGui::DockBuilderSplitNode(placement, ImGuiDir_Left, 0.50f, nullptr, &placement) : chart;
-				pins = ImGui::DockBuilderSplitNode(placement, ImGuiDir_Down, 0.40f, nullptr, &placement);
+				if (size.y >= 1040*scale)
+					pins = ImGui::DockBuilderSplitNode(chart, ImGuiDir_Down, 0.26f, nullptr, &chart);
 			}
+			timeline = ToolPalette::dockBeside(timeline);
 			ImGui::DockBuilderDockWindow("###notes_timeline", timeline);
 			ImGui::DockBuilderDockWindow("###score_preview", preview);
 			ImGui::DockBuilderDockWindow("###note_properties", notes);
@@ -290,6 +293,21 @@ namespace MikuMikuWorld
 					ImGui::DockBuilderDockWindow("###quick_settings", placement);
 				}
 				ImGui::DockBuilderDockWindow("###pinned_settings", pins);
+				ImGui::DockBuilderFinish(dockSpaceId);
+			}
+		}
+
+		if (ImGui::GetFrameCount() == 1 && !ImGui::FindWindowSettingsByID(ImHashStr(ToolPalette::windowId)))
+		{
+			// Split just the existing timeline leaf. The dock builder transfers its
+			// tabs and saved references, including windows that haven't opened yet.
+			const auto* saved = ImGui::FindWindowSettingsByID(ImHashStr("###notes_timeline"));
+			auto* node = saved && saved->DockId ? ImGui::DockBuilderGetNode(saved->DockId) : nullptr;
+			if (!node || !node->IsLeafNode() || ImGui::DockNodeGetRootNode(node)->ID != dockSpaceId)
+				node = ImGui::DockBuilderGetCentralNode(dockSpaceId);
+			if (node && node->IsLeafNode())
+			{
+				ToolPalette::dockBeside(node->ID);
 				ImGui::DockBuilderFinish(dockSpaceId);
 			}
 		}
