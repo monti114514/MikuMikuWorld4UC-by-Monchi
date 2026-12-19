@@ -423,7 +423,7 @@ namespace MikuMikuWorld
 
 	// Keep the unit inside the field's outline but outside the editable text.
 	bool UI::numberField(const char* id, ImGuiDataType type, void* value, const char* format,
-	                     const char* unit, float width, float dragSpeed)
+	                     const char* unit, float width, float dragSpeed, float alignX)
 	{
 		const auto field = ImGui::GetID(id);
 		const bool editing = dragSpeed > 0 ? ImGui::TempInputIsActive(field) : ImGui::GetActiveID() == field;
@@ -453,9 +453,47 @@ namespace MikuMikuWorld
 				b.x -= suffix;
 			}
 			else tooltip(text);
-			ImGui::RenderTextClipped(a, b, text, nullptr, nullptr, {1, 0.5f});
+			ImGui::RenderTextClipped(a, b, text, nullptr, nullptr, {alignX, 0.5f});
 		}
 		return changed;
+	}
+
+	bool UI::integerStepper(const char* id, int& value, int minimum, int maximum, float width)
+	{
+		const float h = ImGui::GetFrameHeight();
+		const auto start = ImGui::GetCursorScreenPos();
+		const auto end = start + ImVec2{width, h};
+		const float rounding = ImGui::GetStyle().FrameRounding;
+		const auto edge = ImLerp(ImGui::GetStyleColorVec4(ImGuiCol_FrameBg),
+		                         ImGui::GetStyleColorVec4(ImGuiCol_Text), 0.20f);
+		auto* draw = ImGui::GetWindowDrawList();
+		draw->AddRectFilled(start, end, ImGui::GetColorU32(ImGuiCol_FrameBg), rounding);
+
+		ImGui::PushID(id);
+		ImGui::BeginGroup();
+		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0);
+		ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4{});
+		ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImGui::GetStyleColorVec4(ImGuiCol_ButtonHovered));
+		int next = value;
+		if (transparentButton(ICON_FA_MINUS, {h, h}, true, value > minimum)) --next;
+		ImGui::SameLine(0, 0);
+		numberField("##value", ImGuiDataType_S32, &next, "%d", "", width - 2*h, 0.f, 0.5f);
+		const bool editing = ImGui::IsItemActive();
+		const auto divider = ImGui::GetColorU32(edge);
+		for (float x : {ImGui::GetItemRectMin().x, ImGui::GetItemRectMax().x})
+			draw->AddLine({x, start.y + h*0.25f}, {x, end.y - h*0.25f}, divider);
+		ImGui::SameLine(0, 0);
+		if (transparentButton(ICON_FA_PLUS, {h, h}, true, value < maximum)) ++next;
+		ImGui::PopStyleColor(2);
+		ImGui::PopStyleVar();
+		ImGui::EndGroup();
+		ImGui::PopID();
+		draw->AddRect(start, end, editing ? ImGui::GetColorU32(ImGuiCol_SliderGrab) : divider, rounding);
+
+		next = std::clamp(next, minimum, maximum);
+		if (next == value) return false;
+		value = next;
+		return true;
 	}
 
 	void UI::beginPropertyColumns() { ImGui::Columns(2); }

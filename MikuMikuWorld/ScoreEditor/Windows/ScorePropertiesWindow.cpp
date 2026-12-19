@@ -155,32 +155,25 @@ namespace MikuMikuWorld
 			ImGui::EndGroup();
 		}
 
+		float laneStepperWidth()
+		{
+			return 2 * ImGui::GetFrameHeight() + 46 * unit();
+		}
+
 		void laneExtension(ScoreContext& context)
 		{
 			const float s = unit();
-			const float h = ImGui::GetFrameHeight();
-			const float width = 46*s;
+			const float width = laneStepperWidth();
 			const auto label = getString("lane_extension");
-			const bool stack = ImGui::GetContentRegionAvail().x < ImGui::CalcTextSize(label).x + width + 2*h + 14*s;
-			ImGui::PushID("lane_extension");
+			const bool stack = ImGui::GetContentRegionAvail().x < ImGui::CalcTextSize(label).x + width + 8*s;
 			ImGui::AlignTextToFramePadding();
 			ImGui::TextUnformatted(label);
 			if (!stack) ImGui::SameLine(0, 8*s);
 
-			auto& value = context.workingData.laneExtension;
-			int next = value;
-			if (UI::transparentButton(ICON_FA_MINUS, {h,h}, true, value > 0)) --next;
-			ImGui::SameLine(0, 2*s);
-			UI::numberField("##count", ImGuiDataType_S32, &next, "%d", "", width);
-			ImGui::SameLine(0, 2*s);
-			if (UI::transparentButton(ICON_FA_PLUS, {h,h}, true, value < 100)) ++next;
-			next = std::clamp(next, 0, 100);
-			if (value != next)
-			{
-				value = next;
+			ImGui::PushStyleColor(ImGuiCol_FrameBg, Layout::tone(IM_COL32(249,250,252,255), IM_COL32(25,25,25,255)));
+			if (UI::integerStepper("lane_extension", context.workingData.laneExtension, 0, 100, width))
 				context.commitProperties(ImGui::GetActiveID());
-			}
-			ImGui::PopID();
+			ImGui::PopStyleColor();
 		}
 
 		bool musicRow(const ScoreContext& context, std::string& music)
@@ -232,7 +225,7 @@ namespace MikuMikuWorld
 	void ScorePropertiesWindow::drawToolbarControls(ScoreContext& context)
 	{
 		const auto s = Inspector::unit();
-		const float required = ImGui::CalcTextSize(getString("lane_extension")).x + 2*ImGui::GetFrameHeight() + 80*s;
+		const float required = ImGui::CalcTextSize(getString("lane_extension")).x + laneStepperWidth() + 24*s;
 		laneExtensionInToolbar = ImGui::GetContentRegionAvail().x >= required;
 		if (laneExtensionInToolbar)
 		{
