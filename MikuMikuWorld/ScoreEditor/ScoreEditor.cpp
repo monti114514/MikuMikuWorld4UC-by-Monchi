@@ -396,9 +396,13 @@ namespace MikuMikuWorld
 		timeline.update(context, edit, renderer.get());
 		ImGui::End();
 
-		if (ImGui::Begin(IMGUI_TITLE(ICON_FA_DESKTOP, "score_preview"), NULL,
-		                 ImGuiWindowFlags_Static | ImGuiWindowFlags_NoScrollbar |
-		                 ImGuiWindowFlags_NoScrollWithMouse))
+		// Let the preview fill the pane without changing the overlay controls' padding.
+		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2{});
+		ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.f);
+		const bool previewVisible = ImGui::Begin(IMGUI_TITLE(ICON_FA_DESKTOP, "score_preview"), nullptr,
+		    ImGuiWindowFlags_Static | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+		ImGui::PopStyleVar(2);
+		if (previewVisible)
 		{
 			previewWindow.update(context, renderer.get());
 			previewWindow.updateUI(timeline, context);

@@ -49,12 +49,14 @@ namespace MikuMikuWorld
 			context.scorePreviewDrawData.calculateDrawData(context.score);
 		context.scorePreviewDrawData.updateLayerStates(context.currentTick);
 
-		ImVec2 size = ImGui::GetContentRegionAvail() - ImVec2{ this->getScrollbarWidth(), 0 };
-		ImVec2 position = ImGui::GetCursorScreenPos();
-		ImRect boundaries = ImRect(position, position + size);
+		const auto* window = ImGui::GetCurrentWindow();
+		const auto bounds = window->InnerRect;
+		const auto size = bounds.GetSize();
+		if (size.x < 1 || size.y < 1) return;
 
 		ImDrawList* drawList = ImGui::GetWindowDrawList();
-		drawList->AddRectFilled(boundaries.Min, boundaries.Max, 0xff202020);
+		const float rounding = window->WindowRounding;
+		drawList->AddRectFilled(bounds.Min, bounds.Max, 0xff202020, rounding, ImDrawFlags_RoundCornersBottom);
 		
 		if (config.pvDrawBackground && background.shouldUpdate(context.workingData.jacket))
 			background.update(renderer, context.workingData.jacket);
@@ -154,7 +156,8 @@ namespace MikuMikuWorld
 
 		glBindFramebuffer(GL_FRAMEBUFFER, 0);
 		
-		drawList->AddImage((ImTextureID)(size_t)previewBuffer.getTexture(), position, position + size, {0, 0}, {1, 1});
+		drawList->AddImageRounded((ImTextureID)(size_t)previewBuffer.getTexture(), bounds.Min, bounds.Max,
+		                          {0, 0}, {1, 1}, IM_COL32_WHITE, rounding, ImDrawFlags_RoundCornersBottom);
 	}
 
 	void ScorePreviewWindow::updateUI(ScoreEditorTimeline& timeline, ScoreContext& context)
