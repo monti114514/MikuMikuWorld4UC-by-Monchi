@@ -29,12 +29,15 @@ namespace MikuMikuWorld
 			if (!sibling->IsVisible) return;
 			const ImRect split({left->Pos.x + left->Size.x, left->Pos.y},
 			                   {right->Pos.x, right->Pos.y + right->Size.y});
-			const ImVec2 half{1.5f, 15*Layout::unit()};
-			auto* draw = ImGui::GetWindowDrawList();
-			draw->PushClipRect(split.Min, split.Max, false);
-			draw->AddRectFilled(split.GetCenter()-half, split.GetCenter()+half,
-			                    ImGui::GetColorU32(ImGuiCol_Text, 0.35f), half.x);
-			draw->PopClipRect();
+			if (split.Contains(ImGui::GetMousePos()) && ImGui::GetCurrentContext()->HoveredWindow == node->HostWindow)
+			{
+				const ImVec2 half{1.5f, 15*Layout::unit()};
+				auto* draw = ImGui::GetWindowDrawList();
+				draw->PushClipRect(split.Min, split.Max, false);
+				draw->AddRectFilled(split.GetCenter()-half, split.GetCenter()+half,
+				                    ImGui::GetColorU32(ImGuiCol_Text, 0.5f), half.x);
+				draw->PopClipRect();
+			}
 
 			UI::tooltip(getString("tool_columns"));
 			if (!ImGui::IsMouseReleased(ImGuiMouseButton_Left)) return;
@@ -109,6 +112,8 @@ namespace MikuMikuWorld
 		title.append(windowId);
 
 		ImGuiWindowClass paletteClass;
+		if (!previous || columnCount(previous->Size.x) == 1)
+			paletteClass.TabItemFlagsOverrideSet = ImGuiTabItemFlags_FillSingle;
 		paletteClass.DockNodeFlagsOverrideSet = ImGuiDockNodeFlags_NoCloseButton;
 		ImGui::SetNextWindowClass(&paletteClass);
 		ImGui::SetNextWindowSize({columnWidths[0]*s, 620*s}, ImGuiCond_FirstUseEver);

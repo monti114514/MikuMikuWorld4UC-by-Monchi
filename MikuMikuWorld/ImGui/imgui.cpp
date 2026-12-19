@@ -16640,7 +16640,15 @@ static void ImGui::DockNodeUpdateTabBar(ImGuiDockNode* node, ImGuiWindow* host_w
 
             // Note that TabItemEx() calls TabBarCalcTabID() so our tab item ID will ignore the current ID stack (rightly so)
             bool tab_open = true;
+            const float original_padding = tab_bar->FramePadding.x;
+            if ((tab_item_flags & ImGuiTabItemFlags_FillSingle) && node->Windows.Size == 1 && !window->HasCloseButton)
+            {
+                const float width = ImMax(1.0f, tab_bar_rect.GetWidth());
+                SetNextItemWidth(width);
+                tab_bar->FramePadding.x = ImMax(0.0f, ImFloor((width - CalcTextSize(window->Name, NULL, true).x) * 0.5f));
+            }
             TabItemEx(tab_bar, window->Name, window->HasCloseButton ? &tab_open : NULL, tab_item_flags, window);
+            tab_bar->FramePadding.x = original_padding;
             if (!tab_open)
                 node->WantCloseTabId = window->TabId;
             if (tab_bar->VisibleTabId == window->TabId)
