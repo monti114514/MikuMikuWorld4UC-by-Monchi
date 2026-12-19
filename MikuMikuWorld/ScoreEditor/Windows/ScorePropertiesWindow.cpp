@@ -155,6 +155,34 @@ namespace MikuMikuWorld
 			ImGui::EndGroup();
 		}
 
+		void laneExtension(ScoreContext& context)
+		{
+			const float s = unit();
+			const float h = ImGui::GetFrameHeight();
+			const float width = 46*s;
+			const auto label = getString("lane_extension");
+			const bool stack = ImGui::GetContentRegionAvail().x < ImGui::CalcTextSize(label).x + width + 2*h + 14*s;
+			ImGui::PushID("lane_extension");
+			ImGui::AlignTextToFramePadding();
+			ImGui::TextUnformatted(label);
+			if (!stack) ImGui::SameLine(0, 8*s);
+
+			auto& value = context.workingData.laneExtension;
+			int next = value;
+			if (UI::transparentButton(ICON_FA_MINUS, {h,h}, true, value > 0)) --next;
+			ImGui::SameLine(0, 2*s);
+			UI::numberField("##count", ImGuiDataType_S32, &next, "%d", "", width);
+			ImGui::SameLine(0, 2*s);
+			if (UI::transparentButton(ICON_FA_PLUS, {h,h}, true, value < 100)) ++next;
+			next = std::clamp(next, 0, 100);
+			if (value != next)
+			{
+				value = next;
+				context.commitProperties(ImGui::GetActiveID());
+			}
+			ImGui::PopID();
+		}
+
 		bool musicRow(const ScoreContext& context, std::string& music)
 		{
 			const float s = unit();
@@ -201,6 +229,18 @@ namespace MikuMikuWorld
 		}
 	}
 
+	void ScorePropertiesWindow::drawToolbarControls(ScoreContext& context)
+	{
+		const auto s = Inspector::unit();
+		const float required = ImGui::CalcTextSize(getString("lane_extension")).x + 2*ImGui::GetFrameHeight() + 80*s;
+		laneExtensionInToolbar = ImGui::GetContentRegionAvail().x >= required;
+		if (laneExtensionInToolbar)
+		{
+			ImGui::SameLine(0, 16*s);
+			laneExtension(context);
+		}
+	}
+
 	void ScorePropertiesWindow::update(ScoreContext& context)
 	{
 		using namespace Inspector;
@@ -220,6 +260,11 @@ namespace MikuMikuWorld
 			else
 			{
 				auto& data = context.workingData;
+				if (!laneExtensionInToolbar)
+				{
+					laneExtension(context);
+					divider();
+				}
 				drawMetadata(data);
 				divider();
 				heading(ICON_FA_MUSIC, "inspector_audio");
@@ -254,8 +299,6 @@ namespace MikuMikuWorld
 				divider();
 				heading(ICON_FA_SLIDERS_H, "inspector_play");
 				if (number("life_point", data.baseLifePoint, 10, 999999))
-					context.commitProperties(ImGui::GetActiveID());
-				if (number("lane_extension", data.laneExtension, 0, 100, getString("inspector_lanes")))
 					context.commitProperties(ImGui::GetActiveID());
 			}
 		}

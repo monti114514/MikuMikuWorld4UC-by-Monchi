@@ -955,6 +955,7 @@ namespace MikuMikuWorld
 				changeTimelineMode(static_cast<TimelineMode>(i));
 		}
 
+		propertiesWindow.drawToolbarControls(context);
 		ImGui::PopStyleColor(3);
 		ImGui::PopStyleVar(2);
 		ImGui::End();
