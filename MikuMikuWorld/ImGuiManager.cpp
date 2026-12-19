@@ -54,7 +54,8 @@ namespace MikuMikuWorld
 		style->ChildRounding = 5;
 		style->PopupRounding = 6;
 		style->GrabRounding = 4;
-		style->TabRounding = 5;
+		style->TabRounding = 7;
+		style->WindowMenuButtonPosition = ImGuiDir_None;
 		style->ScrollbarSize = 12;
 		style->GrabMinSize = 8;
 		baseStyle = *style;
@@ -221,19 +222,26 @@ namespace MikuMikuWorld
 		ImGui::SetNextWindowSize(viewport->WorkSize - viewportOffset);
 		ImGui::SetNextWindowViewport(viewport->ID);
 
+		const bool light = ImGui::GetStyleColorVec4(ImGuiCol_WindowBg).x > 0.5f;
+		const ImU32 gutter = light ? IM_COL32(216,216,216,255) : IM_COL32(16,16,16,255);
+		const ImU32 header = light ? IM_COL32(242,242,242,255) : IM_COL32(30,30,30,255);
+		const float scale = Typography::scale();
+		const float inset = 5*scale;
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
-		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(inset, inset));
 		ImGui::Begin("InvisibleWindow", nullptr,
 		             windowFlags); // This is basically the background window that contains all the
 		                           // dockable windows
 		ImGui::PopStyleVar(3);
 
+		const auto bounds = ImGui::GetCurrentWindow()->Rect();
+		ImGui::GetWindowDrawList()->AddRectFilled(bounds.Min, bounds.Max, gutter);
 		const ImGuiID dockSpaceId = ImGui::GetID("InvisibleWindowDockSpace");
 		if (config.resetWorkspaceRequested || !ImGui::DockBuilderGetNode(dockSpaceId))
 		{
 			config.resetWorkspaceRequested = false;
-			const ImVec2 size = viewport->WorkSize - viewportOffset;
+			const ImVec2 size = ImGui::GetContentRegionAvail();
 			const float width = size.x / Typography::scale();
 			ImGui::DockBuilderRemoveNode(dockSpaceId);
 			ImGui::DockBuilderAddNode(dockSpaceId, ImGuiDockNodeFlags_DockSpace);
@@ -286,11 +294,24 @@ namespace MikuMikuWorld
 			}
 		}
 
-		// Splitters separate entire panes. Keep them distinct from in-panel rules.
-		const bool light = ImGui::GetStyleColorVec4(ImGuiCol_WindowBg).x > 0.5f;
-		ImGui::PushStyleColor(ImGuiCol_Separator, light ? IM_COL32(183,183,183,255) : IM_COL32(79,79,79,255));
+		// Older layouts may have a hidden title. Restore it before retiring the menu.
+		if (ImGui::GetFrameCount() == 1)
+			for (const auto& entry : ImGui::GetCurrentContext()->DockContext.Nodes.Data)
+				if (auto* node = static_cast<ImGuiDockNode*>(entry.val_p))
+					node->SetLocalFlags(node->LocalFlags & ~(ImGuiDockNodeFlags_HiddenTabBar | ImGuiDockNodeFlags_AutoHideTabBar));
+
+		ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 7*scale);
+		ImGui::PushStyleColor(ImGuiCol_WindowBg, gutter);
+		ImGui::PushStyleColor(ImGuiCol_Separator, gutter);
+		ImGui::PushStyleColor(ImGuiCol_TitleBg, header);
+		ImGui::PushStyleColor(ImGuiCol_TitleBgActive, header);
+		// DockSpace uses these two colors for the full-width rule. Individual
+		// tabs get the palette saved with their own windows.
+		ImGui::PushStyleColor(ImGuiCol_TabActive, header);
+		ImGui::PushStyleColor(ImGuiCol_TabUnfocusedActive, header);
 		ImGui::DockSpace(dockSpaceId, ImVec2(), ImGuiDockNodeFlags_PassthruCentralNode);
-		ImGui::PopStyleColor();
+		ImGui::PopStyleColor(6);
+		ImGui::PopStyleVar();
 		ImGui::End();
 	}
 
@@ -305,10 +326,8 @@ namespace MikuMikuWorld
 		colors[ImGuiCol_SliderGrabActive] = darkColor;
 		colors[ImGuiCol_ButtonActive] = darkColor;
 		colors[ImGuiCol_SeparatorHovered] = lightColor;
-		// Dock tabs and toolbar buttons share the normal foreground in both themes.
-		const auto tab = colors[ImGuiCol_Tab];
-		colors[ImGuiCol_TabHovered] = ImLerp(tab, color, 0.24f);
-		colors[ImGuiCol_TabActive] = ImLerp(tab, color, 0.40f);
+		colors[ImGuiCol_TabHovered] = color;
+		colors[ImGuiCol_TabActive] = color;
 		colors[ImGuiCol_CheckMark] = color;
 		colors[ImGuiCol_PlotHistogram] = color;
 		colors[ImGuiCol_PlotHistogramHovered] = darkColor;

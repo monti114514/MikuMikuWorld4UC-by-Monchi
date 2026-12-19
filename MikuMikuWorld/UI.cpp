@@ -1,4 +1,5 @@
 #include "UI.h"
+#include "ImGui/ColorContrast.h"
 #include "Typography.h"
 #include "Utilities.h"
 #include "Colors.h"
@@ -135,12 +136,7 @@ namespace MikuMikuWorld
 
 	ImVec4 UI::contrastText(ImVec4 background)
 	{
-		auto linear = [](float x) {
-			return x <= 0.04045f ? x / 12.92f : std::pow((x + 0.055f) / 1.055f, 2.4f);
-		};
-		const float luminance = 0.2126f * linear(background.x) + 0.7152f * linear(background.y)
-		                        + 0.0722f * linear(background.z);
-		return luminance > 0.179f ? ImVec4{0, 0, 0, 1} : ImVec4{1, 1, 1, 1};
+		return ImGui::ContrastText(background);
 	}
 
 	bool UI::primaryButton(const char* label, ImVec2 size)
@@ -898,7 +894,9 @@ namespace MikuMikuWorld
 			                      ImGui::GetStyle().Colors[ImGuiCol_TabActive]);
 		}
 
+		if (selected) ImGui::PushStyleColor(ImGuiCol_Text, contrastText(ImGui::GetStyleColorVec4(ImGuiCol_TabActive)));
 		bool activated = ImGui::Button(icon, UI::toolbarBtnSize);
+		if (selected) ImGui::PopStyleColor();
 
 		std::string tooltipLabel = label;
 		if (shortcut && strlen(shortcut))

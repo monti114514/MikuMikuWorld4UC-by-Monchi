@@ -20,6 +20,17 @@ namespace MikuMikuWorld::Inspector
 		ImGui::PopStyleColor();
 	}
 
+	void tabStripBackground(bool compact)
+	{
+		const auto area = ImGui::GetCurrentWindow()->InnerRect;
+		const float height = ImGui::GetFrameHeight() + (compact ? 4 : 10)*unit();
+		const float bottom = ImGui::GetCursorScreenPos().y + height;
+		auto* draw = ImGui::GetWindowDrawList();
+		draw->PushClipRect(area.Min, area.Max, false);
+		draw->AddRectFilled(area.Min, {area.Max.x, bottom}, ImGui::GetColorU32(Layout::panel()));
+		draw->PopClipRect();
+	}
+
 	void divider()
 	{
 		ImGui::Dummy({0, 5*unit()});

@@ -388,6 +388,8 @@ namespace MikuMikuWorld
 			Application::windowState.closing = true;
 		}
 
+		ImGui::PushStyleColor(ImGuiCol_WindowBg, Inspector::Layout::body());
+		ImGui::PushStyleColor(ImGuiCol_FrameBg, Inspector::Layout::tone(IM_COL32(245,245,245,255), IM_COL32(25,25,25,255)));
 		ImGui::Begin(IMGUI_TITLE(ICON_FA_MUSIC, "notes_timeline"), NULL,
 		             ImGuiWindowFlags_Static | ImGuiWindowFlags_NoScrollbar |
 		                 ImGuiWindowFlags_NoScrollWithMouse);
@@ -459,6 +461,7 @@ namespace MikuMikuWorld
 			waypointsWindow.update(context);
 		}
 		ImGui::End();
+		ImGui::PopStyleColor(2);
 
 		#ifdef DEBUG
 			if (showImGuiDemoWindow)

@@ -33,7 +33,9 @@ namespace MikuMikuWorld
 		float tab = 0;
 		for (auto key : pages)
 			tab = std::max(tab, ImGui::CalcTextSize(getString(key)).x + 14*s);
-		if (tab * std::size(pages) > available)
+		const bool compact = tab * std::size(pages) > available;
+		tabStripBackground(compact);
+		if (compact)
 		{
 			ImGui::SetNextItemWidth(-1);
 			if (ImGui::BeginCombo("##category", getString(pages[page])))
@@ -42,6 +44,7 @@ namespace MikuMikuWorld
 					if (ImGui::Selectable(getString(pages[i]), page == i)) page = static_cast<Page>(i);
 				ImGui::EndCombo();
 			}
+			ImGui::Dummy({0,4*s});
 		}
 		else
 		{
