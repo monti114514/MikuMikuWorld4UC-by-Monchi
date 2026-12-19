@@ -34,7 +34,7 @@ namespace MikuMikuWorld
 		for (auto key : pages)
 			tab = std::max(tab, ImGui::CalcTextSize(getString(key)).x + 14*s);
 		const bool compact = tab * std::size(pages) > available;
-		tabStripBackground(compact);
+		prepareTabStrip(compact);
 		if (compact)
 		{
 			ImGui::SetNextItemWidth(-1);

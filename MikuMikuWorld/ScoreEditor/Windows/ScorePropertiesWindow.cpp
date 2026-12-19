@@ -238,7 +238,7 @@ namespace MikuMikuWorld
 	{
 		using namespace Inspector;
 		const float tab = std::min(104*unit(), (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x)/2);
-		tabStripBackground();
+		prepareTabStrip();
 		if (UI::sectionTab(getString("inspector_info"), !statistics, tab)) statistics = false;
 		ImGui::SameLine();
 		if (UI::sectionTab(getString("statistics"), statistics, tab)) statistics = true;

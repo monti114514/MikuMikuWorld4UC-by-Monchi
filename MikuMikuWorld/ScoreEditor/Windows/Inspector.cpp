@@ -30,11 +30,13 @@ namespace MikuMikuWorld::Inspector
 		return visible;
 	}
 
-	void tabStripBackground(bool compact)
+	void prepareTabStrip(bool compact)
 	{
 		const auto area = ImGui::GetCurrentWindow()->InnerRect;
-		const float height = ImGui::GetFrameHeight() + (compact ? 4 : 10)*unit();
-		const float bottom = ImGui::GetCursorScreenPos().y + height;
+		// Tabs include their own vertical padding. Only the compact combo needs an inset.
+		const float inset = compact ? 4*unit() : 0.f;
+		ImGui::SetCursorScreenPos({ImGui::GetCursorScreenPos().x, area.Min.y + inset});
+		const float bottom = area.Min.y + ImGui::GetFrameHeight() + (compact ? 2*inset : 10*unit());
 		auto* draw = ImGui::GetWindowDrawList();
 		draw->PushClipRect(area.Min, area.Max, false);
 		draw->AddRectFilled(area.Min, {area.Max.x, bottom}, ImGui::GetColorU32(Layout::panel()));
