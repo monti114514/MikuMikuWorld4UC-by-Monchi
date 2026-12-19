@@ -105,6 +105,8 @@ namespace MikuMikuWorld
 				if (chooseFile("jacket", file, IO::imageFilter)) data.jacket.load(file);
 			}
 			const bool hovered = ImGui::IsItemHovered();
+			if (ImGui::IsItemClicked(ImGuiMouseButton_Middle) && !data.jacket.getFilename().empty())
+				data.jacket.clear();
 			if (ImGui::BeginPopupContextItem("##cover_menu"))
 			{
 				if (ImGui::MenuItem(getString("clear"), nullptr, false, !data.jacket.getFilename().empty()))
@@ -157,10 +159,12 @@ namespace MikuMikuWorld
 		{
 			const float s = unit();
 			Layout::Row row(44*s);
-			const auto label = getString("inspector_change");
-			const float button = ImGui::CalcTextSize(label).x + 18*s;
+			ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0);
+			const bool browse = ImGui::Button("##choose_music", {std::max(1.f, row.width), row.height});
+			ImGui::PopStyleVar();
+			const bool hovered = ImGui::IsItemHovered();
 			const auto pos = row.start + ImVec2{3*s,3*s};
-			const float right = row.start.x + row.width - button - 10*s;
+			const float right = row.start.x + row.width - 30*s;
 			const auto filename = music.empty() ? std::string(getString("inspector_unset")) : IO::File::getFilename(music);
 			{
 				Typography::Scope captionFont(Typography::Role::Caption);
@@ -170,10 +174,15 @@ namespace MikuMikuWorld
 			}
 			ImGui::RenderTextEllipsis(ImGui::GetWindowDrawList(), pos+ImVec2{0,17*s}, {right,pos.y+38*s},
 			                          right, right, filename.c_str(), nullptr, nullptr);
-			if (row.hovered && !music.empty() && ImGui::GetIO().MousePos.x < right)
-				ImGui::SetTooltip("%s", music.c_str());
-			ImGui::SetCursorScreenPos(row.start + ImVec2{row.width-button-3*s,(row.height-ImGui::GetFrameHeight())/2});
-			const bool browse = ImGui::Button(label, {button,0});
+			ImGui::PushStyleColor(ImGuiCol_Text, hovered ? Layout::ink() : Layout::muted());
+			ImGui::RenderTextClipped({right,row.start.y}, row.start+ImVec2{row.width,row.height},
+			                         ICON_FA_FOLDER_OPEN, nullptr, nullptr, {0.5f,0.5f});
+			ImGui::PopStyleColor();
+			if (hovered)
+			{
+				ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+				if (!music.empty()) UI::tooltip(music.c_str());
+			}
 			bool clear = false;
 			if (ImGui::BeginPopupContextItem("##music_menu"))
 			{

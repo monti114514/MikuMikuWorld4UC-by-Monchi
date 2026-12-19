@@ -167,6 +167,7 @@ namespace MikuMikuWorld
 			ImGui::TextUnformatted(name);
 			ImGui::PopTextWrapPos();
 
+			int removeSlot = -1;
 			for (int slot = 0; slot < count; ++slot)
 			{
 				const bool capturing = recording && slot == listeningSlot;
@@ -183,11 +184,19 @@ namespace MikuMikuWorld
 					if (capturing) stopListening();
 					else listen(i, slot);
 				}
+				if (slot < action.count && ImGui::IsItemClicked(ImGuiMouseButton_Middle))
+					removeSlot = slot;
 				if (ImGui::CalcTextSize(label).x + 2 * gap > cell) UI::tooltip(label);
 				ImGui::PopStyleColor(1 + int(capturing || !action.count));
 				ImGui::PopID();
 			}
 
+			// Wait until all the keycaps have been drawn before shifting their slots.
+			if (removeSlot >= 0)
+			{
+				stopListening();
+				action.removeAt(removeSlot);
+			}
 			if (recording && listeningAction == i)
 			{
 				row.at(insetX, mainHeight);
