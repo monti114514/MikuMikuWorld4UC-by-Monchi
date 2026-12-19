@@ -826,44 +826,26 @@ namespace MikuMikuWorld
 			snapMode = (SnapMode)snapModeInt;
 		}
 
-		auto editTargetButton = [&](TimelineEditTarget target, const char* labelKey)
-		{
-			const bool selected = context.timelineEditTarget == target;
-			ImGui::PushStyleColor(ImGuiCol_Button,
-			                      selected ? ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive)
-			                               : ImGui::GetStyleColorVec4(ImGuiCol_FrameBg));
-			ImGui::PushStyleColor(ImGuiCol_ButtonHovered,
-			                      selected ? ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive)
-			                               : ImGui::GetStyleColorVec4(ImGuiCol_ButtonHovered));
-			ImGui::PushStyleColor(ImGuiCol_ButtonActive,
-			                      ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
-
-			const char* label = getString(labelKey);
-			const float width =
-			    std::max(68.0f, ImGui::CalcTextSize(label).x + ImGui::GetStyle().FramePadding.x * 2.0f);
-			if (ImGui::Button(label, ImVec2(width, UI::btnSmall.y)))
-			{
-				if (context.timelineEditTarget != target)
-				{
-					context.clearSelection();
-					context.timelineEditTarget = target;
-					audioRangeClip = static_cast<id_t>(-1);
-					audioDragMode = AudioDragMode::None;
-				}
-			}
-
-			ImGui::PopStyleColor(3);
-		};
-
 		ImGui::SameLine(0.0f, 18.0f);
+		ImGui::AlignTextToFramePadding();
 		ImGui::TextUnformatted(getString("edit_target"));
 		ImGui::SameLine();
-		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,
-		                    ImVec2(0.0f, ImGui::GetStyle().ItemSpacing.y));
-		editTargetButton(TimelineEditTarget::Notes, "edit_target_notes");
-		ImGui::SameLine();
-		editTargetButton(TimelineEditTarget::Audio, "edit_target_audio");
-		ImGui::PopStyleVar();
+		const auto notesLabel = getString("edit_target_notes");
+		const auto audioLabel = getString("edit_target_audio");
+		const float labelWidth = std::max(ImGui::CalcTextSize(notesLabel).x, ImGui::CalcTextSize(audioLabel).x);
+		const float scale = Typography::scale();
+		const float segmentWidth = std::clamp(std::floor(ImGui::GetContentRegionAvail().x * 0.5f),
+		                                     labelWidth + 8 * scale, labelWidth + 20 * scale);
+		bool editNotes = context.timelineEditTarget == TimelineEditTarget::Notes;
+		ImGui::PushID("edit_target");
+		if (UI::segmentedChoice(notesLabel, audioLabel, editNotes, 2 * segmentWidth))
+		{
+			context.clearSelection();
+			context.timelineEditTarget = editNotes ? TimelineEditTarget::Notes : TimelineEditTarget::Audio;
+			audioRangeClip = static_cast<id_t>(-1);
+			audioDragMode = AudioDragMode::None;
+		}
+		ImGui::PopID();
 
 		ImGui::PopStyleColor();
 

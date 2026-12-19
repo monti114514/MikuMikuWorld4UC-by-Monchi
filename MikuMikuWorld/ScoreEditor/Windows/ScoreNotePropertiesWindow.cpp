@@ -143,20 +143,10 @@ namespace MikuMikuWorld
 		if (count < 2) draftSelection = 0;
 		if (count == 0 && context.selectedMetaEvents.empty())
 		{
-			const float s = unit();
-			const float room = ImGui::GetContentRegionAvail().x;
-			ImGui::Dummy({0, std::max(0.f, (ImGui::GetContentRegionAvail().y - 50*s)*0.45f)});
-			auto center = [&](const char* text, ImVec4 color) {
-				const auto pad = std::max(0.f, (room - ImGui::CalcTextSize(text).x)/2);
-				ImGui::SetCursorPosX(ImGui::GetCursorPosX()+pad);
-				ImGui::TextColored(color, "%s", text);
-			};
-			center(ICON_FA_MOUSE_POINTER, Layout::muted());
-			ImGui::Dummy({0, 7*s});
-			{
-				Typography::Scope heading(Typography::Role::Section);
-				center(getString("inspector_empty"), Layout::ink());
-			}
+			const auto text = getString("inspector_empty");
+			const auto space = ImGui::GetContentRegionAvail() - ImGui::CalcTextSize(text);
+			ImGui::SetCursorPos(ImGui::GetCursorPos() + ImMax(space, ImVec2{}) * 0.5f);
+			ImGui::TextColored(Layout::muted(), "%s", text);
 			return;
 		}
 
