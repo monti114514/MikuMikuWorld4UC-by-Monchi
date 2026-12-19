@@ -54,7 +54,7 @@ namespace MikuMikuWorld
 		style->ChildRounding = 5;
 		style->PopupRounding = 6;
 		style->GrabRounding = 4;
-		style->TabRounding = 7;
+		style->TabRounding = 6;
 		style->WindowMenuButtonPosition = ImGuiDir_None;
 		style->ScrollbarSize = 12;
 		style->GrabMinSize = 8;
@@ -223,10 +223,10 @@ namespace MikuMikuWorld
 		ImGui::SetNextWindowViewport(viewport->ID);
 
 		const bool light = ImGui::GetStyleColorVec4(ImGuiCol_WindowBg).x > 0.5f;
-		const ImU32 gutter = light ? IM_COL32(216,216,216,255) : IM_COL32(16,16,16,255);
-		const ImU32 header = light ? IM_COL32(242,242,242,255) : IM_COL32(30,30,30,255);
+		const ImU32 gutter = light ? IM_COL32(216,216,216,255) : IM_COL32(28,28,28,255);
+		const ImU32 header = light ? IM_COL32(242,242,242,255) : IM_COL32(32,32,32,255);
 		const float scale = Typography::scale();
-		const float inset = 5*scale;
+		const float inset = 4*scale;
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(inset, inset));
@@ -300,17 +300,14 @@ namespace MikuMikuWorld
 				if (auto* node = static_cast<ImGuiDockNode*>(entry.val_p))
 					node->SetLocalFlags(node->LocalFlags & ~(ImGuiDockNodeFlags_HiddenTabBar | ImGuiDockNodeFlags_AutoHideTabBar));
 
-		ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 7*scale);
+		ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, ImGui::GetStyle().TabRounding);
 		ImGui::PushStyleColor(ImGuiCol_WindowBg, gutter);
 		ImGui::PushStyleColor(ImGuiCol_Separator, gutter);
 		ImGui::PushStyleColor(ImGuiCol_TitleBg, header);
 		ImGui::PushStyleColor(ImGuiCol_TitleBgActive, header);
-		// DockSpace uses these two colors for the full-width rule. Individual
-		// tabs get the palette saved with their own windows.
-		ImGui::PushStyleColor(ImGuiCol_TabActive, header);
-		ImGui::PushStyleColor(ImGuiCol_TabUnfocusedActive, header);
+		// The full-width rule inherits the focused or inactive tab color.
 		ImGui::DockSpace(dockSpaceId, ImVec2(), ImGuiDockNodeFlags_PassthruCentralNode);
-		ImGui::PopStyleColor(6);
+		ImGui::PopStyleColor(4);
 		ImGui::PopStyleVar();
 		ImGui::End();
 	}

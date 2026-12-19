@@ -20,6 +20,16 @@ namespace MikuMikuWorld::Inspector
 		ImGui::PopStyleColor();
 	}
 
+	bool Style::begin(const char* title, bool* open) const
+	{
+		// Begin reserves the dock title height using FramePadding. Match the
+		// dock host here and keep the roomier padding for controls only.
+		ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, titlePadding);
+		const bool visible = ImGui::Begin(title, open, ImGuiWindowFlags_Static);
+		ImGui::PopStyleVar();
+		return visible;
+	}
+
 	void tabStripBackground(bool compact)
 	{
 		const auto area = ImGui::GetCurrentWindow()->InnerRect;

@@ -17,9 +17,11 @@ namespace MikuMikuWorld::Inspector
 
 	struct Style
 	{
+		const ImVec2 titlePadding = ImGui::GetStyle().FramePadding;
 		Layout::Style base{unit()};
 		Style();
 		~Style();
+		bool begin(const char* title, bool* open = nullptr) const;
 	};
 
 	void divider();

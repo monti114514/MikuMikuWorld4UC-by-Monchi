@@ -412,11 +412,11 @@ namespace MikuMikuWorld
 
 		{
 			Inspector::Style style;
-			if (ImGui::Begin(IMGUI_TITLE(ICON_FA_FILE_ALT, "chart_properties"), nullptr, ImGuiWindowFlags_Static))
+			if (style.begin(IMGUI_TITLE(ICON_FA_FILE_ALT, "chart_properties")))
 				propertiesWindow.update(context);
 			ImGui::End();
 
-			if (ImGui::Begin(IMGUI_TITLE(ICON_FA_PEN, "note_properties"), nullptr, ImGuiWindowFlags_Static))
+			if (style.begin(IMGUI_TITLE(ICON_FA_PEN, "note_properties")))
 				notePropertiesWindow.update(context, timeline.getDivision());
 			ImGui::End();
 
@@ -429,14 +429,14 @@ namespace MikuMikuWorld
 				ImGui::SetNextWindowClass(&inspectorClass);
 				// Keep the old window ID so saved layouts retain their placement dock.
 				const auto title = IO::formatString("%s %s###quick_settings", ICON_FA_SLIDERS_H, getString("placement_settings"));
-				if (ImGui::Begin(title.c_str(), &config.showPlacementSettings, ImGuiWindowFlags_Static))
+				if (style.begin(title.c_str(), &config.showPlacementSettings))
 					placementWindow.update(edit, timeline.getMode());
 				ImGui::End();
 			}
 			if (config.showPinnedSettings)
 			{
 				ImGui::SetNextWindowClass(&inspectorClass);
-				if (ImGui::Begin(IMGUI_TITLE(ICON_FA_THUMBTACK, "pinned_settings"), &config.showPinnedSettings, ImGuiWindowFlags_Static))
+				if (style.begin(IMGUI_TITLE(ICON_FA_THUMBTACK, "pinned_settings"), &config.showPinnedSettings))
 					SettingsWindow::drawPinned(context, settingsWindow.isBackgroundChangePending);
 				ImGui::End();
 			}
