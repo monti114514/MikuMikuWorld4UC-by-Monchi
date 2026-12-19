@@ -1,4 +1,5 @@
 #include "ScoreEditorTimeline.h"
+#include "LassoRegion.h"
 #include "../../ApplicationConfiguration.h"
 #include "../../IO.h"
 #include "../../UI.h"
@@ -33,44 +34,8 @@ namespace MikuMikuWorld
 			return true;
 		}
 
-		bool lassoHits(const std::vector<ImVec2>& path, const ImRect& box)
+		void drawLasso(ImDrawList* draw, const std::vector<ImVec2>& path, ImVec2 origin, ImU32 edge)
 		{
-			const ImVec2 p = box.GetCenter();
-			bool inside = false;
-			ImVec2 a = path.back();
-			for (const auto b : path)
-			{
-				if (crosses(a, b, box)) return true;
-				if ((a.y > p.y) != (b.y > p.y) && p.x < a.x + (b.x-a.x)*(p.y-a.y)/(b.y-a.y))
-					inside = !inside;
-				a = b;
-			}
-			return inside;
-		}
-
-		// The lasso can be concave or self-intersecting. Use the same even-odd
-		// rule for the translucent fill and the point-in-polygon test.
-		void drawLasso(ImDrawList* draw, const std::vector<ImVec2>& path, ImVec2 origin,
-		               const ImRect& clip, ImU32 fill, ImU32 edge)
-		{
-			std::vector<float> intersections;
-			const float spacing = 2.f;
-			for (float y = clip.Min.y + spacing/2; y < clip.Max.y; y += spacing)
-			{
-				intersections.clear();
-				ImVec2 a = path.back() + origin;
-				for (auto b : path)
-				{
-					b += origin;
-					if ((a.y > y) != (b.y > y))
-						intersections.push_back(a.x + (b.x-a.x)*(y-a.y)/(b.y-a.y));
-					a = b;
-				}
-				std::sort(intersections.begin(), intersections.end());
-				for (size_t i = 1; i < intersections.size(); i += 2)
-					draw->AddRectFilled({intersections[i-1], y-spacing/2}, {intersections[i], y+spacing/2}, fill);
-			}
-
 			float phase = 0;
 			for (size_t i = 1; i < path.size(); ++i)
 			{
@@ -82,7 +47,6 @@ namespace MikuMikuWorld
 					if (d + 5 > 0) draw->AddLine(at(std::max(d, 0.f)), at(std::min(d+5, length)), edge, 1.5f);
 				phase = std::fmod(phase + length, 9.f);
 			}
-			draw->AddLine(path.back()+origin, path.front()+origin, edge, 1.f);
 		}
 	}
 
@@ -183,7 +147,7 @@ namespace MikuMikuWorld
 		const ImVec2 point = io.MousePos - origin;
 		const auto mode = select ? context.selection.effectiveMode(io.KeyCtrl, io.KeyAlt)
 		                         : SelectionOptions{}.effectiveMode(io.KeyCtrl, io.KeyAlt);
-		if (!context.isNotesEditing() || context.pasteData.pasting || io.AppFocusLost ||
+		if (!context.isNotesEditing() || context.pasteData.pasting || io.AppFocusLost || !ImGui::IsMousePosValid() ||
 		    ImGui::IsKeyPressed(ImGuiKey_Escape, false) || (erase && playing))
 		{
 			cancelGesture();
@@ -358,14 +322,29 @@ namespace MikuMikuWorld
 
 			ImRect area(selectionPath.front(), selectionPath.front());
 			for (const auto p : selectionPath) area.Add(p);
+			std::optional<LassoRegion> region;
+			if (lasso) region.emplace(selectionPath);
 			const auto operation = gestureMode == SelectionMode::Replace ? SelectionMode::Add : gestureMode;
+			std::set<ChartObject> toggled;
 			for (const auto& hit : hits)
 			{
 				const ImRect local(hit.rect.Min-origin, hit.rect.Max-origin);
-				if (!area.Overlaps(local) || !context.accepts(hit.object, currentMode) ||
-				    (lasso && !lassoHits(selectionPath, local))) continue;
+				if (!area.Overlaps(local) || !context.accepts(hit.object, currentMode)) continue;
+				if (region && !region->contains(local.GetCenter()))
+				{
+					// Keep edge contacts accurate for wide notes whose center lies outside.
+					ImVec2 previous = selectionPath.back();
+					bool touched = false;
+					for (auto p : selectionPath)
+					{
+						if (crosses(previous, p, local)) { touched = true; break; }
+						previous = p;
+					}
+					if (!touched) continue;
+				}
 				highlights.push_back(hit.rect);
-				if (released) context.applySelection(hit.object, operation);
+				if (released && (operation != SelectionMode::Toggle || toggled.insert(hit.object).second))
+					context.applySelection(hit.object, operation);
 			}
 		}
 		if (released || !io.MouseDown[0]) selectionPath.clear();
@@ -383,7 +362,7 @@ namespace MikuMikuWorld
 		if (selectionPath.size() >= 2)
 		{
 			if (context.selection.shape == SelectionShape::Lasso)
-				drawLasso(draw, selectionPath, origin, boundaries, fill, edge);
+				drawLasso(draw, selectionPath, origin, edge);
 			else
 			{
 				ImRect area(selectionPath.front(), selectionPath.front());

@@ -350,6 +350,7 @@
     <ClInclude Include="ResourceManager.h" />
     <ClInclude Include="Score.h" />
     <ClInclude Include="ScoreEditor\Context\ScoreContext.h" />
+    <ClInclude Include="ScoreEditor\Timeline\LassoRegion.h" />
     <ClInclude Include="ScoreEditor\Timeline\ScoreEditorTimeline.h" />
     <ClInclude Include="ScoreEditor\Windows\ScoreEditorWindows.h" />
     <ClInclude Include="ScoreEditor\Windows\SettingsModel.h" />

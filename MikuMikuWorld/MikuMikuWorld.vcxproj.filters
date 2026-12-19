@@ -502,6 +502,9 @@
     <ClInclude Include="ScoreEditor\Context\ScoreContext.h">
       <Filter>ScoreEditor\Context</Filter>
     </ClInclude>
+    <ClInclude Include="ScoreEditor\Timeline\LassoRegion.h">
+      <Filter>ScoreEditor\Timeline</Filter>
+    </ClInclude>
     <ClInclude Include="ScoreEditor\Timeline\ScoreEditorTimeline.h">
       <Filter>ScoreEditor\Timeline</Filter>
     </ClInclude>

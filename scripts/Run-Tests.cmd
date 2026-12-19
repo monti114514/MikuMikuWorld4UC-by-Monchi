@@ -56,12 +56,13 @@ cl /nologo /c /std:c++17 /utf-8 /permissive- /MD /O2 /Gy /EHsc /MP4 /UNDEBUG ^
   %context%\PasteData.cpp ..\..\tests\StorageTests.cpp ^
   %src%\Audio\Sound.cpp %src%\Audio\AudioTrack\AudioTrackRender.cpp %dep%\stb_vorbis\stb_vorbis.c ^
   %src%\Audio\AudioTrack\AudioTrackExport.cpp ..\..\tests\AudioTests.cpp ^
-  ..\..\tests\HistoryTests.cpp ..\..\tests\LocalizationTests.cpp ^
+  ..\..\tests\HistoryTests.cpp ..\..\tests\LocalizationTests.cpp ..\..\tests\LassoTests.cpp ^
   ..\..\tests\PreviewTimingTests.cpp ..\..\tests\ScoreRoundTripTests.cpp
 if not "%errorlevel%"=="0" exit /b 1
 
 set "model=Tempo.obj Score.obj Note.obj MathUtils.obj"
 set "io=IO.obj File.obj Language.obj Localization.obj language.res %dep%\zlib\lib\zlibstatic.lib user32.lib ole32.lib comdlg32.lib"
+call :run LassoTests || exit /b 1
 call :run HistoryTests %model% HistoryManager.obj AudioTrackUtils.obj || exit /b 1
 call :run AudioTests %model% %io% Sound.obj AudioTrackRender.obj AudioTrackExport.obj stb_vorbis.obj || exit /b 1
 call :run LocalizationTests %io% || exit /b 1
