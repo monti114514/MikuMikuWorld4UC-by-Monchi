@@ -31,7 +31,9 @@
 namespace MikuMikuWorld
 {
 	static MultiInputBinding* timelineModeBindings[] = {
-		&config.input.timelineSelect,   &config.input.timelineTap,
+		&config.input.timelineSelect,   &config.input.timelineSelectObject,
+		&config.input.timelinePickLayer, &config.input.timelineEraser,
+		&config.input.timelineTap,
 		&config.input.timelineHold,     &config.input.timelineHoldMid,
 		&config.input.timelineFlick,    &config.input.timelineCritical,
 		&config.input.timelineFriction, &config.input.timelineGuide,
@@ -73,6 +75,9 @@ namespace MikuMikuWorld
 	{
 		switch (mode)
 		{
+		case TimelineMode::SelectObject:
+		case TimelineMode::PickLayer:
+		case TimelineMode::Eraser:
 		case TimelineMode::InsertTap:
 		case TimelineMode::InsertLong:
 		case TimelineMode::InsertLongMid:
@@ -260,6 +265,7 @@ namespace MikuMikuWorld
 			context.timelineEditTarget = TimelineEditTarget::Notes;
 			context.selectedAudioClip = static_cast<id_t>(-1);
 		}
+		context.selection.acrossLayers = mode == TimelineMode::SelectObject;
 		tools.activate(mode);
 		timeline.changeMode(mode, tools.current());
 	}
@@ -442,7 +448,7 @@ namespace MikuMikuWorld
 				// Keep the old window ID so saved layouts retain their placement dock.
 				const auto title = IO::formatString("%s %s###quick_settings", ICON_FA_SLIDERS_H, getString("tool_properties"));
 				if (style.begin(title.c_str(), &config.showToolProperties))
-					tools.drawProperties();
+					tools.drawProperties(context);
 				ImGui::End();
 			}
 			if (config.showPinnedSettings)

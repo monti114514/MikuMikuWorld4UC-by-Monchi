@@ -137,7 +137,9 @@ namespace MikuMikuWorld
 
 			float radius = isLarge ? 3.5f : 2.0f;
 			ImU32 pColor = isUltraExtreme ? IM_COL32(255, 120, 120, 80) : ghostPointColor;
+			if (context.selectedHiSpeedChanges.count(current.ID)) pColor = IM_COL32(255, 200, 100, 255);
 			drawList->AddCircleFilled(ImVec2(x1, y1), radius, pColor);
+			hits.push_back({ChartObject::speed(current.ID), {{x1-8, y1-8}, {x1+8, y1+8}}});
 		}
 	}
 
@@ -146,12 +148,8 @@ namespace MikuMikuWorld
 	ImU32 hoverColor = IM_COL32(255, 150, 150, 255);
 	ImU32 selectedColor = IM_COL32(255, 200, 100, 255);
 
-	static id_t draggingNodeID = -1;
-	static bool nodeWasDragged = false;
-	static Score prevScoreForDrag;
-	static float dragAccumulatedSpeed = 0.0f;
-
-	const bool hiSpeedEditable = context.isNotesEditing();
+	const bool hiSpeedEditable = context.isNotesEditing() && currentMode != TimelineMode::Eraser &&
+	                            currentMode != TimelineMode::PickLayer && !playing && !context.pasteData.pasting;
 	if (!hiSpeedEditable)
 	{
 		draggingNodeID = -1;
@@ -193,7 +191,9 @@ namespace MikuMikuWorld
 				drawList->AddLine(ImVec2(x1, y1), ImVec2(x1, position.y), lineColor, 2.0f);
 			}
 
-			bool isSelected = context.selectedHiSpeedChanges.find(current.ID) != context.selectedHiSpeedChanges.end();
+			const auto object = ChartObject::speed(current.ID);
+			hits.push_back({object, {{x1-8, y1-8}, {x1+8, y1+8}}});
+			bool isSelected = context.isSelected(object);
 			bool isHovered = false;
 			bool isDraggingThis = (draggingNodeID == current.ID);
 
@@ -202,9 +202,7 @@ namespace MikuMikuWorld
 				isAnyNodeHovered = true;
 			}
 
-			if (hiSpeedEditable && (isHovered || isDraggingThis)) {
-				isHoveringNote = true;
-			}
+			if (isDraggingThis) isHoveringNote = true;
 
 			ImU32 extremeNormalColor = IM_COL32(255, 140, 140, 255);
 			ImU32 extremeHoverColor  = IM_COL32(255, 180, 180, 255);
@@ -222,38 +220,11 @@ namespace MikuMikuWorld
 			}
 			drawList->AddCircleFilled(ImVec2(x1, y1), radius, circleColor);
 
-			if (hiSpeedEditable && isHovered && draggingNodeID == -1) {
+			if (hiSpeedEditable && isHovered && mouseInTimeline && draggingNodeID == -1 &&
+			    context.accepts(object, currentMode) && !UI::isAnyPopupOpen()) {
 				hoveredTooltips.push_back(current);
-
-				if (ImGui::IsMouseClicked(0)) {
-					if (ImGui::GetIO().KeyCtrl) {
-						if (isSelected) {
-							context.selectedHiSpeedChanges.erase(current.ID);
-						} else {
-							context.selectedHiSpeedChanges.insert(current.ID);
-						}
-					} else {
-						if (!isSelected) {
-							context.selectedNotes.clear();
-							context.selectedHiSpeedChanges.clear();
-							context.selectedMetaEvents.clear();
-							context.selectedHiSpeedChanges.insert(current.ID);
-						}
-					}
-
-					draggingNodeID = current.ID;
-					nodeWasDragged = false;
-					prevScoreForDrag = context.score;
-					dragAccumulatedSpeed = current.speed;
-				}
-
 				if (ImGui::IsMouseClicked(1)) {
-					if (!isSelected) {
-						context.selectedNotes.clear();
-						context.selectedMetaEvents.clear();
-						context.selectedHiSpeedChanges.clear();
-						context.selectedHiSpeedChanges.insert(current.ID);
-					}
+					if (!isSelected) context.applySelection(object, SelectionMode::Replace);
 					eventEdit.editId = current.ID;
 					eventEdit.editHiSpeed = current.speed;
 					eventEdit.editHiSpeedEase = current.ease;
@@ -369,7 +340,11 @@ namespace MikuMikuWorld
 	}
 
 	if (hiSpeedEditable && !isAnyNodeHovered && mouseInTimeline && mousePos.x >= laneStartX && mousePos.x <= laneEndX) {
-		if (ImGui::IsMouseDoubleClicked(0)) {
+		const auto& io = ImGui::GetIO();
+		const bool allowInsert = !isSelectionTool(currentMode) ||
+		    (context.selection.targets.test(static_cast<size_t>(TargetKind::HiSpeed)) &&
+		     context.selection.effectiveMode(io.KeyCtrl, io.KeyAlt) == SelectionMode::Replace && !io.KeyShift);
+		if (ImGui::IsMouseDoubleClicked(0) && !UI::isAnyPopupOpen() && allowInsert) {
 			float normalizedX = std::clamp((mousePos.x - drawableStartX) / drawableWidth, 0.0f, 1.0f);
 			float newSpeed = activeMin + (normalizedX * (activeMax - activeMin));
 			newSpeed = std::round(newSpeed * 4.0f) / 4.0f;

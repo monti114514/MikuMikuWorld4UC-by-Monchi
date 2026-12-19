@@ -59,6 +59,137 @@ namespace MikuMikuWorld
 			ImGui::MarkIniSettingsDirty();
 		}
 
+		void symbol(const char* glyph, ImVec2 center)
+		{
+			Typography::Scope font(Typography::Role::ToolIcon);
+			const auto start = center - ImGui::CalcTextSize(glyph)*0.5f;
+			ImGui::GetWindowDrawList()->AddText({std::floor(start.x), std::floor(start.y)},
+			                                    ImGui::GetColorU32(ImGuiCol_Text), glyph);
+		}
+
+		void paletteIcon(TimelineMode mode, const EditArgs& edit, ImVec2 center, float side)
+		{
+			switch (mode)
+			{
+			case TimelineMode::SelectObject: symbol(ICON_FA_OBJECT_GROUP, center); break;
+			case TimelineMode::PickLayer: symbol(ICON_FA_LAYER_GROUP, center); break;
+			case TimelineMode::Eraser: symbol(ICON_FA_ERASER, center); break;
+			default: Inspector::toolIcon(Inspector::toolTexture(mode, edit), center, side); break;
+			}
+		}
+
+		bool choiceButton(const char* key, bool active, float width)
+		{
+			const auto bg = ImGui::GetStyleColorVec4(ImGuiCol_FrameBg);
+			const auto accent = Layout::accent();
+			ImGui::PushStyleColor(ImGuiCol_Button, active ? ImLerp(bg, accent, 0.24f) : bg);
+			ImGui::PushStyleColor(ImGuiCol_ButtonHovered, active ? ImLerp(bg, accent, 0.36f) : Layout::hover());
+			ImGui::PushID(key);
+			const bool clicked = ImGui::Button("##choice", {width, 27*Layout::unit()});
+			ImGui::PopID();
+			ImGui::PopStyleColor(2);
+			if (active)
+				ImGui::GetWindowDrawList()->AddRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
+				    ImGui::GetColorU32(ImLerp(accent, Layout::ink(), 0.18f)), ImGui::GetStyle().FrameRounding, 0, 1.3f*Layout::unit());
+			return clicked;
+		}
+
+		void selectionModes(SelectionOptions& options, float available)
+		{
+			const float s = Layout::unit();
+			const float gap = 3*s;
+			constexpr const char* keys[] = {"selection_new", "selection_add", "selection_remove", "selection_toggle"};
+			constexpr const char* marks[] = {"", ICON_FA_PLUS, ICON_FA_MINUS, ICON_FA_EXCHANGE_ALT};
+			const float width = std::max(1.f, std::floor((available - gap*3)/4));
+			for (int i = 0; i < 4; ++i)
+			{
+				if (i) ImGui::SameLine(0, gap);
+				const auto mode = static_cast<SelectionMode>(i);
+				if (choiceButton(keys[i], options.mode == mode, width)) options.mode = mode;
+				const auto center = (ImGui::GetItemRectMin()+ImGui::GetItemRectMax())*0.5f;
+				const auto color = ImGui::GetColorU32(ImGuiCol_Text);
+				const ImVec2 a = center - ImVec2{i ? 14*s : 7*s, 6*s};
+				ImGui::GetWindowDrawList()->AddRect(a, a+ImVec2{13*s, 12*s}, color, 2*s, 0, 1.4f*s);
+				if (i)
+				{
+					ImGui::GetWindowDrawList()->AddText(center+ImVec2{2*s,-ImGui::GetFontSize()/2}, color, marks[i]);
+				}
+				UI::tooltip(getString(keys[i]));
+			}
+			bool rect = options.shape == SelectionShape::Rectangle;
+			const auto rectangle = std::string(ICON_FA_VECTOR_SQUARE "  ") + getString("selection_rectangle");
+			const auto lasso = std::string(ICON_FA_DRAW_POLYGON "  ") + getString("selection_lasso");
+			if (UI::segmentedChoice(rectangle.c_str(), lasso.c_str(), rect, available))
+				options.shape = rect ? SelectionShape::Rectangle : SelectionShape::Lasso;
+		}
+
+		void targetPicker(TargetMask& mask, bool erase, float available)
+		{
+			constexpr TimelineMode icons[] = {
+				TimelineMode::InsertTap, TimelineMode::InsertFlick, TimelineMode::MakeFriction,
+				TimelineMode::InsertLong, TimelineMode::InsertLongMid, TimelineMode::InsertGuide,
+				TimelineMode::InsertDamage, TimelineMode::InsertHiSpeed, TimelineMode::InsertBPM,
+				TimelineMode::InsertTimeSign, TimelineMode::InsertSkill, TimelineMode::InsertFever,
+				TimelineMode::TimelineModeMax
+			};
+			static_assert(std::size(icons) == std::size(targetKeys));
+			const float s = Layout::unit();
+			const float gap = 3*s;
+			const float actions = ImGui::CalcTextSize(getString("prefs_all")).x + ImGui::CalcTextSize(getString("none")).x + 30*s;
+			const auto label = getString(erase ? "eraser_targets" : "selection_targets");
+			ImGui::AlignTextToFramePadding();
+			ImGui::TextUnformatted(label);
+			if (ImGui::CalcTextSize(label).x + actions < available)
+				ImGui::SameLine(ImGui::GetCursorPosX() + available - actions);
+			if (ImGui::Button(getString("prefs_all"))) mask.set();
+			ImGui::SameLine(0, gap);
+			if (ImGui::Button(getString("none"))) mask.reset();
+
+			const int cols = std::clamp(int((available + gap)/(26*s+gap)), 1, 7);
+			const float cell = std::max(1.f, std::floor((available + gap)/cols - gap));
+			int col = 0;
+			for (size_t i = 0; i < std::size(targetKeys); ++i)
+			{
+				if (i == static_cast<size_t>(TargetKind::HiSpeed)) col = 0;
+				if (col) ImGui::SameLine(0, gap);
+				col = (col+1) % cols;
+				if (choiceButton(targetKeys[i], mask[i], cell)) mask.flip(i);
+				if (ImGui::IsItemClicked(ImGuiMouseButton_Right)) mask.reset().set(i);
+				const auto center = (ImGui::GetItemRectMin()+ImGui::GetItemRectMax())*0.5f;
+				if (!mask[i]) ImGui::PushStyleVar(ImGuiStyleVar_Alpha, 0.5f);
+				if (icons[i] == TimelineMode::TimelineModeMax) symbol(ICON_FA_BOOKMARK, center);
+				else paletteIcon(icons[i], EditArgs{}, center, std::min(cell, 24*s));
+				if (!mask[i]) ImGui::PopStyleVar();
+				if (ImGui::IsItemHovered())
+				{
+					std::string hint = getString(targetKeys[i]);
+					hint += "   ";
+					hint += getString("target_solo_hint");
+					UI::tooltip(hint.c_str());
+				}
+			}
+		}
+
+		void pointerProperties(ScoreContext& context, TimelineMode mode)
+		{
+			auto& options = context.selection;
+			const float s = Layout::unit();
+			const float width = std::min(315*s, ImGui::GetContentRegionAvail().x);
+			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {4*s, 4*s});
+			if (isSelectionTool(mode))
+			{
+				selectionModes(options, width);
+				targetPicker(options.targets, false, width);
+			}
+			else if (mode == TimelineMode::Eraser) targetPicker(options.eraser, true, width);
+			else if (context.selectedLayer >= 0 && context.selectedLayer < context.score.layers.size())
+			{
+				Inspector::caption(getString("layer"));
+				ImGui::TextWrapped("%s", context.score.layers[context.selectedLayer].name.c_str());
+			}
+			ImGui::PopStyleVar();
+		}
+
 		void lengthPicker(int& beats)
 		{
 			Inspector::Field field("tool_length", 108);
@@ -94,10 +225,7 @@ namespace MikuMikuWorld
 
 	void ToolPalette::activate(TimelineMode mode)
 	{
-		// The pointer edits existing notes. Leave the last drawing tool's
-		// defaults available independently of the selection inspector.
-		if (mode != TimelineMode::Select)
-			propertyMode = mode;
+		propertyMode = mode;
 	}
 
 	TimelineMode ToolPalette::draw(TimelineMode active, MultiInputBinding* const* shortcuts)
@@ -167,7 +295,7 @@ namespace MikuMikuWorld
 					if (on)
 						ImGui::GetWindowDrawList()->AddRect(a, b, ImGui::GetColorU32(ImLerp(accent, Layout::ink(), 0.20f)),
 						                                     5*s, 0, 1.5f*s);
-					toolIcon(toolTexture(mode, defaults[i]), (a+b)*0.5f, std::min(cell, 26*s));
+					paletteIcon(mode, defaults[i], (a+b)*0.5f, std::min(cell, 26*s));
 					if (ImGui::IsItemHovered())
 					{
 						std::string hint = getString(timelineModes[i]);
@@ -185,7 +313,7 @@ namespace MikuMikuWorld
 		return requested;
 	}
 
-	void ToolPalette::drawProperties()
+	void ToolPalette::drawProperties(ScoreContext& context)
 	{
 		using namespace Inspector;
 		auto& edit = current();
@@ -194,7 +322,7 @@ namespace MikuMikuWorld
 		ImGui::PushID(index);
 		const auto start = ImGui::GetCursorScreenPos();
 		ImGui::Dummy({26*s, 30*s});
-		toolIcon(toolTexture(propertyMode, edit), start + ImVec2{13*s, 15*s}, 26*s);
+		paletteIcon(propertyMode, edit, start + ImVec2{13*s, 15*s}, 26*s);
 		ImGui::SameLine(0, 6*s);
 		{
 			Typography::Scope font(Typography::Role::Section);
@@ -202,7 +330,8 @@ namespace MikuMikuWorld
 			ImGui::TextWrapped("%s", getString(timelineModes[index]));
 		}
 
-		if (propertyMode >= TimelineMode::InsertTap && propertyMode <= TimelineMode::MakeDummy)
+		if (isPointerTool(propertyMode)) pointerProperties(context, propertyMode);
+		else if (propertyMode >= TimelineMode::InsertTap && propertyMode <= TimelineMode::MakeDummy)
 		{
 			Field width("note_width", 96, 96);
 			UI::integerStepper("##width", edit.noteWidth, MIN_NOTE_WIDTH, MAX_NOTE_WIDTH, width.width);

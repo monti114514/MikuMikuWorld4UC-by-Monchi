@@ -42,7 +42,7 @@ namespace MikuMikuWorld
 	class ToolPalette
 	{
 		EditArgs defaults[static_cast<int>(TimelineMode::TimelineModeMax)]{};
-		TimelineMode propertyMode{ TimelineMode::InsertTap };
+		TimelineMode propertyMode{ TimelineMode::Select };
 
 	  public:
 		static constexpr const char* windowId = "###tool_palette";
@@ -50,7 +50,7 @@ namespace MikuMikuWorld
 		EditArgs& current() { return defaults[static_cast<int>(propertyMode)]; }
 		void activate(TimelineMode mode);
 		TimelineMode draw(TimelineMode active, MultiInputBinding* const* shortcuts);
-		void drawProperties();
+		void drawProperties(ScoreContext& context);
 	};
 
 	class PresetsWindow

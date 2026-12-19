@@ -433,6 +433,26 @@ playback_speed, 再生速度
 audio_lock, 音源ロック
 level_data, レベルデータ
 tool_properties, ツールプロパティ
+select_object, オブジェクト選択
+pick_layer, レイヤー選択
+eraser, 消しゴム
+timeline_select_object, タイムライン「オブジェクト選択」
+timeline_pick_layer, タイムライン「レイヤー選択」
+timeline_eraser, タイムライン「消しゴム」
+selection_new, 新規選択
+selection_add, 追加選択 (Ctrl)
+selection_remove, 選択から除外 (Alt)
+selection_toggle, 選択を切り替え (Ctrl+Alt)
+selection_rectangle, 矩形
+selection_lasso, なげなわ
+selection_targets, 選択対象
+eraser_targets, 削除対象
+target_solo_hint, 右クリックで単独指定
+select_matching, 同じ条件で選択
+match_type, 種類
+match_width, 幅
+match_layer, レイヤー
+match_guide, ガイド色
 tool_columns, ツールの列数を切り替え
 tool_length, 長さ (拍)
 reset_workspace, パネルを標準配置に戻す

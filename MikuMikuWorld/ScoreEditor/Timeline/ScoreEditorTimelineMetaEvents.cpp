@@ -317,7 +317,6 @@ namespace MikuMikuWorld
 	void ScoreEditorTimeline::drawLeftMetaEventClusters(ScoreContext& context)
 	{
 		context.assignMissingMetaEventRuntimeIds();
-		metaEventRects.clear();
 		const float dpiScale = ImGui::GetMainViewport()->DpiScale;
 		const float timelineStartX = getTimelineStartX(context);
 		const float clusterRight = timelineStartX - (6.0f * dpiScale);
@@ -516,34 +515,13 @@ namespace MikuMikuWorld
 				    item.id.c_str(), timelineStartX, { x, item.y }, widths[i], item.color,
 				    item.text.c_str(), enabled, context.isMetaEventSelected(item.selectionKey),
 				    &itemRect);
-				metaEventRects[item.selectionKey] = itemRect;
-				if (ImGui::IsItemHovered())
-					isHoveringNote = true;
-				if (enabled && ImGui::IsItemActivated())
-				{
-					if (ImGui::GetIO().KeyAlt)
-						context.selectedMetaEvents.erase(item.selectionKey);
-					else if (ImGui::GetIO().KeyCtrl)
-						context.toggleMetaEventSelection(item.selectionKey);
-					else
-						context.selectMetaEvent(item.selectionKey, false);
-
-					if (context.isMetaEventSelected(item.selectionKey))
-					{
-						isHoldingMetaEvent = true;
-						holdingMetaEvent = item.selectionKey;
-						metaEventDragSelection = context.selectedMetaEvents;
-						metaEventDragStartScore = context.score;
-						metaEventDragStartTick = item.tick;
-						metaEventDragStartMeasure =
-						    accumulateMeasures(std::max(0, item.tick), TICKS_PER_BEAT,
-						                       context.score.timeSignatures);
-					}
-				}
-				if (enabled && ImGui::IsItemClicked(ImGuiMouseButton_Right))
+				const auto object = ChartObject::event(item.selectionKey);
+				hits.push_back({object, itemRect});
+				if (enabled && currentMode != TimelineMode::Eraser && context.accepts(object, currentMode) &&
+				    ImGui::IsItemClicked(ImGuiMouseButton_Right))
 				{
 					if (!context.isMetaEventSelected(item.selectionKey))
-						context.selectMetaEvent(item.selectionKey, false);
+						context.applySelection(object, SelectionMode::Replace);
 					suppressTimelineContextMenu = true;
 					openMetaEventEditor(context, item.selectionKey);
 				}
@@ -645,34 +623,13 @@ namespace MikuMikuWorld
 		TimelineEventControls::eventControl(getTimelineEndX(context), pos, feverColor,
 		                                    txt.c_str(), enabled,
 		                                    context.isMetaEventSelected(event), &itemRect);
-		metaEventRects[event] = itemRect;
-		if (ImGui::IsItemHovered())
-			isHoveringNote = true;
-		if (enabled && ImGui::IsItemActivated())
-		{
-			if (ImGui::GetIO().KeyAlt)
-				context.selectedMetaEvents.erase(event);
-			else if (ImGui::GetIO().KeyCtrl)
-				context.toggleMetaEventSelection(event);
-			else
-				context.selectMetaEvent(event, false);
-
-			if (context.isMetaEventSelected(event))
-			{
-				isHoldingMetaEvent = true;
-				holdingMetaEvent = event;
-				metaEventDragSelection = context.selectedMetaEvents;
-				metaEventDragStartScore = context.score;
-				metaEventDragStartTick = tick;
-				metaEventDragStartMeasure =
-				    accumulateMeasures(std::max(0, tick), TICKS_PER_BEAT,
-				                       context.score.timeSignatures);
-			}
-		}
-		if (enabled && ImGui::IsItemClicked(ImGuiMouseButton_Right))
+		const auto object = ChartObject::event(event);
+		hits.push_back({object, itemRect});
+		if (enabled && currentMode != TimelineMode::Eraser && context.accepts(object, currentMode) &&
+		    ImGui::IsItemClicked(ImGuiMouseButton_Right))
 		{
 			if (!context.isMetaEventSelected(event))
-				context.selectMetaEvent(event, false);
+				context.applySelection(object, SelectionMode::Replace);
 			suppressTimelineContextMenu = true;
 			return true;
 		}
@@ -681,13 +638,16 @@ namespace MikuMikuWorld
 
 	bool ScoreEditorTimeline::hiSpeedControl(const ScoreContext& context, const HiSpeedChange& hiSpeed)
 	{
-		return hiSpeedControl(context, hiSpeed.tick, hiSpeed.speed, hiSpeed.layer, hiSpeed.skips,
-		                      hiSpeed.ease, hiSpeed.hideNotes,
-		                      context.selectedHiSpeedChanges.find(hiSpeed.ID) !=
-		                          context.selectedHiSpeedChanges.end());
+		ImRect rect;
+		const bool open = hiSpeedControl(context, hiSpeed.tick, hiSpeed.speed, hiSpeed.layer, hiSpeed.skips,
+		                                 hiSpeed.ease, hiSpeed.hideNotes,
+		                                 context.selectedHiSpeedChanges.count(hiSpeed.ID) != 0, &rect);
+		const auto object = ChartObject::speed(hiSpeed.ID);
+		hits.push_back({object, rect});
+		return open && currentMode != TimelineMode::Eraser && context.accepts(object, currentMode);
 	}
 
-	bool ScoreEditorTimeline::hiSpeedControl(const ScoreContext& context, int tick, float speed, int layer, float skip, HiSpeedEaseType ease, bool hideNotes, bool selected)
+	bool ScoreEditorTimeline::hiSpeedControl(const ScoreContext& context, int tick, float speed, int layer, float skip, HiSpeedEaseType ease, bool hideNotes, bool selected, ImRect* hitRect)
 	{
 		bool showLayerName = !(layer == -1 || context.selectedLayer == layer);
 		bool enabled = layer == -1 || context.selectedLayer == layer || context.showAllLayers;
@@ -717,7 +677,7 @@ namespace MikuMikuWorld
 		    selected ? ImGui::ColorConvertFloat4ToU32(generateHighlightColor(
 		                   generateHighlightColor(ImGui::ColorConvertU32ToFloat4(color))))
 		             : color,
-		    txt.c_str(), enabled);
+		    txt.c_str(), enabled, selected, hitRect);
 		if (enabled && ImGui::IsItemClicked(ImGuiMouseButton_Right))
 		{
 			suppressTimelineContextMenu = true;

@@ -6,6 +6,9 @@ namespace MikuMikuWorld
 	enum class TimelineMode : uint8_t
 	{
 		Select,
+		SelectObject,
+		PickLayer,
+		Eraser,
 		InsertTap,
 		InsertLong,
 		InsertLongMid,
@@ -23,10 +26,22 @@ namespace MikuMikuWorld
 		TimelineModeMax
 	};
 
-	constexpr const char* timelineModes[]{ "select",  "tap",      "hold",  "hold_step",
+	constexpr bool isSelectionTool(TimelineMode mode)
+	{
+		return mode == TimelineMode::Select || mode == TimelineMode::SelectObject;
+	}
+
+	constexpr bool isPointerTool(TimelineMode mode)
+	{
+		return isSelectionTool(mode) || mode == TimelineMode::PickLayer || mode == TimelineMode::Eraser;
+	}
+
+	constexpr const char* timelineModes[]{ "select", "select_object", "pick_layer", "eraser",
+		                                   "tap",      "hold",  "hold_step",
 		                                   "flick",   "critical", "trace", "guide",
 		                                   "damage",  "dummy",  "bpm",   "time_signature",
 		                                   "hi_speed", "skill", "fever" };
+	static_assert(sizeof(timelineModes) / sizeof(*timelineModes) == static_cast<int>(TimelineMode::TimelineModeMax));
 
 	constexpr int divisions[]{ 4, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 1920 };
 

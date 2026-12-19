@@ -52,6 +52,9 @@ namespace MikuMikuWorld
 		MultiInputBinding timelineSelect = { "timeline_select",
 			                                 { ImGuiKey_1 },
 			                                 { ImGuiKey_Keypad1 } };
+		MultiInputBinding timelineSelectObject = { "timeline_select_object", {} };
+		MultiInputBinding timelinePickLayer = { "timeline_pick_layer", {} };
+		MultiInputBinding timelineEraser = { "timeline_eraser", {} };
 		MultiInputBinding timelineTap = { "timeline_tap", { ImGuiKey_2 }, { ImGuiKey_Keypad2 } };
 		MultiInputBinding timelineHold = { "timeline_hold", { ImGuiKey_3 }, { ImGuiKey_Keypad3 } };
 		MultiInputBinding timelineHoldMid = { "timeline_hold_step",
@@ -240,6 +243,9 @@ namespace MikuMikuWorld
 			&input.zoomIn,
 
 			&input.timelineSelect,
+			&input.timelineSelectObject,
+			&input.timelinePickLayer,
+			&input.timelineEraser,
 			&input.timelineTap,
 			&input.timelineHold,
 			&input.timelineHoldMid,

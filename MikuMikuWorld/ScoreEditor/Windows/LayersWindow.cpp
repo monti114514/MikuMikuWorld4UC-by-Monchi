@@ -172,7 +172,15 @@ namespace MikuMikuWorld
 						context.selectedAudioClip = static_cast<id_t>(-1);
 					}
 
-					if (isSelected) ImGui::PopStyleColor(2);
+					if (isSelected)
+					{
+						ImGui::PopStyleColor(2);
+						if (context.revealSelectedLayer)
+						{
+							ImGui::SetScrollHereY(0.5f);
+							context.revealSelectedLayer = false;
+						}
+					}
 
 					if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
 					{

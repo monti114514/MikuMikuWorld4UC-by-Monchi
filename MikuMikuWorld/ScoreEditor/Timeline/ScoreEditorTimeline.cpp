@@ -209,6 +209,7 @@ namespace MikuMikuWorld
 
 		if (ImGui::BeginPopupContextWindow(IMGUI_TITLE(ICON_FA_MUSIC, "notes_timeline")))
 		{
+			matchMenu(context);
 			ChartCommands::erase.menu(context);
 			ImGui::Separator();
 			ChartCommands::cut.menu(context);
@@ -408,11 +409,6 @@ namespace MikuMikuWorld
 			                   bgPos + ImVec2{ bgWidth, bgHeight });
 		}
 
-		// Remember whether the last mouse click was in the timeline or not
-		static bool clickedOnTimeline = false;
-		if (ImGui::IsMouseClicked(0))
-			clickedOnTimeline = mouseInTimeline;
-
 		const bool pasting = context.pasteData.pasting;
 		const ImGuiIO& io = ImGui::GetIO();
 		// Get mouse position relative to timeline
@@ -420,130 +416,20 @@ namespace MikuMikuWorld
 		mousePos.y -= offset;
 		if (mouseInTimeline && !UI::isAnyPopupOpen())
 		{
-			if (io.KeyCtrl)
+			if (io.KeyCtrl && selectionPath.empty() && !erasing)
 			{
 				setZoom(zoom + (io.MouseWheel * 0.1f));
 			}
-			else
+			else if (!io.KeyCtrl)
 			{
 				float scrollAmount = io.MouseWheel * scrollUnit;
 				offset += scrollAmount *
 				          (io.KeyShift ? config.scrollSpeedShift : config.scrollSpeedNormal);
 			}
-
-			if (context.isNotesEditing() && !isHoveringNote && !isHoldingNote &&
-			    !isHoldingMetaEvent && !insertingHold && !pasting &&
-			    currentMode == TimelineMode::Select)
-			{
-				// Clicked inside timeline, the current mouse position is the first drag point
-				if (ImGui::IsMouseClicked(0))
-				{
-					dragStart = mousePos;
-					if (!io.KeyCtrl && !io.KeyAlt &&
-					    !ImGui::IsPopupOpen(IMGUI_TITLE(ICON_FA_MUSIC, "notes_timeline")))
-					{
-						context.selectedNotes.clear();
-						context.selectedHiSpeedChanges.clear();
-						context.selectedMetaEvents.clear();
-					}
-				}
-
-				// Clicked and dragging inside the timeline
-				if (clickedOnTimeline && ImGui::IsMouseDown(0) &&
-				    ImGui::IsMouseDragPastThreshold(0, 10.0f))
-					dragging = true;
-			}
 		}
 
 		offset = std::max(offset, minOffset);
 		updateScrollingPosition();
-
-		// Selection rectangle
-		// Draw selection rectangle after notes are rendered
-		if (dragging && ImGui::IsMouseReleased(0) && !pasting && context.isNotesEditing())
-		{
-			// Calculate drag selection
-			float left = std::min(dragStart.x, mousePos.x);
-			float right = std::max(dragStart.x, mousePos.x);
-			float top = std::min(dragStart.y, mousePos.y);
-			float bottom = std::max(dragStart.y, mousePos.y);
-
-			if (!io.KeyAlt && !io.KeyCtrl)
-			{
-				context.selectedNotes.clear();
-				context.selectedHiSpeedChanges.clear();
-				context.selectedMetaEvents.clear();
-			}
-
-			float yThreshold = (notesHeight * 0.5f) + 2.0f;
-			for (const auto& [id, note] : context.score.notes)
-			{
-				const bool layerHidden = context.score.layers.at(note.layer).hidden;
-				if ((layerHidden || note.layer != context.selectedLayer) && !context.showAllLayers)
-					continue;
-				float x1 = laneToPosition(note.lane);
-				float x2 = laneToPosition(note.lane + note.width);
-				float y = -tickToPosition(note.tick);
-
-				if (right > x1 && left < x2 &&
-				    isWithinRange(y, top - yThreshold, bottom + yThreshold))
-				{
-					if (io.KeyAlt)
-						context.selectedNotes.erase(id);
-					else
-						context.selectedNotes.insert(id);
-				}
-			}
-			for (const auto& [id, hsc] : context.score.hiSpeedChanges)
-			{
-				float dpiScale = ImGui::GetMainViewport()->DpiScale;
-
-				float lx, rx;
-				if (config.drawHiSpeedAutomation) {
-
-					const ImRect hiSpeedRect = getHiSpeedDisplayRect(context);
-					lx = hiSpeedRect.Min.x - position.x;
-					rx = hiSpeedRect.Max.x - position.x;
-				} else {
-
-					const ImRect hiSpeedRect = getHiSpeedDisplayRect(context);
-					lx = hiSpeedRect.Min.x - position.x + 60.0f * dpiScale;
-					rx = lx + 80.0f * dpiScale;
-				}
-
-				float y = -tickToPosition(hsc.tick);
-
-				if (right > lx && left < rx &&
-				    (hsc.layer == context.selectedLayer || context.showAllLayers) &&
-				    isWithinRange(y, top - yThreshold / 2, bottom + yThreshold / 2))
-				{
-					if (io.KeyAlt)
-						context.selectedHiSpeedChanges.erase(id);
-					else
-						context.selectedHiSpeedChanges.insert(id);
-				}
-			}
-			ImRect selectionRect({ position.x + left, position.y + top + visualOffset },
-			                     { position.x + right, position.y + bottom + visualOffset });
-			for (const auto& [event, rect] : metaEventRects)
-			{
-				if (rect.Max.x < selectionRect.Min.x || rect.Min.x > selectionRect.Max.x ||
-				    rect.Max.y < selectionRect.Min.y || rect.Min.y > selectionRect.Max.y)
-				{
-					continue;
-				}
-				if (io.KeyAlt)
-					context.selectedMetaEvents.erase(event);
-				else
-					context.selectedMetaEvents.insert(event);
-			}
-
-			dragging = false;
-		}
-		else if (dragging && ImGui::IsMouseReleased(0) && context.isAudioEditing())
-		{
-			dragging = false;
-		}
 
 		const float x1 = getTimelineStartX();
 		const float x2 = getTimelineEndX();
@@ -690,7 +576,8 @@ namespace MikuMikuWorld
 
 		hoverTick = snapTickFromPos(-mousePos.y);
 		hoverLane = positionToLane(mousePos.x);
-		hoveringNote = -1;
+		hits.clear();
+		highlights.clear();
 		isHoveringNote = false;
 		updateAudioTrackEditing(context);
 
@@ -732,7 +619,6 @@ namespace MikuMikuWorld
 		}
 
 		drawLeftMetaEventClusters(context);
-		updateMetaEventDrag(context);
 
 		if (feverControl(context, context.score.fever))
 		{
@@ -743,14 +629,14 @@ namespace MikuMikuWorld
 			ImGui::OpenPopup("edit_event");
 		}
 
-		contextMenu(context);
 		eventEditor(context);
 		updateNotes(context, edit, renderer);
+		contextMenu(context);
 
 		// Update cursor tick after determining whether a note is hovered
 		// The cursor tick should not change if a note is hovered
 		if (ImGui::IsMouseClicked(0) && !isHoveringNote && mouseInTimeline && !playing &&
-		    !pasting && !UI::isAnyPopupOpen() && currentMode == TimelineMode::Select &&
+		    !pasting && !UI::isAnyPopupOpen() && isSelectionTool(currentMode) && context.isNotesEditing() &&
 		    ImGui::IsWindowFocused())
 		{
 			context.currentTick = hoverTick;
@@ -777,30 +663,7 @@ namespace MikuMikuWorld
 			}
 		}
 
-		if (dragging && !pasting && context.isNotesEditing())
-		{
-			float startX = std::min(position.x + dragStart.x, position.x + mousePos.x);
-			float endX = std::max(position.x + dragStart.x, position.x + mousePos.x);
-			float startY =
-			    std::min(position.y + dragStart.y, position.y + mousePos.y) + visualOffset;
-			float endY = std::max(position.y + dragStart.y, position.y + mousePos.y) + visualOffset;
-			ImVec2 start{ startX, startY };
-			ImVec2 end{ endX, endY };
-
-			drawList->AddRectFilled(start, end, selectionColor1);
-			drawList->AddRect(start, end, 0xbbcccccc, 0.2f, ImDrawFlags_RoundCornersAll, 1.0f);
-
-			ImVec2 iconPos = ImVec2(position + dragStart);
-			iconPos.y += visualOffset;
-			if (io.KeyCtrl)
-			{
-				drawList->AddText(iconPos, 0xdddddddd, ICON_FA_PLUS_CIRCLE);
-			}
-			else if (io.KeyAlt)
-			{
-				drawList->AddText(iconPos, 0xdddddddd, ICON_FA_MINUS_CIRCLE);
-			}
-		}
+		drawPointerOverlay(context);
 
 		drawList->PopClipRect();
 

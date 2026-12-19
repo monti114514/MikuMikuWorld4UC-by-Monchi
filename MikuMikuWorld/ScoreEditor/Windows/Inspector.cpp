@@ -187,7 +187,8 @@ namespace MikuMikuWorld::Inspector
 		if (index < 0) return;
 		const auto& tex = ResourceManager::textures[index];
 		const ImVec2 half{side/2, side/2};
-		if (tex.getID()) ImGui::GetWindowDrawList()->AddImage((ImTextureID)(intptr_t)tex.getID(), center-half, center+half);
+		if (tex.getID()) ImGui::GetWindowDrawList()->AddImage((ImTextureID)(intptr_t)tex.getID(),
+		    center-half, center+half, {0,0}, {1,1}, ImGui::GetColorU32(ImVec4{1,1,1,1}));
 	}
 
 	static void curveIcon(int value, ImVec2 center, float side)

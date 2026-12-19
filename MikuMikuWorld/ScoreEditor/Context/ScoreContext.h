@@ -8,6 +8,7 @@
 #include "../../Score.h"
 #include "../../ScoreStats.h"
 #include "TimelineMode.h"
+#include "Selection.h"
 #include "PreviewData.h"
 #include <cstdint>
 #include <set>
@@ -98,37 +99,12 @@ namespace MikuMikuWorld
 		int maxLaneOffset{};
 	};
 
-	enum class MetaEventKind : uint8_t
-	{
-		Waypoint,
-		Bpm,
-		TimeSignature,
-		Skill,
-		FeverStart,
-		FeverEnd
-	};
-
-	struct SelectedMetaEvent
-	{
-		MetaEventKind kind = MetaEventKind::Waypoint;
-		id_t key = static_cast<id_t>(-1);
-
-		bool operator<(const SelectedMetaEvent& other) const
-		{
-			if (kind != other.kind)
-				return static_cast<uint8_t>(kind) < static_cast<uint8_t>(other.kind);
-			return key < other.key;
-		}
-
-		bool operator==(const SelectedMetaEvent& other) const
-		{
-			return kind == other.kind && key == other.key;
-		}
-	};
 
 	class ScoreContext
 	{
 		nlohmann::json selectionToJson();
+		void deleteObjects(const std::unordered_set<id_t>& notes, const std::unordered_set<id_t>& speeds,
+		                   const std::set<SelectedMetaEvent>& events);
 
 	  public:
 		Score score;
@@ -205,12 +181,16 @@ namespace MikuMikuWorld
 		{
 			return selectedNotes.find(note.ID) != selectedNotes.end();
 		}
-		inline void selectAll()
-		{
-			selectedNotes.clear();
-			for (auto& it : score.notes)
-				selectedNotes.insert(it.first);
-		}
+		SelectionOptions selection;
+		bool revealSelectedLayer{};
+		TargetKind objectKind(ChartObject object) const;
+		int objectLayer(ChartObject object) const;
+		bool accepts(ChartObject object, TimelineMode tool) const;
+		bool isSelected(ChartObject object) const;
+		void applySelection(ChartObject object, SelectionMode mode);
+		void selectAll();
+		void selectMatching(id_t reference, MatchNote match);
+		void eraseStroke(const std::set<ChartObject>& objects);
 		inline void clearSelection()
 		{
 			selectedNotes.clear();
@@ -219,8 +199,6 @@ namespace MikuMikuWorld
 			selectedAudioClip = static_cast<id_t>(-1);
 		}
 		bool isMetaEventSelected(const SelectedMetaEvent& event) const;
-		void selectMetaEvent(const SelectedMetaEvent& event, bool additive);
-		void toggleMetaEventSelection(const SelectedMetaEvent& event);
 		int getMetaEventTick(const SelectedMetaEvent& event) const;
 		bool setMetaEventTick(const SelectedMetaEvent& event, int tick, unsigned editID);
 		void assignMissingMetaEventRuntimeIds();

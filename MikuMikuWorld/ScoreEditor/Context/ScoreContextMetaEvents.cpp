@@ -12,21 +12,6 @@ namespace MikuMikuWorld
 		return selectedMetaEvents.find(event) != selectedMetaEvents.end();
 	}
 
-	void ScoreContext::selectMetaEvent(const SelectedMetaEvent& event, bool additive)
-	{
-		if (!additive)
-			clearSelection();
-		selectedMetaEvents.insert(event);
-	}
-
-	void ScoreContext::toggleMetaEventSelection(const SelectedMetaEvent& event)
-	{
-		auto it = selectedMetaEvents.find(event);
-		if (it == selectedMetaEvents.end())
-			selectedMetaEvents.insert(event);
-		else
-			selectedMetaEvents.erase(it);
-	}
 
 	void ScoreContext::assignMissingMetaEventRuntimeIds()
 	{

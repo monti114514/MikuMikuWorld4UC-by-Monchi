@@ -240,6 +240,7 @@
     <ClCompile Include="ScoreEditor\Context\ScoreContextClipboard.cpp" />
     <ClCompile Include="ScoreEditor\Context\ScoreContextTransforms.cpp" />
     <ClCompile Include="ScoreEditor\Context\ScoreContextHistory.cpp" />
+    <ClCompile Include="ScoreEditor\Context\ScoreSelection.cpp" />
     <ClCompile Include="ScoreEditor\Context\ScoreContextMetaEvents.cpp" />
     <ClCompile Include="ScoreEditor\Windows\ScoreEditorDebugWindow.cpp" />
     <ClCompile Include="ScoreEditor\Windows\ScoreEditorDialogs.cpp" />
@@ -252,6 +253,7 @@
     <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimelineHiSpeed.cpp" />
     <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimelineNotes.cpp" />
     <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimelineAudio.cpp" />
+    <ClCompile Include="ScoreEditor\Timeline\TimelineSelection.cpp" />
     <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimelineGeometry.cpp" />
     <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimelineMetaEvents.cpp" />
     <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimelinePlayback.cpp" />
@@ -372,6 +374,7 @@
     <ClInclude Include="ScoreEditor\Timeline\TimelineEventControls.h" />
     <ClInclude Include="ScoreEditor\ScoreEditor.h" />
     <ClInclude Include="ScoreEditor\EditorCommand.h" />
+    <ClInclude Include="ScoreEditor\Context\Selection.h" />
     <ClInclude Include="ScoreEditor\Timeline\TimelineMode.h" />
     <ClInclude Include="UI.h" />
     <ClInclude Include="Score\Serialization\UscSerializer.h" />

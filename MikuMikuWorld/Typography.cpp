@@ -80,6 +80,10 @@ namespace MikuMikuWorld::Typography
 		ImVector<ImWchar> fileIcon;
 		fileBuilder.AddText(ICON_FA_FILE);
 		fileBuilder.BuildRanges(&fileIcon);
+		ImFontGlyphRangesBuilder toolBuilder;
+		ImVector<ImWchar> toolIcons;
+		toolBuilder.AddText(ICON_FA_OBJECT_GROUP ICON_FA_LAYER_GROUP ICON_FA_ERASER ICON_FA_BOOKMARK);
+		toolBuilder.BuildRanges(&toolIcons);
 
 		ImFontConfig text;
 		text.OversampleH = 1;
@@ -114,6 +118,7 @@ namespace MikuMikuWorld::Typography
 			icon.OversampleH = 1;
 			atlas.AddFontFromFileTTF(icons.c_str(), std::round(12 * dpi), &icon, iconRange);
 			load(Role::FileIcon, icons, 36, fileIcon.Data, {});
+			load(Role::ToolIcon, icons, 18, toolIcons.Data, {});
 		}
 		if (!regular.empty())
 		{

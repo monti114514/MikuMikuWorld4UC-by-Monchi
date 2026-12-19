@@ -397,7 +397,11 @@ namespace MikuMikuWorld
 			}
 		}
 
-		if (currentMode != mode) insertingHold = false;
+		if (currentMode != mode)
+		{
+			insertingHold = false;
+			cancelGesture();
+		}
 		currentMode = mode;
 		insertingFever = false;
 		feverDragStartTick = -1;

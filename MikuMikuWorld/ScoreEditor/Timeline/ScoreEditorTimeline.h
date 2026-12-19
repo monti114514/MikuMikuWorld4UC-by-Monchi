@@ -8,6 +8,7 @@
 #include "ScoreContext.h"
 #include "TimelineMode.h"
 #include <map>
+#include <optional>
 #include <set>
 
 namespace MikuMikuWorld
@@ -98,10 +99,9 @@ namespace MikuMikuWorld
 		static constexpr float minPlaybackSpeed = 0.25f;
 		static constexpr float maxPlaybackSpeed = 1.00f;
 
-		float minNoteYDistance{};
 		int hoverLane{};
 		int hoverTick{};
-		id_t hoveringNote{};
+		id_t hoveringNote{-1};
 		id_t holdingNote{};
 		int holdLane{};
 		int holdTick{};
@@ -113,8 +113,6 @@ namespace MikuMikuWorld
 		bool isHoveringNote{ false };
 		bool isHoldingNote{ false };
 		bool isMovingNote{ false };
-		bool skipUpdateAfterSortingSteps{ false };
-		bool dragging{ false };
 		bool insertingHold{ false };
 		bool insertingFever{ false };
 		int feverDragStartTick{ -1 };
@@ -160,9 +158,32 @@ namespace MikuMikuWorld
 		ImRect boundaries;
 
 		ImVec2 ctrlMousePos;
-		ImVec2 dragStart;
 		ImVec2 mousePos;
-		std::map<SelectedMetaEvent, ImRect> metaEventRects;
+		struct ObjectHit
+		{
+			ChartObject object;
+			ImRect rect;
+		};
+		std::vector<ObjectHit> hits;
+		std::vector<ChartObject> candidates;
+		std::optional<ChartObject> pendingSingle;
+		std::optional<id_t> menuNote;
+		std::vector<ImVec2> selectionPath;
+		std::set<ChartObject> stroke;
+		std::vector<ImRect> highlights;
+		SelectionMode gestureMode{};
+		bool erasing{};
+		bool brushInside{};
+		ImVec2 lastBrush{};
+		id_t draggingNodeID{-1};
+		bool nodeWasDragged{};
+		Score prevScoreForDrag;
+		float dragAccumulatedSpeed{};
+		void updatePointer(ScoreContext& context, EditArgs& edit);
+		void drawPointerOverlay(const ScoreContext& context);
+		void pressObject(ScoreContext& context, ChartObject item, SelectionMode mode, bool allowDrag);
+		void cancelGesture();
+		void matchMenu(ScoreContext& context);
 		bool isHoldingMetaEvent{ false };
 		bool isMovingMetaEvent{ false };
 		SelectedMetaEvent holdingMetaEvent{};
@@ -282,7 +303,7 @@ namespace MikuMikuWorld
 		bool hiSpeedControl(const ScoreContext& context, const HiSpeedChange& hiSpeed);
 		bool hiSpeedControl(const ScoreContext& context, int tick, float speed, int layer,
 		                    float skip, HiSpeedEaseType ease, bool hideNotes,
-		                    bool selected = false);
+		                    bool selected = false, ImRect* hitRect = nullptr);
 		bool waypointControl(const ScoreContext& context, const Waypoint& waypoint);
 		bool waypointControl(const ScoreContext& context, std::string name, int tick);
 

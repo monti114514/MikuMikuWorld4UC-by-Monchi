@@ -181,6 +181,9 @@
     <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimelineAudio.cpp">
       <Filter>ScoreEditor\Timeline</Filter>
     </ClCompile>
+    <ClCompile Include="ScoreEditor\Timeline\TimelineSelection.cpp">
+      <Filter>ScoreEditor\Timeline</Filter>
+    </ClCompile>
     <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimelineGeometry.cpp">
       <Filter>ScoreEditor\Timeline</Filter>
     </ClCompile>
@@ -203,6 +206,9 @@
       <Filter>ScoreEditor\Context</Filter>
     </ClCompile>
     <ClCompile Include="ScoreEditor\Context\ScoreContextHistory.cpp">
+      <Filter>ScoreEditor\Context</Filter>
+    </ClCompile>
+    <ClCompile Include="ScoreEditor\Context\ScoreSelection.cpp">
       <Filter>ScoreEditor\Context</Filter>
     </ClCompile>
     <ClCompile Include="ScoreEditor\Context\ScoreContextMetaEvents.cpp">
@@ -516,6 +522,9 @@
     </ClInclude>
     <ClInclude Include="MathUtils.h">
       <Filter>Misc</Filter>
+    </ClInclude>
+    <ClInclude Include="ScoreEditor\Context\Selection.h">
+      <Filter>ScoreEditor\Context</Filter>
     </ClInclude>
     <ClInclude Include="ScoreEditor\Timeline\TimelineMode.h">
       <Filter>ScoreEditor\Timeline</Filter>

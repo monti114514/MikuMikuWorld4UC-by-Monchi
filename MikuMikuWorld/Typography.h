@@ -4,7 +4,7 @@
 
 namespace MikuMikuWorld::Typography
 {
-	enum class Role { Body, Caption, Emphasis, Section, Title, FileIcon, Count };
+	enum class Role { Body, Caption, Emphasis, Section, Title, FileIcon, ToolIcon, Count };
 
 	// Rebuild before NewFrame. Never retain a font pointer across a DPI change.
 	void build(const std::string& directory, float dpi);

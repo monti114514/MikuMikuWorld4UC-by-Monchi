@@ -40,9 +40,17 @@ namespace MikuMikuWorld
 		const Color audioEditReferenceTint = noteTint * Color{ 1.0f, 1.0f, 1.0f, 0.38f };
 		const Color audioEditOtherLayerTint = otherLayerTint * Color{ 1.0f, 1.0f, 1.0f, 0.45f };
 
-		minNoteYDistance = INT_MAX;
 		for (auto& [id, note] : context.score.notes)
 		{
+			const float y = position.y - tickToPosition(note.tick) + visualOffset;
+			if (notesEditable && (!selectionPath.empty() ||
+			    (y >= boundaries.Min.y - notesHeight && y <= boundaries.Max.y + notesHeight)))
+			{
+				const float half = notesHeight * 0.5f;
+				hits.push_back({ChartObject::note(id),
+				                {{position.x + laneToPosition(note.lane) - 2, y - half},
+				                 {position.x + laneToPosition(note.lane + note.width) + 2, y + half}}});
+			}
 			if (note.isHold())
 				continue;
 			const bool layerHidden = context.score.layers.at(note.layer).hidden;
@@ -51,8 +59,6 @@ namespace MikuMikuWorld
 
 			if (note.getType() == NoteType::Tap)
 			{
-				if (notesEditable)
-					updateNote(context, edit, note);
 				drawNote(note, renderer,
 				         notesEditable
 				             ? ((context.showAllLayers || note.layer == context.selectedLayer)
@@ -65,8 +71,6 @@ namespace MikuMikuWorld
 			}
 			if (note.getType() == NoteType::Damage)
 			{
-				if (notesEditable)
-					updateNote(context, edit, note);
 				drawCcNote(note, renderer,
 				           notesEditable
 				               ? ((context.showAllLayers || note.layer == context.selectedLayer)
@@ -97,25 +101,13 @@ namespace MikuMikuWorld
 			if ((startLayerHidden || endLayerHidden) && !context.showAllLayers)
 				continue;
 
-			if (notesEditable && isNoteVisible(start))
-				updateNote(context, edit, start);
-			if (notesEditable && isNoteVisible(end))
-				updateNote(context, edit, end);
-
-			for (const auto& step : hold.steps)
-			{
-				Note& mid = context.score.notes.at(step.ID);
-				if (notesEditable && isNoteVisible(mid))
-					updateNote(context, edit, mid);
-				if (skipUpdateAfterSortingSteps)
-					break;
-			}
 
 			drawHoldNote(context.score.notes, hold, renderer,
 			             notesEditable ? noteTint : audioEditReferenceTint,
 			             context.showAllLayers ? -1 : context.selectedLayer);
 		}
-		skipUpdateAfterSortingSteps = false;
+		updatePointer(context, edit);
+		updateMetaEventDrag(context);
 
 		renderer->endBatch();
 		renderer->beginBatch();
@@ -142,7 +134,7 @@ namespace MikuMikuWorld
 		     currentMode == TimelineMode::InsertFever);
 		const bool timelineInputAllowed = notesEditable || metaInputAllowedInAudioEdit;
 		if (timelineInputAllowed && (mouseInTimeline || handlingFeverInput) && !isHoldingNote &&
-		    currentMode != TimelineMode::Select && !pasting && !playing && !UI::isAnyPopupOpen())
+		    !isPointerTool(currentMode) && !pasting && !playing && !UI::isAnyPopupOpen())
 		{
 			if (currentMode == TimelineMode::InsertFever)
 			{
@@ -206,7 +198,7 @@ namespace MikuMikuWorld
 
 		ImGui::SetCursorScreenPos(pos);
 		ImGui::InvisibleButton(id, sz);
-		if (mouseInTimeline && ImGui::IsItemHovered() && !dragging)
+		if (mouseInTimeline && ImGui::IsItemHovered())
 			ImGui::SetMouseCursor(cursor);
 
 		// Note clicked
@@ -281,7 +273,6 @@ namespace MikuMikuWorld
 					}
 
 					sortHoldSteps(context.score, hold);
-					skipUpdateAfterSortingSteps = true;
 				}
 
 				context.pushHistory("Update notes", std::move(prevUpdateScore));
@@ -293,8 +284,6 @@ namespace MikuMikuWorld
 
 	void ScoreEditorTimeline::updateNote(ScoreContext& context, EditArgs& edit, Note& note)
 	{
-		if (!(context.showAllLayers || context.selectedLayer == note.layer))
-			return;
 		const float exLane = context.workingData.laneExtension;
 		const float minLane = MIN_LANE - exLane;
 		const float maxLane = MAX_LANE + exLane;
@@ -305,43 +294,9 @@ namespace MikuMikuWorld
 		float btnPosX = laneToPosition(note.lane) + position.x - 2.0f;
 
 		ImVec2 pos{ btnPosX, btnPosY };
-		ImVec2 noteSz{ laneToPosition(note.lane + note.width) + position.x + 2.0f - btnPosX,
-			           notesHeight };
-		ImVec2 sz{ noteControlWidth, notesHeight };
-
-		const ImGuiIO& io = ImGui::GetIO();
-		if (ImGui::IsMouseHoveringRect(pos, pos + noteSz, false) && mouseInTimeline)
-		{
-			isHoveringNote = true;
-
-			float noteYDistance =
-			    std::abs((btnPosY + notesHeight / 2 - visualOffset - position.y) - mousePos.y);
-			if (noteYDistance < minNoteYDistance || io.KeyCtrl)
-			{
-				minNoteYDistance = noteYDistance;
-				hoveringNote = note.ID;
-				if (ImGui::IsMouseClicked(0) && !UI::isAnyPopupOpen())
-				{
-					if (!io.KeyCtrl && !io.KeyAlt && !context.isNoteSelected(note))
-					{
-						context.selectedNotes.clear();
-						context.selectedHiSpeedChanges.clear();
-						context.selectedMetaEvents.clear();
-					}
-
-					context.selectedNotes.insert(note.ID);
-
-					if (io.KeyAlt && context.isNoteSelected(note))
-						context.selectedNotes.erase(note.ID);
-
-					if (context.isNoteSelected(note))
-					{
-						holdingNote = note.ID;
-						noteTransformOrigin = NoteTransform::fromNote(note);
-					}
-				}
-			}
-		}
+		const float width = laneToPosition(note.lane + note.width) + position.x + 2.f - btnPosX;
+		const float handle = std::min(noteControlWidth, width * 0.25f);
+		ImVec2 sz{ handle, notesHeight };
 
 		// Left resize
 		ImGui::PushID(note.ID);
@@ -377,10 +332,8 @@ namespace MikuMikuWorld
 			}
 		}
 
-		pos.x += noteControlWidth;
-		// account for <1 width by always having this be positive
-		sz.x = std::max((laneWidth * note.width) + 4.0f - (noteControlWidth * 2.0f),
-		                (noteControlWidth * 2.0f));
+		pos.x += handle;
+		sz.x = width - 2 * handle;
 
 		// Move
 		if (noteControl(context, note, pos, sz, "M", ImGuiMouseCursor_Hand))
@@ -524,7 +477,7 @@ namespace MikuMikuWorld
 		}
 
 		pos.x += sz.x;
-		sz.x = noteControlWidth;
+		sz.x = handle;
 
 		// Right resize
 		if (noteControl(context, note, pos, sz, "R", ImGuiMouseCursor_ResizeEW))

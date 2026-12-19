@@ -328,6 +328,26 @@ playback_speed, Playback Speed
 audio_lock, Audio Lock
 level_data, Level Data
 tool_properties,Tool Properties
+select_object,Select Object
+pick_layer,Pick Layer
+eraser,Eraser
+timeline_select_object,Timeline - Select Object
+timeline_pick_layer,Timeline - Pick Layer
+timeline_eraser,Timeline - Eraser
+selection_new,Replace selection
+selection_add,Add to selection (Ctrl)
+selection_remove,Remove from selection (Alt)
+selection_toggle,Toggle selection (Ctrl+Alt)
+selection_rectangle,Rectangle
+selection_lasso,Lasso
+selection_targets,Select
+eraser_targets,Erase
+target_solo_hint,Right-click to isolate
+select_matching,Select matching
+match_type,Type
+match_width,Width
+match_layer,Layer
+match_guide,Guide color
 tool_columns,Cycle tool columns
 tool_length,Length (beats)
 reset_workspace,Restore default panel layout

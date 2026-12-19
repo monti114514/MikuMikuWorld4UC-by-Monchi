@@ -395,11 +395,18 @@ namespace MikuMikuWorld
 
 	void ScoreContext::deleteSelection()
 	{
-		if (selectedNotes.empty() && selectedHiSpeedChanges.empty() && selectedMetaEvents.empty())
+		deleteObjects(selectedNotes, selectedHiSpeedChanges, selectedMetaEvents);
+		clearSelection();
+	}
+
+	void ScoreContext::deleteObjects(const std::unordered_set<id_t>& notes, const std::unordered_set<id_t>& speeds,
+	                                 const std::set<SelectedMetaEvent>& events)
+	{
+		if (notes.empty() && speeds.empty() && events.empty())
 			return;
 
 		Score prev = score;
-		for (auto& id : selectedNotes)
+		for (auto id : notes)
 		{
 			auto notePos = score.notes.find(id);
 			if (notePos == score.notes.end())
@@ -414,8 +421,8 @@ namespace MikuMikuWorld
 					if (score.holdNotes.find(note.parentID) != score.holdNotes.end())
 					{
 						std::vector<HoldStep>& steps = score.holdNotes.at(note.parentID).steps;
-						steps.erase(std::find_if(steps.cbegin(), steps.cend(),
-						                         [id](const HoldStep& s) { return s.ID == id; }));
+						steps.erase(std::remove_if(steps.begin(), steps.end(),
+						                           [id](const HoldStep& s) { return s.ID == id; }), steps.end());
 					}
 				}
 				score.notes.erase(id);
@@ -434,7 +441,7 @@ namespace MikuMikuWorld
 				score.holdNotes.erase(hold.start.ID);
 			}
 		}
-		for (auto& id : selectedHiSpeedChanges)
+		for (auto id : speeds)
 		{
 			auto it = score.hiSpeedChanges.find(id);
 			if (it != score.hiSpeedChanges.end() && it->second.tick != 0)
@@ -443,7 +450,7 @@ namespace MikuMikuWorld
 			}
 		}
 		bool removeFever = false;
-		for (const SelectedMetaEvent& event : selectedMetaEvents)
+		for (const SelectedMetaEvent& event : events)
 		{
 			switch (event.kind)
 			{
@@ -477,7 +484,6 @@ namespace MikuMikuWorld
 		if (removeFever)
 			score.fever.startTick = score.fever.endTick = -1;
 
-		clearSelection();
 		pushHistory("Delete notes", std::move(prev));
 	}
 
