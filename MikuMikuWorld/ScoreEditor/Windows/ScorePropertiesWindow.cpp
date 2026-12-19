@@ -155,27 +155,6 @@ namespace MikuMikuWorld
 			ImGui::EndGroup();
 		}
 
-		float laneStepperWidth()
-		{
-			return 2 * ImGui::GetFrameHeight() + 46 * unit();
-		}
-
-		void laneExtension(ScoreContext& context)
-		{
-			const float s = unit();
-			const float width = laneStepperWidth();
-			const auto label = getString("lane_extension");
-			const bool stack = ImGui::GetContentRegionAvail().x < ImGui::CalcTextSize(label).x + width + 8*s;
-			ImGui::AlignTextToFramePadding();
-			ImGui::TextUnformatted(label);
-			if (!stack) ImGui::SameLine(0, 8*s);
-
-			ImGui::PushStyleColor(ImGuiCol_FrameBg, Layout::tone(IM_COL32(249,250,252,255), IM_COL32(25,25,25,255)));
-			if (UI::integerStepper("lane_extension", context.workingData.laneExtension, 0, 100, width))
-				context.commitProperties(ImGui::GetActiveID());
-			ImGui::PopStyleColor();
-		}
-
 		bool musicRow(const ScoreContext& context, std::string& music)
 		{
 			const float s = unit();
@@ -222,18 +201,6 @@ namespace MikuMikuWorld
 		}
 	}
 
-	void ScorePropertiesWindow::drawToolbarControls(ScoreContext& context)
-	{
-		const auto s = Inspector::unit();
-		const float required = ImGui::CalcTextSize(getString("lane_extension")).x + laneStepperWidth() + 24*s;
-		laneExtensionInToolbar = ImGui::GetContentRegionAvail().x >= required;
-		if (laneExtensionInToolbar)
-		{
-			ImGui::SameLine(0, 16*s);
-			laneExtension(context);
-		}
-	}
-
 	void ScorePropertiesWindow::update(ScoreContext& context)
 	{
 		using namespace Inspector;
@@ -254,11 +221,6 @@ namespace MikuMikuWorld
 			else
 			{
 				auto& data = context.workingData;
-				if (!laneExtensionInToolbar)
-				{
-					laneExtension(context);
-					divider();
-				}
 				drawMetadata(data);
 				divider();
 				heading(ICON_FA_MUSIC, "inspector_audio");
@@ -292,6 +254,11 @@ namespace MikuMikuWorld
 				}
 				divider();
 				heading(ICON_FA_SLIDERS_H, "inspector_play");
+				{
+					Field lanes("lane_extension", 96, 96);
+					if (UI::integerStepper("##lanes", data.laneExtension, 0, 100, lanes.width))
+						context.commitProperties(ImGui::GetActiveID());
+				}
 				if (number("life_point", data.baseLifePoint, 10, 999999))
 					context.commitProperties(ImGui::GetActiveID());
 			}

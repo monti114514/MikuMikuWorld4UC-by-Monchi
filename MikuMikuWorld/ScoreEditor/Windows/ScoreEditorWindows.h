@@ -21,12 +21,10 @@ namespace MikuMikuWorld
 	class ScorePropertiesWindow
 	{
 		bool statistics{};
-		bool laneExtensionInToolbar{};
 
 	  public:
 		std::string pendingLoadMusicFilename{};
 		bool isPendingLoadMusic{ false };
-		void drawToolbarControls(ScoreContext& context);
 		void update(ScoreContext& context);
 	};
 
