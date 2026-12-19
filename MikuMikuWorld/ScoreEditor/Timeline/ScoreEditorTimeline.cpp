@@ -815,25 +815,35 @@ namespace MikuMikuWorld
 		UI::divisionSelect(getString("division"), division, divisions,
 		                   sizeof(divisions) / sizeof(int));
 
-		ImGui::SameLine(0.0f, 18.0f);
-		ImGui::TextUnformatted(getString("snap_mode"));
-		ImGui::SameLine();
+		// Keep both edit targets reachable as the dock narrows. The choices
+		// already name their actions, so their group labels can yield first.
+		const auto notesLabel = getString("edit_target_notes");
+		const auto audioLabel = getString("edit_target_audio");
+		const float labelWidth = std::max(ImGui::CalcTextSize(notesLabel).x, ImGui::CalcTextSize(audioLabel).x);
+		const float scale = Typography::scale();
+		const float minimumTargets = 2 * (labelWidth + 8 * scale);
+		const float gap = 8 * scale;
+		auto groupLabel = [&](const char* text, float controlsWidth) {
+			ImGui::SameLine(0.f, gap);
+			const float extra = ImGui::GetContentRegionAvail().x - controlsWidth;
+			if (extra < ImGui::CalcTextSize(text).x + ImGui::GetStyle().ItemSpacing.x + 10 * scale)
+				return;
+			ImGui::SameLine(0.f, gap + 10 * scale);
+			ImGui::AlignTextToFramePadding();
+			ImGui::TextUnformatted(text);
+			ImGui::SameLine();
+		};
+		constexpr float snapWidth = 125.f;
+		groupLabel(getString("snap_mode"), snapWidth + gap + minimumTargets);
 		int snapModeInt = (uint8_t)snapMode;
-		ImGui::SetNextItemWidth(125);
+		ImGui::SetNextItemWidth(snapWidth);
 		if (UI::inlineSelect(getString("snap_mode"), snapModeInt, snapModes,
 		                     (size_t)SnapMode::SnapModeMax))
 		{
 			snapMode = (SnapMode)snapModeInt;
 		}
 
-		ImGui::SameLine(0.0f, 18.0f);
-		ImGui::AlignTextToFramePadding();
-		ImGui::TextUnformatted(getString("edit_target"));
-		ImGui::SameLine();
-		const auto notesLabel = getString("edit_target_notes");
-		const auto audioLabel = getString("edit_target_audio");
-		const float labelWidth = std::max(ImGui::CalcTextSize(notesLabel).x, ImGui::CalcTextSize(audioLabel).x);
-		const float scale = Typography::scale();
+		groupLabel(getString("edit_target"), minimumTargets);
 		const float segmentWidth = std::clamp(std::floor(ImGui::GetContentRegionAvail().x * 0.5f),
 		                                     labelWidth + 8 * scale, labelWidth + 20 * scale);
 		bool editNotes = context.timelineEditTarget == TimelineEditTarget::Notes;
