@@ -130,6 +130,9 @@
     <ClCompile Include="ScoreEditor\Windows\ScoreEditorWindows.cpp">
       <Filter>ScoreEditor\Windows</Filter>
     </ClCompile>
+    <ClCompile Include="ScoreEditor\Windows\SelectionProperties.cpp">
+      <Filter>ScoreEditor\Windows</Filter>
+    </ClCompile>
     <ClCompile Include="ScoreEditor\Windows\SettingsWindow.cpp">
       <Filter>ScoreEditor\Windows</Filter>
     </ClCompile>

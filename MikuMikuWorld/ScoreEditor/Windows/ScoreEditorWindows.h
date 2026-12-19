@@ -43,6 +43,7 @@ namespace MikuMikuWorld
 	{
 		EditArgs defaults[static_cast<int>(TimelineMode::TimelineModeMax)]{};
 		TimelineMode propertyMode{ TimelineMode::Select };
+		void drawPointerProperties(SelectionOptions& options) const;
 
 	  public:
 		static constexpr const char* windowId = "###tool_palette";

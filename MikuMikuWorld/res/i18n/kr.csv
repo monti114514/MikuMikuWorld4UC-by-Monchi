@@ -348,6 +348,13 @@ eraser,Eraser
 timeline_select_object,Timeline - Select Object
 timeline_pick_layer,Timeline - Pick Layer
 timeline_eraser,Timeline - Eraser
+selection_mode,선택 방식
+selection_shape,영역 모양
+target_notes,노트만
+target_meta,메타 이벤트만
+target_events,이벤트만
+target_details,세부 설정
+target_custom,사용자 지정
 selection_new,Replace selection
 selection_add,Add to selection (Ctrl)
 selection_remove,Remove from selection (Alt)

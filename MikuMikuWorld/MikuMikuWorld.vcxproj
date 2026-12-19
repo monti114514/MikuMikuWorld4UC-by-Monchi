@@ -258,6 +258,7 @@
     <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimelineMetaEvents.cpp" />
     <ClCompile Include="ScoreEditor\Timeline\ScoreEditorTimelinePlayback.cpp" />
     <ClCompile Include="ScoreEditor\Windows\ScoreEditorWindows.cpp" />
+    <ClCompile Include="ScoreEditor\Windows\SelectionProperties.cpp" />
     <ClCompile Include="ScoreEditor\Windows\SettingsWindow.cpp" />
     <ClCompile Include="ScoreEditor\Windows\SettingsKeyBindings.cpp" />
     <ClCompile Include="ScoreEditor\Windows\ScorePropertiesWindow.cpp" />

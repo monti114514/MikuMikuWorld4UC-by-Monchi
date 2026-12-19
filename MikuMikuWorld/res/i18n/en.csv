@@ -439,6 +439,13 @@ eraser,Eraser
 timeline_select_object,Timeline - Select Object
 timeline_pick_layer,Timeline - Pick Layer
 timeline_eraser,Timeline - Eraser
+selection_mode,Mode
+selection_shape,Area shape
+target_notes,Notes only
+target_meta,Meta events only
+target_events,Events only
+target_details,Details
+target_custom,Custom
 selection_new,Replace selection
 selection_add,Add to selection (Ctrl)
 selection_remove,Remove from selection (Alt)

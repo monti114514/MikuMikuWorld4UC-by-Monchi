@@ -14,6 +14,7 @@ namespace MikuMikuWorld::Inspector
 {
 	namespace Layout = Preferences::Layout;
 	using Layout::unit;
+	inline ImVec4 eraseAccent() { return Layout::tone(IM_COL32(178,46,48,255), IM_COL32(255,124,122,255)); }
 
 	struct Style
 	{

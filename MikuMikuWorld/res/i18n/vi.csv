@@ -348,6 +348,13 @@ eraser,Eraser
 timeline_select_object,Timeline - Select Object
 timeline_pick_layer,Timeline - Pick Layer
 timeline_eraser,Timeline - Eraser
+selection_mode,Chế độ
+selection_shape,Vùng chọn
+target_notes,Chỉ nốt
+target_meta,Chỉ sự kiện meta
+target_events,Chỉ sự kiện
+target_details,Chi tiết
+target_custom,Tùy chỉnh
 selection_new,Replace selection
 selection_add,Add to selection (Ctrl)
 selection_remove,Remove from selection (Alt)

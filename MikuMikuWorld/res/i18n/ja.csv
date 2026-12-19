@@ -439,6 +439,13 @@ eraser, 消しゴム
 timeline_select_object, タイムライン「オブジェクト選択」
 timeline_pick_layer, タイムライン「レイヤー選択」
 timeline_eraser, タイムライン「消しゴム」
+selection_mode, 選択方式
+selection_shape, 領域作成方法
+target_notes, ノーツのみ
+target_meta, メタイベントのみ
+target_events, イベントのみ
+target_details, 詳細設定
+target_custom, カスタム
 selection_new, 新規選択
 selection_add, 追加選択 (Ctrl)
 selection_remove, 選択から除外 (Alt)

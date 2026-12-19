@@ -334,6 +334,13 @@ eraser,Eraser
 timeline_select_object,Timeline - Select Object
 timeline_pick_layer,Timeline - Pick Layer
 timeline_eraser,Timeline - Eraser
+selection_mode,选择方式
+selection_shape,选区形状
+target_notes,仅音符
+target_meta,仅元事件
+target_events,仅事件
+target_details,详细设置
+target_custom,自定义
 selection_new,Replace selection
 selection_add,Add to selection (Ctrl)
 selection_remove,Remove from selection (Alt)
