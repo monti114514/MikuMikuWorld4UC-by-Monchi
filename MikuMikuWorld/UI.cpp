@@ -458,38 +458,52 @@ namespace MikuMikuWorld
 		return changed;
 	}
 
-	bool UI::integerStepper(const char* id, int& value, int minimum, int maximum, float width)
+	int UI::stepper(const char* id, float width, bool canDecrease, bool canIncrease,
+	                const std::function<void(float)>& drawValue, ImDrawFlags corners, const char* hint)
 	{
 		const float h = ImGui::GetFrameHeight();
+		const float button = std::min(h, std::max(1.f, width * 0.25f));
 		const auto start = ImGui::GetCursorScreenPos();
 		const auto end = start + ImVec2{width, h};
 		const float rounding = ImGui::GetStyle().FrameRounding;
 		const auto edge = ImLerp(ImGui::GetStyleColorVec4(ImGuiCol_FrameBg),
 		                         ImGui::GetStyleColorVec4(ImGuiCol_Text), 0.20f);
 		auto* draw = ImGui::GetWindowDrawList();
-		draw->AddRectFilled(start, end, ImGui::GetColorU32(ImGuiCol_FrameBg), rounding);
+		draw->AddRectFilled(start, end, ImGui::GetColorU32(ImGuiCol_FrameBg), rounding, corners);
 
 		ImGui::PushID(id);
 		ImGui::BeginGroup();
 		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0);
 		ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4{});
 		ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImGui::GetStyleColorVec4(ImGuiCol_ButtonHovered));
-		int next = value;
-		if (transparentButton(ICON_FA_MINUS, {h, h}, true, value > minimum)) --next;
+		const bool enabled = !(ImGui::GetCurrentContext()->CurrentItemFlags & ImGuiItemFlags_Disabled);
+		int direction = 0;
+		if (transparentButton(ICON_FA_MINUS, {button, h}, true, enabled && canDecrease)) direction = -1;
+		if (hint) tooltip(hint);
 		ImGui::SameLine(0, 0);
-		numberField("##value", ImGuiDataType_S32, &next, "%d", "", width - 2*h, 0.f, 0.5f);
+		drawValue(std::max(1.f, width - 2*button));
 		const bool editing = ImGui::IsItemActive();
 		const auto divider = ImGui::GetColorU32(edge);
-		for (float x : {ImGui::GetItemRectMin().x, ImGui::GetItemRectMax().x})
+		for (float x : {start.x + button, end.x - button})
 			draw->AddLine({x, start.y + h*0.25f}, {x, end.y - h*0.25f}, divider);
 		ImGui::SameLine(0, 0);
-		if (transparentButton(ICON_FA_PLUS, {h, h}, true, value < maximum)) ++next;
+		if (transparentButton(ICON_FA_PLUS, {button, h}, true, enabled && canIncrease)) direction = 1;
+		if (hint) tooltip(hint);
 		ImGui::PopStyleColor(2);
 		ImGui::PopStyleVar();
 		ImGui::EndGroup();
 		ImGui::PopID();
-		draw->AddRect(start, end, editing ? ImGui::GetColorU32(ImGuiCol_SliderGrab) : divider, rounding);
+		draw->AddRect(start, end, editing ? ImGui::GetColorU32(ImGuiCol_SliderGrab) : divider, rounding, corners);
+		return direction;
+	}
 
+	bool UI::integerStepper(const char* id, int& value, int minimum, int maximum, float width)
+	{
+		int next = value;
+		const int step = stepper(id, width, value > minimum, value < maximum, [&](float w) {
+			numberField("##value", ImGuiDataType_S32, &next, "%d", "", w, 0.f, 0.5f);
+		});
+		if (step) next = value + step;
 		next = std::clamp(next, minimum, maximum);
 		if (next == value) return false;
 		value = next;
