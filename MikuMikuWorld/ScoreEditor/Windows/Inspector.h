@@ -45,6 +45,8 @@ namespace MikuMikuWorld::Inspector
 	bool number(const char* key, int& value, int lo = INT_MIN, int hi = INT_MAX, const char* suffix = "");
 	bool number(const char* key, float& value, const char* format = "%g", const char* suffix = "");
 	bool toggle(const char* key, bool& value, bool mixed = false);
+	bool skillLevel(int& value);
+	bool hiSpeed(float& value, float* mixedDelta = nullptr);
 	bool timeSignature(int& numerator, int& denominator);
 	bool guidePalette(GuideColor& color);
 	enum class ChoiceArt { Text, Curve, Speed, Flick, Step, Endpoint, Fade };
@@ -77,8 +79,21 @@ namespace MikuMikuWorld::Inspector
 	{
 		char buffer[64]{};
 		ImGui::SetNextItemWidth(width);
-		if (!ImGui::InputTextWithHint(id, getString("mixed_values"), buffer, sizeof(buffer),
-		                              ImGuiInputTextFlags_CharsDecimal)) return false;
+		if (!ImGui::InputText(id, buffer, sizeof(buffer), ImGuiInputTextFlags_CharsDecimal))
+		{
+			if (!ImGui::IsItemActive())
+			{
+				Typography::Scope caption(Typography::Role::Caption);
+				const auto hint = getString("mixed_values");
+				const bool compact = ImGui::CalcTextSize(hint).x + 4 * unit() > width;
+				ImGui::PushStyleColor(ImGuiCol_Text, Layout::muted());
+				ImGui::RenderTextClipped(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
+				                         compact ? u8"\u2014" : hint, nullptr, nullptr, {0.5f, 0.5f});
+				ImGui::PopStyleColor();
+				if (compact) UI::tooltip(hint);
+			}
+			return false;
+		}
 		T next{};
 		const auto end = buffer + strlen(buffer);
 		const auto parsed = std::from_chars(buffer, end, next);

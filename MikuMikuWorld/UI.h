@@ -94,18 +94,17 @@ namespace MikuMikuWorld
 		static int stepper(const char* id, float width, bool canDecrease, bool canIncrease,
 		                   const std::function<void(float)>& drawValue,
 		                   ImDrawFlags corners = ImDrawFlags_RoundCornersAll, const char* hint = nullptr);
-		static bool integerStepper(const char* id, int& value, int minimum, int maximum, float width);
+		static bool integerStepper(const char* id, int& value, int minimum, int maximum, float width,
+		                           const char* unit = "");
+		static bool noteSpeedStepper(float& value, float width);
+		static bool hiSpeedStepper(float& value, float width);
 		static void beginPropertyColumns();
 		static void endPropertyColumns();
 		static void propertyLabel(const char* label);
 		static bool addIntProperty(const char* label, int& val, int lowerBound = 0,
 		                           int higherBound = 0);
-		static bool addIntProperty(const char* label, int& val, const char* format,
-		                           int lowerBound = 0, int higherBound = 0);
 		static bool addFloatProperty(const char* label, float& val, const char* format,
 		                             float lowerBound = 0.0f, float higherBound = 0.0f);
-		static bool addDoubleProperty(const char* label, double& val, const char* format,
-		                              double lowerBound = 0.0, double higherBound = 0.0, double step = 1.0);
 
 		static void addStringProperty(const char* label, std::string& val);
 		static void addSliderProperty(const char* label, int& val, int min, int max,

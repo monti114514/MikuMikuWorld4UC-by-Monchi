@@ -254,14 +254,14 @@ namespace MikuMikuWorld
 			timeSignature(edit.timeSignatureNumerator, edit.timeSignatureDenominator);
 			break;
 		case TimelineMode::InsertHiSpeed:
-			number("hi_speed_speed", edit.hiSpeed, "%g", u8"\u00D7");
+			hiSpeed(edit.hiSpeed);
 			select("hi_speed_ease", edit.hiSpeedEase, hiSpeedEaseNames);
 			number("hi_speed_skip_beat", edit.hiSpeedSkip, "%.3f", getString("beat"));
 			toggle("hi_speed_hide_notes", edit.hiSpeedHideNotes);
 			break;
 		case TimelineMode::InsertSkill:
 			select("skill_effect", edit.skillEffect, skillEffectTypes);
-			number("skill_level", edit.skillLevel, 1, 4);
+			skillLevel(edit.skillLevel);
 			break;
 		case TimelineMode::InsertFever:
 			lengthPicker(edit.lengthBeats);

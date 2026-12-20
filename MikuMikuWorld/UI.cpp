@@ -443,8 +443,12 @@ namespace MikuMikuWorld
 			b.x -= padding;
 			auto* caption = Typography::font(Typography::Role::Caption);
 			const float suffix = *unit ? caption->CalcTextSizeA(caption->FontSize, FLT_MAX, 0, unit).x + padding * 0.6f : 0;
-			if (ImGui::CalcTextSize(text).x + suffix <= b.x - a.x)
+			const float total = ImGui::CalcTextSize(text).x + suffix;
+			if (total <= b.x - a.x)
 			{
+				// Align the value and its suffix as one label, including in wide steppers.
+				a.x += (b.x - a.x - total) * alignX;
+				b.x = a.x + total;
 				ImGui::PushStyleColor(ImGuiCol_Text, ImLerp(ImGui::GetStyleColorVec4(ImGuiCol_Text),
 				                                            ImGui::GetStyleColorVec4(ImGuiCol_FrameBg), 0.20f));
 				Typography::Scope face(Typography::Role::Caption);
@@ -497,15 +501,47 @@ namespace MikuMikuWorld
 		return direction;
 	}
 
-	bool UI::integerStepper(const char* id, int& value, int minimum, int maximum, float width)
+	bool UI::integerStepper(const char* id, int& value, int minimum, int maximum, float width,
+	                        const char* unit)
 	{
 		int next = value;
+		bool typed = false;
 		const int step = stepper(id, width, value > minimum, value < maximum, [&](float w) {
-			numberField("##value", ImGuiDataType_S32, &next, "%d", "", w, 0.f, 0.5f);
+			typed = numberField("##value", ImGuiDataType_S32, &next, "%d", unit, w, 0.f, 0.5f);
 		});
+		if (!step && !typed) return false;
 		if (step) next = value + step;
 		next = std::clamp(next, minimum, maximum);
 		if (next == value) return false;
+		value = next;
+		return true;
+	}
+
+	bool UI::noteSpeedStepper(float& value, float width)
+	{
+		float next = value;
+		bool typed = false;
+		const int step = stepper("##noteSpeed", width, value > 1.f, value < 12.f, [&](float w) {
+			typed = numberField("##value", ImGuiDataType_Float, &next, "%.2f", "", w, 0.f, 0.5f);
+		}, ImDrawFlags_RoundCornersAll, u8"\u00B10.1");
+		if (!step && !typed) return false;
+		// Preserve the hundredths from manual input when moving in tenths.
+		if (step) next = (std::round(value * 100.f) + step * 10.f) / 100.f;
+		if (!std::isfinite(next)) return false;
+		next = std::clamp(next, 1.f, 12.f);
+		if (next == value) return false;
+		value = next;
+		return true;
+	}
+
+	bool UI::hiSpeedStepper(float& value, float width)
+	{
+		float next = value;
+		const int step = stepper("##hiSpeed", width, true, true, [&](float w) {
+			numberField("##value", ImGuiDataType_Float, &next, "%g", u8"\u00D7", w, 0.f, 0.5f);
+		}, ImDrawFlags_RoundCornersAll, u8"\u00B10.25\u00D7");
+		if (step) next = value + step * HI_SPEED_STEP;
+		if (!std::isfinite(next) || next == value) return false;
 		value = next;
 		return true;
 	}
@@ -516,6 +552,7 @@ namespace MikuMikuWorld
 
 	void UI::propertyLabel(const char* label)
 	{
+		ImGui::AlignTextToFramePadding();
 		ImGui::Text("%s", label);
 		ImGui::NextColumn();
 		ImGui::SetNextItemWidth(-1);
@@ -531,17 +568,8 @@ namespace MikuMikuWorld
 
 	bool UI::addIntProperty(const char* label, int& val, int lowerBound, int higherBound)
 	{
-		return addIntProperty(label, val, "%d", lowerBound, higherBound);
-	}
-
-	bool UI::addIntProperty(const char* label, int& val, const char* format, int lowerBound,
-	                        int higherBound)
-	{
 		propertyLabel(label);
-
-		int step = 1;
-		bool edited =
-		    ImGui::InputScalar(labelID(label), ImGuiDataType_S32, &val, &step, &step, format);
+		bool edited = numberField(labelID(label), ImGuiDataType_S32, &val, "%d", "", ImGui::GetContentRegionAvail().x);
 		if (edited && lowerBound != higherBound)
 			val = std::clamp(val, lowerBound, higherBound);
 		ImGui::NextColumn();
@@ -554,20 +582,7 @@ namespace MikuMikuWorld
 	{
 		propertyLabel(label);
 
-		bool edited = ImGui::InputFloat(labelID(label), &val, 1.0f, 10.f, format);
-		if (edited && lowerBound != higherBound)
-			val = std::clamp(val, lowerBound, higherBound);
-		ImGui::NextColumn();
-
-		return edited;
-	}
-
-	bool UI::addDoubleProperty(const char* label, double& val, const char* format,
-	                           double lowerBound, double higherBound, double step)
-	{
-		propertyLabel(label);
-
-		bool edited = ImGui::InputDouble(labelID(label), &val, step, 10.0, format);
+		bool edited = numberField(labelID(label), ImGuiDataType_Float, &val, format, "", ImGui::GetContentRegionAvail().x);
 		if (edited && lowerBound != higherBound)
 			val = std::clamp(val, lowerBound, higherBound);
 		ImGui::NextColumn();
@@ -856,48 +871,41 @@ namespace MikuMikuWorld
 	bool UI::timeSignatureSelect(int& numerator, int& denominator)
 	{
 		propertyLabel(getString("time_signature"));
-		bool edit = timeSignatureFields(numerator, denominator, ImGui::GetContentRegionAvail().x);
+		const float available = ImGui::GetContentRegionAvail().x;
+		const float width = std::min(available, 164 * Typography::scale());
+		ImGui::SetCursorPosX(ImGui::GetCursorPosX() + available - width);
+		bool edit = timeSignatureFields(numerator, denominator, width);
 		ImGui::NextColumn();
 		return edit;
 	}
 
 	bool UI::timeSignatureFields(int& numerator, int& denominator, float width)
 	{
-		const float controlWidth = std::max(1.f, (width - ImGui::CalcTextSize("/").x) / 2 - ImGui::GetStyle().ItemSpacing.x);
-		auto component = [&](const char* id, int& value, int count, auto valueAt) {
-			bool changed = false;
-			const auto pos = ImGui::GetCursorScreenPos();
-			const float h = ImGui::GetFrameHeight();
-			ImGui::SetNextItemWidth(controlWidth);
-			if (ImGui::BeginCombo(id, ""))
-			{
-				ImGui::PushStyleVar(ImGuiStyleVar_SelectableTextAlign, {1, 0.5f});
-				for (int i = 0; i < count; ++i)
-				{
-					const int item = valueAt(i);
-					const bool selected = item == value;
-					if (ImGui::Selectable(std::to_string(item).c_str(), selected) && !selected)
-					{
-						value = item;
-						changed = true;
-					}
-					if (selected) ImGui::SetItemDefaultFocus();
-				}
-				ImGui::PopStyleVar();
-				ImGui::EndCombo();
-			}
-			const float right = std::max(1.f, controlWidth - h - ImGui::GetStyle().FramePadding.x);
-			ImGui::RenderTextClipped(pos, pos+ImVec2{right,h}, std::to_string(value).c_str(),
-			                         nullptr, nullptr, {1, 0.5f});
-			return changed;
-		};
-		bool changed = component("##ts_num", numerator, 32, [](int i) { return i+1; });
-		ImGui::SameLine();
+		const float h = ImGui::GetFrameHeight();
+		const float gap = 6 * Typography::scale();
+		const float available = width - ImGui::CalcTextSize("/").x - 2 * gap;
+		const float comboWidth = std::min(available * 0.4f, h + ImGui::CalcTextSize("64").x + 2 * ImGui::GetStyle().FramePadding.x);
+		bool changed = integerStepper("##ts_num", numerator, MIN_TIME_SIGNATURE,
+		                              MAX_TIME_SIGNATURE_NUMERATOR, std::max(1.f, available - comboWidth));
+		ImGui::SameLine(0, gap);
 		ImGui::AlignTextToFramePadding();
 		ImGui::TextUnformatted("/");
-		ImGui::SameLine();
-		changed |= component("##ts_denom", denominator, (int)std::size(timeSignatureDenominators),
-		                     [](int i) { return timeSignatureDenominators[i]; });
+		ImGui::SameLine(0, gap);
+		ImGui::SetNextItemWidth(std::max(1.f, comboWidth));
+		if (ImGui::BeginCombo("##ts_denom", std::to_string(denominator).c_str()))
+		{
+			for (int item : timeSignatureDenominators)
+			{
+				const bool selected = item == denominator;
+				if (ImGui::Selectable(std::to_string(item).c_str(), selected) && !selected)
+				{
+					denominator = item;
+					changed = true;
+				}
+				if (selected) ImGui::SetItemDefaultFocus();
+			}
+			ImGui::EndCombo();
+		}
 		return changed;
 	}
 

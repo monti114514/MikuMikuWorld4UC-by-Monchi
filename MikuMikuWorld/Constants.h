@@ -19,6 +19,7 @@ namespace MikuMikuWorld
 	constexpr int MIN_TIME_SIGNATURE = 1;
 	constexpr int MAX_TIME_SIGNATURE_NUMERATOR = 32;
 	constexpr int MAX_TIME_SIGNATURE_DENOMINATOR = 64;
+	constexpr float HI_SPEED_STEP = 0.25f;
 	constexpr float MIN_BPM = 0.0f;
 	constexpr float MAX_BPM = 100000.0f;
 

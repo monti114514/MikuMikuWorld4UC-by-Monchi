@@ -5,6 +5,7 @@
 #include "../../IO.h"
 #include "../../Tempo.h"
 #include "TimelineEventControls.h"
+#include "../../Typography.h"
 #include "../../UI.h"
 #include "../../Utilities.h"
 
@@ -705,8 +706,13 @@ namespace MikuMikuWorld
 
 	void ScoreEditorTimeline::eventEditor(ScoreContext& context)
 	{
-		ImGui::SetNextWindowSize(ImVec2(300, -1), ImGuiCond_Always);
-		if (ImGui::BeginPopup("edit_event"))
+		const float scale = Typography::scale();
+		ImGui::SetNextWindowSize(ImVec2(300 * scale, -1), ImGuiCond_Always);
+		ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, 7 * scale);
+		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {12 * scale, 10 * scale});
+		const bool visible = ImGui::BeginPopup("edit_event");
+		ImGui::PopStyleVar(2);
+		if (visible)
 		{
 			std::string editLabel{ "edit_" };
 			editLabel.append(eventTypes[(int)eventEdit.type]);
@@ -722,7 +728,7 @@ namespace MikuMikuWorld
 					ImGui::SetColumnWidth(0, nextWidth);
 				return label;
 			};
-			float minimumColumnWidth = 30.f;
+			const float minimumColumnWidth = 30.f * scale;
 			ImGui::Text(getString(editLabel));
 			ImGui::Separator();
 
@@ -781,14 +787,14 @@ namespace MikuMikuWorld
 				if (UI::timeSignatureSelect(eventEdit.editTimeSignatureNumerator,
 				                            eventEdit.editTimeSignatureDenominator))
 				{
-					Score prev = context.score;
+					context.history.beginEdit("Change time signature", context.score, ImGui::GetActiveID());
 					TimeSignature& ts = context.score.timeSignatures[eventEdit.editId];
 					ts.numerator = std::clamp(abs(eventEdit.editTimeSignatureNumerator),
 					                          MIN_TIME_SIGNATURE, MAX_TIME_SIGNATURE_NUMERATOR);
 					ts.denominator = std::clamp(abs(eventEdit.editTimeSignatureDenominator),
 					                            MIN_TIME_SIGNATURE, MAX_TIME_SIGNATURE_DENOMINATOR);
 
-					context.pushHistory("Change time signature", std::move(prev));
+					context.refreshAfterEdit(false);
 				}
 				UI::endPropertyColumns();
 
@@ -819,9 +825,9 @@ namespace MikuMikuWorld
 				UI::beginPropertyColumns();
 				if (ImGui::IsWindowAppearing())
 					ImGui::SetColumnWidth(0, minimumColumnWidth);
-				UI::addFloatProperty(fitColumn(getString("hi_speed_speed")), eventEdit.editHiSpeed,
-				                     "%g");
-				eventEdited |= ImGui::IsItemDeactivatedAfterEdit();
+				UI::propertyLabel(fitColumn(getString("hi_speed_speed")));
+				eventEdited |= UI::hiSpeedStepper(eventEdit.editHiSpeed, ImGui::GetContentRegionAvail().x);
+				ImGui::NextColumn();
 				eventEdited |= UI::addSelectProperty(fitColumn(getString("hi_speed_ease")),
 				                                     eventEdit.editHiSpeedEase, hiSpeedEaseNames,
 				                                     arrayLength(hiSpeedEaseNames));
@@ -835,12 +841,12 @@ namespace MikuMikuWorld
 				HiSpeedChange& hiSpeed = context.score.hiSpeedChanges[eventEdit.editId];
 				if (eventEdited)
 				{
-					Score prev = context.score;
+					context.history.beginEdit("Change hi-speed", context.score, ImGui::GetActiveID());
 					hiSpeed.speed = eventEdit.editHiSpeed;
 					hiSpeed.skips = eventEdit.editHiSpeedSkip;
 					hiSpeed.ease = eventEdit.editHiSpeedEase;
 					hiSpeed.hideNotes = eventEdit.editHiSpeedHideNote;
-					context.pushHistory("Change hi-speed", std::move(prev));
+					context.refreshAfterEdit(false);
 				}
 				UI::endPropertyColumns();
 
@@ -872,17 +878,18 @@ namespace MikuMikuWorld
 				eventEdited |= UI::addSelectProperty(fitColumn(getString("skill_effect")),
 				                                     eventEdit.editSkillEffect, skillEffectTypes,
 				                                     arrayLength(skillEffectTypes));
-				eventEdited |= UI::addIntProperty(fitColumn(getString("skill_level")),
-				                                  eventEdit.editSkillLevel, "Lv.%d", 1, 4);
+				UI::propertyLabel(fitColumn(getString("skill_level")));
+				eventEdited |= UI::integerStepper("##level", eventEdit.editSkillLevel, 1, 4, ImGui::GetContentRegionAvail().x);
+				ImGui::NextColumn();
 				UI::endPropertyColumns();
 
 				SkillTrigger& skill = context.score.skills[eventEdit.editId];
 				if (eventEdited)
 				{
-					Score prev = context.score;
+					context.history.beginEdit("Change skill trigger", context.score, ImGui::GetActiveID());
 					skill.effect = eventEdit.editSkillEffect;
 					skill.level = static_cast<uint8_t>(std::clamp(eventEdit.editSkillLevel, 1, 4));
-					context.pushHistory("Change skill trigger", std::move(prev));
+					context.refreshAfterEdit(false);
 				}
 
 				ImGui::Separator();

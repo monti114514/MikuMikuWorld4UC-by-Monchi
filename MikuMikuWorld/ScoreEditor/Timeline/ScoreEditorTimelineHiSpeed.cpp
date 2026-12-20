@@ -247,7 +247,7 @@ namespace MikuMikuWorld
 
 					dragAccumulatedSpeed += ImGui::GetIO().MouseDelta.x * speedPerPixel;
 
-					float newSpeed = std::round(dragAccumulatedSpeed * 4.0f) / 4.0f;
+					float newSpeed = std::round(dragAccumulatedSpeed / HI_SPEED_STEP) * HI_SPEED_STEP;
 
 					int originalTick = prevScoreForDrag.hiSpeedChanges[current.ID].tick;
 					float originalSpeed = prevScoreForDrag.hiSpeedChanges[current.ID].speed;
@@ -347,7 +347,7 @@ namespace MikuMikuWorld
 		if (ImGui::IsMouseDoubleClicked(0) && !UI::isAnyPopupOpen() && allowInsert) {
 			float normalizedX = std::clamp((mousePos.x - drawableStartX) / drawableWidth, 0.0f, 1.0f);
 			float newSpeed = activeMin + (normalizedX * (activeMax - activeMin));
-			newSpeed = std::round(newSpeed * 4.0f) / 4.0f;
+			newSpeed = std::round(newSpeed / HI_SPEED_STEP) * HI_SPEED_STEP;
 
 			bool canAdd = true;
 			for (const auto& [id, hsc] : context.score.hiSpeedChanges) {

@@ -31,6 +31,15 @@ int main()
 		HiSpeedChange b{ 2, 480, 3.0f, 2, 1.5f, static_cast<HiSpeedEaseType>(1) };
 		HiSpeedEdit edit;
 		assert(!edit.changed());
+		edit.speedDelta = -HI_SPEED_STEP;
+		assert(edit.changed());
+		edit.apply(a, a);
+		edit.apply(b, a);
+		assert(a.speed == 0.75f && b.speed == 2.75f && b.skips == 1.5f && b.ease != a.ease);
+		edit.speedDelta = HI_SPEED_STEP;
+		edit.apply(a, a);
+		edit.apply(b, a);
+		edit = {};
 		edit.hideNotes = true;
 		a.hideNotes = true;
 		edit.apply(b, a);

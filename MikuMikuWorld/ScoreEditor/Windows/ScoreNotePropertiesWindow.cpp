@@ -20,7 +20,7 @@ namespace MikuMikuWorld
 		{
 			const float s = unit(), gap = 10*s;
 			const float room = ImGui::GetContentRegionAvail().x - 6*s;
-			const bool two = second && room >= 160*s;
+			const bool two = second && room >= 2 * 94*s + gap;
 			const float w = std::max(1.f, two ? (room-gap)/2 : room);
 			ImGui::Indent(3*s);
 			const auto origin = ImGui::GetCursorScreenPos();
@@ -48,11 +48,14 @@ namespace MikuMikuWorld
 			ImGui::Dummy({0, 5*s});
 		}
 
-		bool mixedSpeed(const char* label, float& value, bool mixed, const char* suffix)
+		float minimumWidth(const Score& score, const Note& note)
 		{
-			if (!mixed) return number(label, value, "%.3f", suffix);
-			Field field(label, 108);
-			return mixedInput("##value", value, field.width);
+			if (!note.isHold()) return 0.5f;
+			const auto& hold = score.holdNotes.at(note.getType() == NoteType::Hold ? note.ID : note.parentID);
+			if (note.getType() == NoteType::Hold) return hold.startType == HoldNoteType::Normal ? 0.5f : 0.f;
+			if (note.getType() == NoteType::HoldEnd) return hold.endType == HoldNoteType::Normal ? 0.5f : 0.f;
+			const int index = findHoldStep(hold, note.ID);
+			return index >= 0 && hold.steps[index].type != HoldStepType::Normal ? 0.f : 0.5f;
 		}
 
 		// A nudge must not move just part of a selection, cross a hold endpoint,
@@ -350,10 +353,10 @@ namespace MikuMikuWorld
 						beginChange();
 						skill.effect = effect;
 					}
-					if (number("skill_level", level, 1, 4))
+					if (skillLevel(level))
 					{
 						beginChange();
-						skill.level = static_cast<uint8_t>(std::clamp(level, 1, 4));
+						skill.level = static_cast<uint8_t>(level);
 					}
 				}
 				break;
@@ -415,37 +418,38 @@ namespace MikuMikuWorld
 		heading(ICON_FA_CLOCK, "inspector_position");
 		if (first)
 		{
+			const float left = MIN_LANE - context.workingData.laneExtension;
+			const float right = MAX_LANE + 1 + context.workingData.laneExtension;
+			bool canMoveLeft = true, canGrow = true, canShrink = true;
+			for (auto id : notes)
+			{
+				const auto& n = score.notes.at(id);
+				canMoveLeft &= n.lane - 1 >= left;
+				canGrow &= n.lane + n.width + 1 <= right;
+				if (canShrink && n.width < 1.5f)
+					canShrink = n.width >= 1 && minimumWidth(score, n) == 0;
+			}
 			pairedFields("lane", "width", [&](bool width, float w) {
 				const auto member = width ? &Note::width : &Note::lane;
 				float value = first->*member;
 				const bool multiple = std::any_of(notes.begin(), notes.end(), [&](auto id) {
 					return score.notes.at(id).*member != value;
 				});
-				const bool changed = multiple ? mixedInput("##value", value, w)
-				    : UI::numberField("##value", ImGuiDataType_Float, &value, "%.7g", "", w);
-				if (!changed || !std::isfinite(value)) return;
-				beginChange();
-				if (!width)
-				{
-					for (auto id : notes) score.notes.at(id).lane = value;
-					return;
-				}
+				bool typed = false;
+				const int delta = UI::stepper("##position", w, width ? canShrink : canMoveLeft, canGrow, [&](float field) {
+					typed = multiple ? mixedInput("##value", value, field)
+					    : UI::numberField("##value", ImGuiDataType_Float, &value, "%.7g", "", field, 0.f, 0.5f);
+				});
+				if (!delta && (!typed || !std::isfinite(value))) return;
+				// Relative edits keep the spacing and fractional parts of the entire selection.
 				for (auto id : notes)
 				{
 					auto& n = score.notes.at(id);
-					bool allowZero = false;
-					if (n.isHold())
-					{
-						const auto& h = score.holdNotes.at(n.getType() == NoteType::Hold ? id : n.parentID);
-						if (n.getType() == NoteType::Hold) allowZero = h.startType != HoldNoteType::Normal;
-						else if (n.getType() == NoteType::HoldEnd) allowZero = h.endType != HoldNoteType::Normal;
-						else
-						{
-							const int index = findHoldStep(h, id);
-							allowZero = index >= 0 && h.steps[index].type != HoldStepType::Normal;
-						}
-					}
-					n.width = std::max(allowZero ? 0.f : 0.5f, value);
+					float next = delta ? n.*member + delta : value;
+					if (width && !delta) next = std::max(minimumWidth(score, n), next);
+					if (n.*member == next) continue;
+					beginChange();
+					n.*member = next;
 				}
 			});
 		}
@@ -686,9 +690,14 @@ namespace MikuMikuWorld
 				return std::any_of(speeds.begin(), speeds.end(),
 				    [&](id_t id) { return score.hiSpeedChanges.at(id).*member != input.*member; });
 			};
-			edit.speed = mixedSpeed("hi_speed_speed", input.speed, mixed(&HiSpeedChange::speed), u8"\u00D7");
+			edit.speed = hiSpeed(input.speed, mixed(&HiSpeedChange::speed) ? &edit.speedDelta : nullptr);
 			edit.ease = select("hi_speed_ease", input.ease, hiSpeedEaseNames, mixed(&HiSpeedChange::ease));
-			edit.skips = mixedSpeed("hi_speed_skip_beat", input.skips, mixed(&HiSpeedChange::skips), getString("beat"));
+			if (mixed(&HiSpeedChange::skips))
+			{
+				Field field("hi_speed_skip_beat", 108);
+				edit.skips = mixedInput("##value", input.skips, field.width);
+			}
+			else edit.skips = number("hi_speed_skip_beat", input.skips, "%.3f", getString("beat"));
 			edit.hideNotes = toggle("hi_speed_hide_notes", input.hideNotes, mixed(&HiSpeedChange::hideNotes));
 			if (edit.changed())
 			{

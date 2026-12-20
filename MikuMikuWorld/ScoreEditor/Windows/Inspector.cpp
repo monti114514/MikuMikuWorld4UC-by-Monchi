@@ -120,9 +120,27 @@ namespace MikuMikuWorld::Inspector
 		return changed;
 	}
 
+	bool skillLevel(int& value)
+	{
+		Field field("skill_level", 96, 84);
+		return UI::integerStepper("##level", value, 1, 4, field.width);
+	}
+
+	bool hiSpeed(float& value, float* mixedDelta)
+	{
+		Field field("hi_speed_speed", 124, 102);
+		if (!mixedDelta) return UI::hiSpeedStepper(value, field.width);
+		bool edited = false;
+		const int direction = UI::stepper("##hiSpeed", field.width, true, true, [&](float w) {
+			edited = mixedInput("##value", value, w);
+		}, ImDrawFlags_RoundCornersAll, u8"\u00B10.25\u00D7");
+		*mixedDelta = direction * HI_SPEED_STEP;
+		return edited;
+	}
+
 	bool timeSignature(int& numerator, int& denominator)
 	{
-		Field field("time_signature", 154, 132);
+		Field field("time_signature", 164, 148);
 		return UI::timeSignatureFields(numerator, denominator, field.width);
 	}
 
