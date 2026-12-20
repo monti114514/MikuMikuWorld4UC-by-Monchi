@@ -517,6 +517,9 @@
     <ClInclude Include="ScoreEditor\Context\HistoryManager.h">
       <Filter>ScoreEditor\Context</Filter>
     </ClInclude>
+    <ClInclude Include="ScoreEditor\Context\TimeEdit.h">
+      <Filter>ScoreEditor\Context</Filter>
+    </ClInclude>
     <ClInclude Include="ScoreEditor\Context\HiSpeedEdit.h">
       <Filter>ScoreEditor\Context</Filter>
     </ClInclude>

@@ -5,6 +5,7 @@
 #include "../../Utilities.h"
 #include <algorithm>
 #include <cmath>
+#include <set>
 
 namespace MikuMikuWorld
 {
@@ -47,36 +48,6 @@ namespace MikuMikuWorld
 			ImGui::Dummy({0, 5*s});
 		}
 
-		bool editTime(int& tick, int division)
-		{
-			bool changed = false;
-			pairedFields("beat", config.showTickInProperties ? "tick" : nullptr, [&](bool ticks, float w) {
-				if (ticks)
-				{
-					if (UI::numberField("##value", ImGuiDataType_S32, &tick, "%d", "", w))
-					{
-						tick = std::max(0, tick);
-						changed = true;
-					}
-					return;
-				}
-				double beat = tick / double(TICKS_PER_BEAT);
-				changed = UI::numberField("##value", ImGuiDataType_Double, &beat, "%.3f", "", w);
-				if (ImGui::IsItemActive())
-				{
-					const int delta = (int)ImGui::IsKeyPressed(ImGuiKey_UpArrow) - (int)ImGui::IsKeyPressed(ImGuiKey_DownArrow);
-					if (delta)
-					{
-						beat += delta * (ImGui::GetIO().KeyShift ? 16.0 : 4.0) / std::max(1, division);
-						changed = true;
-					}
-				}
-				changed &= std::isfinite(beat);
-				if (changed) tick = (int)std::clamp(std::round(beat*TICKS_PER_BEAT), 0.0, double(INT_MAX));
-			});
-			return changed;
-		}
-
 		bool mixedSpeed(const char* label, float& value, bool mixed, const char* suffix)
 		{
 			if (!mixed) return number(label, value, "%.3f", suffix);
@@ -84,54 +55,158 @@ namespace MikuMikuWorld
 			return mixedInput("##value", value, field.width);
 		}
 
+		// A nudge must not move just part of a selection, cross a hold endpoint,
+		// or merge two speed changes on the same layer.
+		bool canShift(const ScoreContext& context, int delta, const std::unordered_set<int>& holds)
+		{
+			const auto& score = context.score;
+			auto moved = [&](id_t id) {
+				return score.notes.at(id).tick + (context.selectedNotes.count(id) ? delta : 0);
+			};
+			for (auto id : holds)
+			{
+				const auto& hold = score.holdNotes.at(id);
+				const int start = moved(id), end = moved(hold.end);
+				if (start > end) return false;
+				for (const auto& step : hold.steps)
+				{
+					const int tick = moved(step.ID);
+					if (tick < start || tick > end) return false;
+				}
+			}
+			const auto& speeds = context.selectedHiSpeedChanges;
+			if (speeds.empty()) return true;
+			std::set<std::pair<int, int>> destinations;
+			for (auto id : speeds)
+			{
+				const auto& speed = score.hiSpeedChanges.at(id);
+				destinations.emplace(speed.layer, speed.tick + delta);
+			}
+			for (const auto& [id, speed] : score.hiSpeedChanges)
+				if (!speeds.count(id) && destinations.count({speed.layer, speed.tick})) return false;
+			return true;
+		}
+
 	}
 
-	// A heterogeneous time selection must not collapse onto the first digit typed.
-	bool ScoreNotePropertiesWindow::editMixedTime(ImGuiID selection, int count, int& tick)
+	TimeEdit ScoreNotePropertiesWindow::editTime(int division, int earliest, int latest, ImGuiID selection, int count)
 	{
-		if (draftSelection != selection || (editTicks && !config.showTickInProperties))
+		const bool mixed = earliest != latest;
+		if (!mixed || draftSelection != selection || (editTicks && !config.showTickInProperties))
 		{
-			draftSelection = selection;
+			draftSelection = mixed ? selection : 0;
 			draftBeat.clear();
 			draftTick.clear();
 			editTicks = false;
 		}
-		ImGui::PushID((int)selection);
-		pairedFields("beat", config.showTickInProperties ? "tick" : nullptr, [&](bool ticks, float w) {
-			auto& text = ticks ? draftTick : draftBeat;
-			ImGui::SetNextItemWidth(w);
-			if (ImGui::InputTextWithHint("##draft", getString("mixed_values"), &text,
-			                             ImGuiInputTextFlags_CharsDecimal | ImGuiInputTextFlags_AutoSelectAll))
-			{
-				editTicks = ticks;
-				(ticks ? draftBeat : draftTick).clear();
-			}
-		});
+
+		TimeEdit edit;
+		const bool showTicks = config.showTickInProperties;
+		const float s = unit();
+		const float width = std::max(1.f, ImGui::GetContentRegionAvail().x - 6*s);
+		const int beatStep = TimeEdit::beatStep(division);
+		const std::string beatHint = Utilities::getDivisionString(division) +
+		    (showTicks ? IO::formatString(u8"  ·  ±%d %s", beatStep, getString("tick")) : "");
+		const std::string tickHint = std::string(u8"±1 ") + getString("tick");
+		const float unitWidth = ImGui::GetStyle().FramePadding.x + std::max(
+		    ImGui::CalcTextSize(getString("beat")).x, showTicks ? ImGui::CalcTextSize(getString("tick")).x : 0.f);
+
+		// Stack both units in a single frame. Even a narrow inspector has room for
+		// a full tick value, and the +/- targets stay in the same two columns.
+		ImGui::Indent(3*s);
+		auto row = [&](bool ticks) {
+			const int step = ticks ? 1 : beatStep;
+			const auto corners = !showTicks ? ImDrawFlags_RoundCornersAll :
+			    ticks ? ImDrawFlags_RoundCornersBottom : ImDrawFlags_RoundCornersTop;
+			const char* key = ticks ? "tick" : "beat";
+			const int direction = UI::stepper(key, width, earliest >= step, latest <= INT_MAX - step, [&](float w) {
+				const auto start = ImGui::GetCursorScreenPos();
+				const char* label = getString(key);
+				const float pad = ImGui::GetStyle().FramePadding.x;
+				const float labelWidth = std::min(w * 0.4f, unitWidth);
+				ImGui::PushStyleColor(ImGuiCol_Text, Layout::muted());
+				ImGui::RenderTextClipped(start + ImVec2{pad, 0}, start + ImVec2{labelWidth, ImGui::GetFrameHeight()},
+				                         label, nullptr, nullptr, {0, 0.5f});
+				ImGui::PopStyleColor();
+				ImGui::SetCursorScreenPos(start + ImVec2{labelWidth, 0});
+				w = std::max(1.f, w - labelWidth);
+				if (mixed)
+				{
+					auto& text = ticks ? draftTick : draftBeat;
+					ImGui::SetNextItemWidth(w);
+					if (ImGui::InputTextWithHint("##draft", getString("mixed_values"), &text,
+					        ImGuiInputTextFlags_CharsDecimal | ImGuiInputTextFlags_AutoSelectAll))
+					{
+						editTicks = ticks;
+						(ticks ? draftBeat : draftTick).clear();
+					}
+				}
+				else if (ticks)
+				{
+					ImS64 value = earliest;
+					if (UI::numberField("##value", ImGuiDataType_S64, &value, "%lld", "", w))
+						edit.absolute = TimeEdit::fromInput((double)value, true);
+				}
+				else
+				{
+					double beat = earliest / double(TICKS_PER_BEAT);
+					if (UI::numberField("##value", ImGuiDataType_Double, &beat, "%.3f", "", w))
+						edit.absolute = TimeEdit::fromInput(beat, false);
+				}
+
+				if (ImGui::IsItemActive() && !mixed)
+				{
+					const int arrow = int(ImGui::IsKeyPressed(ImGuiKey_UpArrow)) - int(ImGui::IsKeyPressed(ImGuiKey_DownArrow));
+					const int delta = arrow * step * (!ticks && ImGui::GetIO().KeyShift ? 4 : 1);
+					if (delta && earliest >= -delta && latest <= INT_MAX - delta)
+					{
+						edit.delta = delta;
+						ImGui::ClearActiveID();
+						ImGui::SetKeyboardFocusHere(-1);
+					}
+				}
+			}, corners, ticks ? tickHint.c_str() : beatHint.c_str());
+			if (direction) edit.delta = direction * step;
+		};
+		row(false);
+		if (showTicks)
+		{
+			// Share the seam instead of drawing two adjacent outlines.
+			ImGui::SetCursorPosY(ImGui::GetCursorPosY() - 1);
+			row(true);
+		}
+		ImGui::Unindent(3*s);
+		ImGui::Dummy({0, 5*s});
+
+		if (edit.delta)
+		{
+			edit.absolute.reset();
+			draftSelection = 0;
+			return edit;
+		}
+
+		// Only explicit, confirmed input may collapse a mixed selection to one time.
 		const auto& text = editTicks ? draftTick : draftBeat;
-		bool apply = false;
-		if (!text.empty())
+		if (mixed && !text.empty())
 		{
 			double parsed{};
 			const auto end = text.data() + text.size();
 			const auto result = std::from_chars(text.data(), end, parsed);
-			const double next = std::round(parsed * (editTicks ? 1 : TICKS_PER_BEAT));
-			const bool valid = result.ec == std::errc{} && result.ptr == end && parsed >= 0 &&
-			                   (!editTicks || parsed == next) && next <= INT_MAX;
-			if (valid) ImGui::TextWrapped(getString("inspector_align"), count, next/TICKS_PER_BEAT);
+			const auto next = result.ec == std::errc{} && result.ptr == end ?
+			    TimeEdit::fromInput(parsed, editTicks) : std::nullopt;
+			if (next) ImGui::TextWrapped(getString("inspector_align"), count, *next / double(TICKS_PER_BEAT));
 			else caption(getString("inspector_invalid_time"));
 			const float gap = ImGui::GetStyle().ItemSpacing.x;
 			const float w = std::max(1.f, (ImGui::GetContentRegionAvail().x - gap)/2);
 			const bool cancel = Layout::quietButton(getString("cancel"), {w,0}) || ImGui::IsKeyPressed(ImGuiKey_Escape);
 			ImGui::SameLine();
-			ImGui::BeginDisabled(!valid);
-			apply = UI::primaryButton(getString("prefs_accept"), {w,0}) && !cancel;
+			ImGui::BeginDisabled(!next);
+			if (UI::primaryButton(getString("prefs_accept"), {w,0}) && !cancel) edit.absolute = next;
 			ImGui::EndDisabled();
-			if (apply) tick = (int)next;
-			if (apply || cancel) draftSelection = 0;
+			if (edit.absolute || cancel) draftSelection = 0;
 			ImGui::Dummy({0, 4*unit()});
 		}
-		ImGui::PopID();
-		return apply;
+		return edit;
 	}
 
 	void ScoreNotePropertiesWindow::update(ScoreContext& context, int currentDivision)
@@ -172,8 +247,17 @@ namespace MikuMikuWorld
 				return;
 			}
 			heading(ICON_FA_CLOCK, "inspector_position");
-			if (editTime(selectedTick, currentDivision))
-				edited = context.setMetaEventTick(selectedMeta, selectedTick, ImGui::GetActiveID());
+			const bool fixed = selectedMeta.kind == MetaEventKind::TimeSignature ||
+			    (selectedMeta.kind == MetaEventKind::Bpm && selectedTick == 0);
+			ImGui::PushID((int)selectedMeta.kind);
+			ImGui::PushID(selectedMeta.key);
+			ImGui::BeginDisabled(fixed);
+			const int nextTick = editTime(currentDivision, selectedTick, selectedTick).apply(selectedTick);
+			ImGui::EndDisabled();
+			ImGui::PopID();
+			ImGui::PopID();
+			if (selectedTick != nextTick)
+				edited = context.setMetaEventTick(selectedMeta, nextTick, ImGui::GetActiveID());
 			divider();
 			switch (selectedMeta.kind)
 			{
@@ -297,22 +381,35 @@ namespace MikuMikuWorld
 		if ((!notes.empty() && !score.notes.count(*notes.begin())) ||
 		    (!speeds.empty() && !score.hiSpeedChanges.count(*speeds.begin()))) return;
 		const Note* first = notes.empty() ? nullptr : &score.notes.at(*notes.begin());
-		int tick = first ? first->tick : score.hiSpeedChanges.at(*speeds.begin()).tick;
+		int earliest = INT_MAX, latest = 0;
 		const int layer = first ? first->layer : score.hiSpeedChanges.at(*speeds.begin()).layer;
-		bool mixedTick = false, mixedLayer = false;
+		bool mixedLayer = false, fixedTime = false;
 		ImGuiID selection = ImGui::GetID("##selection");
 		auto inspect = [&](const auto& item) {
-			mixedTick |= item.tick != tick;
+			earliest = std::min(earliest, item.tick);
+			latest = std::max(latest, item.tick);
 			mixedLayer |= item.layer != layer;
 			selection = ImHashData(&item.ID, sizeof(item.ID), selection);
 		};
 		for (auto id : notes) inspect(score.notes.at(id));
-		for (auto id : speeds) inspect(score.hiSpeedChanges.at(id));
+		for (auto id : speeds)
+		{
+			const auto& speed = score.hiSpeedChanges.at(id);
+			fixedTime |= speed.tick == 0;
+			inspect(speed);
+		}
 		ImGui::PushID((int)selection);
 		if (count > 1)
 		{
 			const auto summary = IO::formatString(getString("selection_count"), (int)notes.size(), (int)speeds.size());
-			caption(summary.c_str());
+			Typography::Scope font(Typography::Role::Caption);
+			if (ImGui::CalcTextSize(summary.c_str()).x <= ImGui::GetContentRegionAvail().x)
+				caption(summary.c_str());
+			else
+			{
+				caption(IO::formatString(getString("selection_total"), count).c_str());
+				UI::tooltip(summary.c_str());
+			}
 		}
 
 		heading(ICON_FA_CLOCK, "inspector_position");
@@ -352,12 +449,27 @@ namespace MikuMikuWorld
 				}
 			});
 		}
-		if (!mixedTick) draftSelection = 0;
-		if (mixedTick ? editMixedTime(selection, count, tick) : editTime(tick, currentDivision))
+		ImGui::BeginDisabled(fixedTime);
+		const auto time = editTime(currentDivision, earliest, latest, selection, count);
+		ImGui::EndDisabled();
+		if (time.delta || (time.absolute && (earliest != latest || *time.absolute != earliest)))
 		{
-			beginChange();
-			for (auto id : notes) score.notes.at(id).tick = tick;
-			for (auto id : speeds) score.hiSpeedChanges.at(id).tick = tick;
+			const auto holds = context.getHoldsFromSelection();
+			if (!time.delta || canShift(context, time.delta, holds))
+			{
+				beginChange();
+				for (auto id : notes)
+				{
+					auto& tick = score.notes.at(id).tick;
+					tick = time.apply(tick);
+				}
+				for (auto id : speeds)
+				{
+					auto& tick = score.hiSpeedChanges.at(id).tick;
+					tick = time.apply(tick);
+				}
+				for (auto id : holds) sortHoldSteps(score, score.holdNotes.at(id));
+			}
 		}
 		{
 			Field field("layer");

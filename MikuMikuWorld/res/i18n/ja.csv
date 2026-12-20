@@ -513,6 +513,7 @@ sus_issue_hold_step_layer,Hold Step LayerはSUSに保存されません
 sus_issue_hold_ease,対応していないホールド補間を持つホールドはSUS出力から除外されます
 mixed_values, 複数の値
 selection_count, 選択中　ノーツ %d 件・ハイスピード %d 件
+selection_total, %d 件を選択中
 multi_meta, 複数のイベントを選択中です。1件ずつ編集できます。
 save_compat_title, 一部の編集情報を保存できません
 save_compat_detail, .unchmmws 形式ではレイヤーの構成や音源の編集情報などが失われます。すべての情報を残すには .mchmmws 形式で保存してください。

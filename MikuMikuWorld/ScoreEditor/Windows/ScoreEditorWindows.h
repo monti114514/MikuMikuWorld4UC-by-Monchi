@@ -4,6 +4,7 @@
 #include "../../InputBinding.h"
 #include "../../NotesPreset.h"
 #include "ScoreEditorTimeline.h"
+#include "TimeEdit.h"
 #include "../../Stopwatch.h"
 
 namespace MikuMikuWorld
@@ -33,7 +34,7 @@ namespace MikuMikuWorld
 		ImGuiID draftSelection{};
 		std::string draftBeat, draftTick;
 		bool editTicks{};
-		bool editMixedTime(ImGuiID selection, int count, int& tick);
+		TimeEdit editTime(int division, int earliest, int latest, ImGuiID selection = 0, int count = 1);
 
 	  public:
 		void update(ScoreContext& context, int currentDivision);

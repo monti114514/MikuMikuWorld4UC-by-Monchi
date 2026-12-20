@@ -358,6 +358,7 @@
     <ClInclude Include="ScoreEditor\Windows\Inspector.h" />
     <ClInclude Include="ScoreEditor\Windows\SettingsLayout.h" />
     <ClInclude Include="ScoreEditor\Context\HiSpeedEdit.h" />
+    <ClInclude Include="ScoreEditor\Context\TimeEdit.h" />
     <ClInclude Include="ScoreEditor\Timeline\ScoreMetaEventUtils.h" />
     <ClInclude Include="ScorePreview\ScorePreview.h" />
     <ClInclude Include="Score\Serialization\ScoreSerializer.h" />

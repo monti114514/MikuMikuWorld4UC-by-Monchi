@@ -513,6 +513,7 @@ sus_issue_hold_step_layer,Hold Step Layer is not saved in SUS
 sus_issue_hold_ease,Holds with unsupported easing settings will be skipped in SUS export
 mixed_values,Multiple values
 selection_count,Selected notes %d / Hi-speeds %d
+selection_total,%d selected
 multi_meta,Select one event at a time to edit it.
 save_compat_title,Some editor data cannot be saved
 save_compat_detail,The .unchmmws format discards editor data such as layer folders or audio edits. Save as .mchmmws to keep all editor data.

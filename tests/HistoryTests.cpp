@@ -2,12 +2,30 @@
 #include "AudioTrackUtils.h"
 #include "ScoreEditor/Context/HistoryManager.h"
 #include "ScoreEditor/Context/HiSpeedEdit.h"
+#include "ScoreEditor/Context/TimeEdit.h"
 #include <cassert>
 
 using namespace MikuMikuWorld;
 
 int main()
 {
+	{
+		assert(TimeEdit::beatStep(4) == 480);
+		assert(TimeEdit::beatStep(8) == 240);
+		assert(TimeEdit::beatStep(16) == 120);
+		assert(TimeEdit::beatStep(12) == 160);
+		assert(TimeEdit::beatStep(1920) == 1);
+		TimeEdit move;
+		move.delta = TimeEdit::beatStep(16);
+		assert(move.apply(1921) == 2041 && move.apply(2161) == 2281);
+		move.delta = -1;
+		assert(move.apply(1921) == 1920);
+		assert(TimeEdit::fromInput(4.002, false) == 1921);
+		assert(TimeEdit::fromInput(1921, true) == 1921);
+		assert(!TimeEdit::fromInput(1.5, true));
+		assert(!TimeEdit::fromInput(-1, false));
+		assert(!TimeEdit::fromInput(1e12, false));
+	}
 	{
 		HiSpeedChange a{ 1, 0, 1.0f };
 		HiSpeedChange b{ 2, 480, 3.0f, 2, 1.5f, static_cast<HiSpeedEaseType>(1) };
