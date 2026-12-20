@@ -1,4 +1,5 @@
 #include "ScoreEditorWindows.h"
+#include "Inspector.h"
 #include "../../ApplicationConfiguration.h"
 #include "ScoreContext.h"
 #include "../../UI.h"
@@ -111,30 +112,21 @@ namespace MikuMikuWorld
 				bool forceNoteSpeedEnabled = selectedLayer.forceNoteSpeed >= 1.0f &&
 				                             selectedLayer.forceNoteSpeed <= 12.0f;
 				float forceNoteSpeed = forceNoteSpeedEnabled ? selectedLayer.forceNoteSpeed : 6.0f;
-				bool forceNoteSpeedEdited = false;
-
-				UI::beginPropertyColumns();
-				UI::propertyLabel(getString("layer_force_note_speed_enabled"));
-				forceNoteSpeedEdited |= ImGui::Checkbox("##layer_force_note_speed_enabled", &forceNoteSpeedEnabled);
-				ImGui::NextColumn();
+				ImGui::PushID(selectedLayerIndex);
+				bool forceNoteSpeedEdited = Inspector::toggle("layer_force_note_speed_enabled", forceNoteSpeedEnabled);
 				if (forceNoteSpeedEnabled)
 				{
-					forceNoteSpeedEdited |= UI::addFloatProperty(
-					    getString("layer_force_note_speed"), forceNoteSpeed, "%.2fx", 1.0f, 12.0f);
+					Inspector::Field field("notes_speed", 112, 96);
+					forceNoteSpeedEdited |= UI::noteSpeedStepper(forceNoteSpeed, field.width);
 				}
-				UI::endPropertyColumns();
+				ImGui::PopID();
 
 				if (forceNoteSpeedEdited)
 				{
-					if (forceNoteSpeed < 1.0f)
-						forceNoteSpeed = 1.0f;
-					else if (forceNoteSpeed > 12.0f)
-						forceNoteSpeed = 12.0f;
-
-					Score prev = context.score;
+					context.history.beginEdit("Change layer force note speed", context.score, ImGui::GetActiveID());
 					context.score.layers[selectedLayerIndex].forceNoteSpeed =
 					    forceNoteSpeedEnabled ? forceNoteSpeed : 0.0f;
-					context.pushHistory("Change layer force note speed", std::move(prev));
+					context.refreshAfterEdit(false);
 				}
 				ImGui::Separator();
 			}

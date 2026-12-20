@@ -9,7 +9,7 @@ namespace MikuMikuWorld::Preferences
 {
 	using P = EditorPreferences;
 	enum class Page { General, Timeline, Preview, Keys };
-	enum class Control { Toggle, Pixels, Count, Multiplier, Limit, Percent, Opacity, Time, Speed,
+	enum class Control { Toggle, Pixels, Minutes, Count, Multiplier, Limit, Percent, Opacity, Time, Speed,
 	                     Language, Theme, Profile, File, HeightMode };
 	using Field = std::variant<bool P::*, int P::*, float P::*, std::string P::*, BaseTheme P::*>;
 
@@ -44,7 +44,7 @@ namespace MikuMikuWorld::Preferences
 		{ Page::General, "auto_save", "autoSaveEnabled", "prefs_autosave_toggle",
 		  &P::autoSaveEnabled },
 		{ Page::General, "auto_save", "autoSaveInterval", "prefs_interval",
-		  &P::autoSaveInterval, Control::Count, &P::autoSaveEnabled },
+		  &P::autoSaveInterval, Control::Minutes, &P::autoSaveEnabled },
 		{ Page::General, "auto_save", "autoSaveMaxCount", "prefs_files",
 		  &P::autoSaveMaxCount, Control::Count, &P::autoSaveEnabled },
 

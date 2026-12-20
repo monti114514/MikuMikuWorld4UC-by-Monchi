@@ -150,6 +150,25 @@ namespace MikuMikuWorld
 			}
 		}
 
+		constexpr float stepperWidth = 124.f;
+
+		// Adjacent sliders share their end point, even when only the speed has buttons.
+		float numberWidth(const Setting& item, bool compact)
+		{
+			switch (item.control)
+			{
+			case Control::Pixels:
+			case Control::Minutes:
+			case Control::Speed: return stepperWidth;
+			case Control::Count: return compact ? 80.f : stepperWidth;
+			case Control::Percent:
+			case Control::Opacity:
+				if (compact) return 62.f;
+				return item.page == Page::Preview ? stepperWidth : 88.f;
+			default: return 88.f;
+			}
+		}
+
 		void drawNumber(P& p, const Setting& item, float width, bool compact)
 		{
 			const float scale = Layout::unit();
@@ -166,7 +185,7 @@ namespace MikuMikuWorld
 			float& target = p.*std::get<float P::*>(item.field);
 			const float factor = percent ? 100.0f : 1.0f;
 			float value = target * factor;
-			const float field = std::min(width, (compact && percent ? 62 : 88) * scale);
+			const float field = std::min(width, numberWidth(item, compact) * scale);
 			bool changed = false;
 			if (slider && width > field + 64 * scale)
 			{
@@ -175,7 +194,8 @@ namespace MikuMikuWorld
 				ImGui::SameLine();
 			}
 			else ImGui::SetCursorPosX(ImGui::GetCursorPosX() + width - field);
-			changed |= UI::numberField("##number", ImGuiDataType_Float, &value, format, unit, field);
+			changed |= kind == Control::Speed ? UI::noteSpeedStepper(value, field)
+			    : UI::numberField("##number", ImGuiDataType_Float, &value, format, unit, field);
 			if (changed && std::isfinite(value)) target = std::clamp(value, lo, hi) / factor;
 		}
 
@@ -196,21 +216,25 @@ namespace MikuMikuWorld
 				                    p.matchNotesSizeToTimeline, width);
 				break;
 			case Control::Pixels:
+			case Control::Minutes:
 			case Control::Count:
 			{
 				auto member = std::get<int P::*>(item.field);
 				const bool pixels = item.control == Control::Pixels;
 				const bool height = member == &P::notesHeight;
 				int value = height && p.matchNotesSizeToTimeline ? p.timelineWidth : p.*member;
-				const float field = std::min(width, 88 * scale);
+				const float field = std::min(width, numberWidth(item, compact) * scale);
 				ImGui::SetCursorPosX(x + width - field);
-				const char* unit = pixels ? "px" : getString(member == &P::autoSaveInterval ? "prefs_minutes" : "prefs_file_unit");
-				if (UI::numberField("##number", ImGuiDataType_S32, &value, "%d", unit, field))
+				if (item.control == Control::Count)
 				{
-					const int lo = !pixels ? 1 : height ? MIN_NOTES_HEIGHT : MIN_LANE_WIDTH;
-					const int hi = !pixels ? INT_MAX : height ? MAX_NOTES_HEIGHT : MAX_LANE_WIDTH;
-					p.*member = std::clamp(value, lo, hi);
+					if (UI::numberField("##number", ImGuiDataType_S32, &value, "%d", getString("prefs_file_unit"), field))
+						p.*member = std::max(1, value);
+					break;
 				}
+				const int lo = !pixels ? 1 : height ? MIN_NOTES_HEIGHT : MIN_LANE_WIDTH;
+				const int hi = !pixels ? INT_MAX : height ? MAX_NOTES_HEIGHT : MAX_LANE_WIDTH;
+				if (UI::integerStepper("##number", value, lo, hi, field, pixels ? "px" : getString("prefs_minutes")))
+					p.*member = value;
 				break;
 			}
 			case Control::Language:
@@ -273,12 +297,14 @@ namespace MikuMikuWorld
 			const auto label = caption.c_str();
 			const float labelWidth = ImGui::CalcTextSize(label).x + (shift ? 54 * scale : 0);
 			const bool simple = item.control == Control::Toggle || item.control == Control::Count ||
-			                    item.control == Control::Pixels || item.control == Control::Multiplier;
-			const float needed = simple ? (item.control == Control::Toggle ? 38 : 88) * scale : controlWidth;
+			                    item.control == Control::Pixels || item.control == Control::Minutes ||
+			                    item.control == Control::Multiplier;
+			const float needed = simple ? (item.control == Control::Toggle ? 38 : numberWidth(item, quick)) * scale : controlWidth;
 			const float minimum = item.control == Control::HeightMode
 			    ? 2 * std::max(ImGui::CalcTextSize(getString("prefs_match_lane")).x,
 			                   ImGui::CalcTextSize(getString("prefs_manual")).x) + 16 * scale
-			    : item.control == Control::Profile ? 194 * scale : (compactPercent ? 128 : 168) * scale;
+			    : item.control == Control::Profile ? 194 * scale
+			    : std::max(compactPercent ? 128.f : 168.f, numberWidth(item, quick) + 65) * scale;
 			const bool stack = labelWidth + indent + needed + 12 * scale > right ||
 			                   (!simple && controlWidth < minimum);
 			const float field = stack ? std::min(right, std::max(272 * scale, minimum)) : simple ? needed : controlWidth;
