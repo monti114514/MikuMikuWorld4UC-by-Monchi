@@ -85,6 +85,22 @@ namespace MikuMikuWorld::Inspector
 		ImGui::PopID();
 	}
 
+	void mixedValueHint()
+	{
+		if (ImGui::IsItemActive() || !ImGui::IsItemVisible()) return;
+		Typography::Scope caption(Typography::Role::Caption);
+		const auto hint = getString("mixed_values");
+		const float width = ImGui::GetItemRectSize().x - 4 * unit();
+		const bool compact = ImGui::CalcTextSize(hint).x > width;
+		const char* text = compact ? getString("mixed_values_short") : hint;
+		if (compact && ImGui::CalcTextSize(text).x > width) text = "...";
+		ImGui::PushStyleColor(ImGuiCol_Text, Layout::muted());
+		ImGui::RenderTextClipped(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
+		                         text, nullptr, nullptr, {0.5f, 0.5f});
+		ImGui::PopStyleColor();
+		if (compact) UI::tooltip(hint);
+	}
+
 	bool number(const char* key, int& value, int lo, int hi, const char* suffix)
 	{
 		Field field(key, 96);

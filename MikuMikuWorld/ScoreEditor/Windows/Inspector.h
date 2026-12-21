@@ -74,6 +74,8 @@ namespace MikuMikuWorld::Inspector
 		return true;
 	}
 
+	void mixedValueHint();
+
 	template<class T>
 	bool mixedInput(const char* id, T& value, float width)
 	{
@@ -81,17 +83,7 @@ namespace MikuMikuWorld::Inspector
 		ImGui::SetNextItemWidth(width);
 		if (!ImGui::InputText(id, buffer, sizeof(buffer), ImGuiInputTextFlags_CharsDecimal))
 		{
-			if (!ImGui::IsItemActive())
-			{
-				Typography::Scope caption(Typography::Role::Caption);
-				const auto hint = getString("mixed_values");
-				const bool compact = ImGui::CalcTextSize(hint).x + 4 * unit() > width;
-				ImGui::PushStyleColor(ImGuiCol_Text, Layout::muted());
-				ImGui::RenderTextClipped(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
-				                         compact ? u8"\u2014" : hint, nullptr, nullptr, {0.5f, 0.5f});
-				ImGui::PopStyleColor();
-				if (compact) UI::tooltip(hint);
-			}
+			mixedValueHint();
 			return false;
 		}
 		T next{};

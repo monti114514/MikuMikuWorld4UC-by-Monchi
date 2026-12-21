@@ -468,6 +468,7 @@ inspector_empty, 選択なし
 inspector_position, 位置
 inspector_attributes, 属性
 inspector_align, %d 件を %.3f 拍に揃えます
+inspector_align_tick, %d 件を %d Tick に揃えます
 inspector_invalid_time, 有効な位置を入力してください
 inspector_muted, フェイク中はSEを鳴らしません。
 inspector_se, ノーツSE
@@ -512,6 +513,7 @@ sus_issue_channel_capacity,SUSで同時に配置できるロングノーツと�
 sus_issue_hold_step_layer,Hold Step LayerはSUSに保存されません
 sus_issue_hold_ease,対応していないホールド補間を持つホールドはSUS出力から除外されます
 mixed_values, 複数の値
+mixed_values_short, 複数
 selection_count, 選択中　ノーツ %d 件・ハイスピード %d 件
 selection_total, %d 件を選択中
 multi_meta, 複数のイベントを選択中です。1件ずつ編集できます。

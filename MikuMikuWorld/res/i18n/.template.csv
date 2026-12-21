@@ -426,6 +426,7 @@ inspector_empty,Nothing selected
 inspector_position,Position
 inspector_attributes,Attributes
 inspector_align,Align %d items at beat %.3f
+inspector_align_tick,Align %d items at tick %d
 inspector_invalid_time,Enter a valid position
 inspector_muted,Note SE is muted while Fake is on.
 inspector_se,Note SE
@@ -509,6 +510,7 @@ time,
 hold_step_layer_under,
 hold_step_layer_over,
 mixed_values,
+mixed_values_short,
 selection_count,
 selection_total,
 multi_meta,

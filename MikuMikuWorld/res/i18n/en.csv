@@ -468,6 +468,7 @@ inspector_empty,Nothing selected
 inspector_position,Position
 inspector_attributes,Attributes
 inspector_align,Align %d items at beat %.3f
+inspector_align_tick,Align %d items at tick %d
 inspector_invalid_time,Enter a valid position
 inspector_muted,Note SE is muted while Fake is on.
 inspector_se,Note SE
@@ -512,6 +513,7 @@ sus_issue_channel_capacity,SUS supports up to 36 overlapping holds and 36 overla
 sus_issue_hold_step_layer,Hold Step Layer is not saved in SUS
 sus_issue_hold_ease,Holds with unsupported easing settings will be skipped in SUS export
 mixed_values,Multiple values
+mixed_values_short,Mixed
 selection_count,Selected notes %d / Hi-speeds %d
 selection_total,%d selected
 multi_meta,Select one event at a time to edit it.

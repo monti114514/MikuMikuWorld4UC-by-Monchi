@@ -14,39 +14,40 @@ namespace MikuMikuWorld
 	namespace
 	{
 
-		// Keep related values side by side, with labels above both inputs.
-		template<class Draw>
-		void pairedFields(const char* first, const char* second, Draw draw)
+		// Keep all four pairs of buttons aligned. On wide docks, leave extra
+		// space after the controls instead of separating them from their labels.
+		struct PositionLayout
 		{
-			const float s = unit(), gap = 10*s;
-			const float room = ImGui::GetContentRegionAvail().x - 6*s;
-			const bool two = second && room >= 2 * 94*s + gap;
-			const float w = std::max(1.f, two ? (room-gap)/2 : room);
-			ImGui::Indent(3*s);
-			const auto origin = ImGui::GetCursorScreenPos();
-			auto field = [&](const char* key, bool right) {
-				ImGui::PushID(key);
-				ImGui::BeginGroup();
-				{
-					Typography::Scope captionFont(Typography::Role::Caption);
-					ImGui::TextColored(Layout::muted(), "%s", getString(key));
-				}
-				ImGui::Dummy({0, 3*s});
-				draw(right, w);
-				ImGui::EndGroup();
-				ImGui::PopID();
-			};
-			field(first, false);
-			if (second)
+			static constexpr float labelLimit = 144.f;
+			static constexpr float preferredWidth = 120.f;
+			float width;
+			float offset;
+			bool stacked;
+
+			PositionLayout()
 			{
-				// SameLine would carry the first input's frame padding into the second label.
-				if (two) ImGui::SetCursorScreenPos(origin + ImVec2{w+gap,0});
-				else ImGui::Dummy({0, 5*s});
-				field(second, true);
+				const float s = unit();
+				float longest = 0;
+				for (const char* key : {"width", "lane", "beat", "tick"})
+					longest = std::max(longest, ImGui::CalcTextSize(getString(key)).x);
+				const float room = ImGui::GetContentRegionAvail().x - 6*s;
+				const float beside = room - longest - 6*s;
+				stacked = beside < 88*s;
+				width = std::clamp(stacked ? room : beside, 1.f, preferredWidth*s);
+				offset = std::clamp(room - width, 0.f, labelLimit*s);
 			}
-			ImGui::Unindent(3*s);
-			ImGui::Dummy({0, 5*s});
-		}
+
+			void label(const Layout::Row& row, const char* key, float y = 0) const
+			{
+				const float pad = 3*unit();
+				row.at(pad, y);
+				ImGui::AlignTextToFramePadding();
+				ImGui::TextUnformatted(getString(key));
+				row.at(pad + offset, y + (stacked ? Layout::rowHeight() : 0));
+			}
+
+			float height() const { return Layout::rowHeight() * (stacked ? 2 : 1); }
+		};
 
 		float minimumWidth(const Score& score, const Note& note)
 		{
@@ -105,55 +106,43 @@ namespace MikuMikuWorld
 
 		TimeEdit edit;
 		const bool showTicks = config.showTickInProperties;
-		const float s = unit();
-		const float width = std::max(1.f, ImGui::GetContentRegionAvail().x - 6*s);
+		const PositionLayout layout;
+		const bool joined = showTicks && !layout.stacked;
+		const float second = joined ? ImGui::GetFrameHeight() - 1 : layout.height();
+		Layout::Row timeRow(layout.height() + (showTicks ? second : 0));
 		const int beatStep = TimeEdit::beatStep(division);
 		const std::string beatHint = Utilities::getDivisionString(division) +
 		    (showTicks ? IO::formatString(u8"  ·  ±%d %s", beatStep, getString("tick")) : "");
 		const std::string tickHint = std::string(u8"±1 ") + getString("tick");
-		const float unitWidth = ImGui::GetStyle().FramePadding.x + std::max(
-		    ImGui::CalcTextSize(getString("beat")).x, showTicks ? ImGui::CalcTextSize(getString("tick")).x : 0.f);
-
-		// Stack both units in a single frame. Even a narrow inspector has room for
-		// a full tick value, and the +/- targets stay in the same two columns.
-		ImGui::Indent(3*s);
 		auto row = [&](bool ticks) {
 			const int step = ticks ? 1 : beatStep;
-			const auto corners = !showTicks ? ImDrawFlags_RoundCornersAll :
+			const auto corners = !joined ? ImDrawFlags_RoundCornersAll :
 			    ticks ? ImDrawFlags_RoundCornersBottom : ImDrawFlags_RoundCornersTop;
 			const char* key = ticks ? "tick" : "beat";
-			const int direction = UI::stepper(key, width, earliest >= step, latest <= INT_MAX - step, [&](float w) {
-				const auto start = ImGui::GetCursorScreenPos();
-				const char* label = getString(key);
-				const float pad = ImGui::GetStyle().FramePadding.x;
-				const float labelWidth = std::min(w * 0.4f, unitWidth);
-				ImGui::PushStyleColor(ImGuiCol_Text, Layout::muted());
-				ImGui::RenderTextClipped(start + ImVec2{pad, 0}, start + ImVec2{labelWidth, ImGui::GetFrameHeight()},
-				                         label, nullptr, nullptr, {0, 0.5f});
-				ImGui::PopStyleColor();
-				ImGui::SetCursorScreenPos(start + ImVec2{labelWidth, 0});
-				w = std::max(1.f, w - labelWidth);
+			layout.label(timeRow, key, ticks ? second : 0);
+			const int direction = UI::stepper(key, layout.width, earliest >= step, latest <= INT_MAX - step, [&](float w) {
 				if (mixed)
 				{
 					auto& text = ticks ? draftTick : draftBeat;
 					ImGui::SetNextItemWidth(w);
-					if (ImGui::InputTextWithHint("##draft", getString("mixed_values"), &text,
+					if (ImGui::InputText("##draft", &text,
 					        ImGuiInputTextFlags_CharsDecimal | ImGuiInputTextFlags_AutoSelectAll))
 					{
 						editTicks = ticks;
 						(ticks ? draftBeat : draftTick).clear();
 					}
+					if (text.empty()) mixedValueHint();
 				}
 				else if (ticks)
 				{
 					ImS64 value = earliest;
-					if (UI::numberField("##value", ImGuiDataType_S64, &value, "%lld", "", w))
+					if (UI::numberField("##value", ImGuiDataType_S64, &value, "%lld", "", w, 0.f, 0.5f))
 						edit.absolute = TimeEdit::fromInput((double)value, true);
 				}
 				else
 				{
 					double beat = earliest / double(TICKS_PER_BEAT);
-					if (UI::numberField("##value", ImGuiDataType_Double, &beat, "%.3f", "", w))
+					if (UI::numberField("##value", ImGuiDataType_Double, &beat, "%.3f", "", w, 0.f, 0.5f))
 						edit.absolute = TimeEdit::fromInput(beat, false);
 				}
 
@@ -172,14 +161,8 @@ namespace MikuMikuWorld
 			if (direction) edit.delta = direction * step;
 		};
 		row(false);
-		if (showTicks)
-		{
-			// Share the seam instead of drawing two adjacent outlines.
-			ImGui::SetCursorPosY(ImGui::GetCursorPosY() - 1);
-			row(true);
-		}
-		ImGui::Unindent(3*s);
-		ImGui::Dummy({0, 5*s});
+		if (showTicks) row(true);
+		timeRow.finish();
 
 		if (edit.delta)
 		{
@@ -197,8 +180,9 @@ namespace MikuMikuWorld
 			const auto result = std::from_chars(text.data(), end, parsed);
 			const auto next = result.ec == std::errc{} && result.ptr == end ?
 			    TimeEdit::fromInput(parsed, editTicks) : std::nullopt;
-			if (next) ImGui::TextWrapped(getString("inspector_align"), count, *next / double(TICKS_PER_BEAT));
-			else caption(getString("inspector_invalid_time"));
+			if (!next) caption(getString("inspector_invalid_time"));
+			else if (editTicks) ImGui::TextWrapped(getString("inspector_align_tick"), count, *next);
+			else ImGui::TextWrapped(getString("inspector_align"), count, *next / double(TICKS_PER_BEAT));
 			const float gap = ImGui::GetStyle().ItemSpacing.x;
 			const float w = std::max(1.f, (ImGui::GetContentRegionAvail().x - gap)/2);
 			const bool cancel = Layout::quietButton(getString("cancel"), {w,0}) || ImGui::IsKeyPressed(ImGuiKey_Escape);
@@ -429,17 +413,21 @@ namespace MikuMikuWorld
 				if (canShrink && n.width < 1.5f)
 					canShrink = n.width >= 1 && minimumWidth(score, n) == 0;
 			}
-			pairedFields("lane", "width", [&](bool width, float w) {
+			const PositionLayout layout;
+			auto position = [&](const char* key, bool width) {
+				Layout::Row row(layout.height());
+				layout.label(row, key);
 				const auto member = width ? &Note::width : &Note::lane;
 				float value = first->*member;
 				const bool multiple = std::any_of(notes.begin(), notes.end(), [&](auto id) {
 					return score.notes.at(id).*member != value;
 				});
 				bool typed = false;
-				const int delta = UI::stepper("##position", w, width ? canShrink : canMoveLeft, canGrow, [&](float field) {
+				const int delta = UI::stepper(key, layout.width, width ? canShrink : canMoveLeft, canGrow, [&](float field) {
 					typed = multiple ? mixedInput("##value", value, field)
 					    : UI::numberField("##value", ImGuiDataType_Float, &value, "%.7g", "", field, 0.f, 0.5f);
 				});
+				row.finish();
 				if (!delta && (!typed || !std::isfinite(value))) return;
 				// Relative edits keep the spacing and fractional parts of the entire selection.
 				for (auto id : notes)
@@ -451,7 +439,9 @@ namespace MikuMikuWorld
 					beginChange();
 					n.*member = next;
 				}
-			});
+			};
+			position("width", true);
+			position("lane", false);
 		}
 		ImGui::BeginDisabled(fixedTime);
 		const auto time = editTime(currentDivision, earliest, latest, selection, count);
@@ -476,7 +466,8 @@ namespace MikuMikuWorld
 			}
 		}
 		{
-			Field field("layer");
+			const float room = ImGui::GetContentRegionAvail().x / unit() - 6;
+			Field field("layer", std::max(PositionLayout::preferredWidth, room - PositionLayout::labelLimit));
 			const auto label = mixedLayer ? getString("mixed_values")
 			    : layer >= 0 && layer < (int)score.layers.size() ? score.layers[layer].name.c_str() : "";
 			ImGui::SetNextItemWidth(field.width);
