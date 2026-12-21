@@ -456,6 +456,23 @@ namespace MikuMikuWorld
 				ImGui::PopStyleColor();
 				b.x -= suffix;
 			}
+			else if (!*unit && alignX == 0.5f)
+			{
+				// A clipped last digit can look like a different position. Use the
+				// caption face for tight steppers, then explicitly mark any overflow.
+				const float inset = 2 * Typography::scale();
+				a.x = ImGui::GetItemRectMin().x + inset;
+				b.x = ImGui::GetItemRectMax().x - inset;
+				Typography::Scope font(total <= b.x - a.x ? Typography::Role::Body : Typography::Role::Caption);
+				if (ImGui::CalcTextSize(text).x > b.x - a.x)
+				{
+					a.y += (b.y - a.y - ImGui::GetFontSize()) * 0.5f;
+					ImGui::RenderTextEllipsis(ImGui::GetWindowDrawList(), a, b, b.x, b.x, text, nullptr, nullptr);
+					tooltip(text);
+				}
+				else ImGui::RenderTextClipped(a, b, text, nullptr, nullptr, {alignX, 0.5f});
+				return changed;
+			}
 			else tooltip(text);
 			ImGui::RenderTextClipped(a, b, text, nullptr, nullptr, {alignX, 0.5f});
 		}
