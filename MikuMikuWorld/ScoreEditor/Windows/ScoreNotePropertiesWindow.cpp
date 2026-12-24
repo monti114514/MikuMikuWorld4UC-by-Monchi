@@ -1,5 +1,5 @@
 #include "ScoreEditorWindows.h"
-#include "Inspector.h"
+#include "NotePropertyControls.h"
 #include "ScoreContext.h"
 #include "HiSpeedEdit.h"
 #include "../../Utilities.h"
@@ -13,42 +13,6 @@ namespace MikuMikuWorld
 
 	namespace
 	{
-
-		// Keep all four pairs of buttons aligned. On wide docks, leave extra
-		// space after the controls instead of separating them from their labels.
-		struct PositionLayout
-		{
-			static constexpr float labelLimit = 144.f;
-			static constexpr float preferredWidth = 120.f;
-			float width;
-			float offset;
-			bool stacked;
-
-			PositionLayout()
-			{
-				const float s = unit();
-				float longest = 0;
-				for (const char* key : {"width", "lane", "beat", "tick"})
-					longest = std::max(longest, ImGui::CalcTextSize(getString(key)).x);
-				const float room = ImGui::GetContentRegionAvail().x - 6*s;
-				const float beside = room - longest - 6*s;
-				stacked = beside < 88*s;
-				width = std::clamp(stacked ? room : beside, 1.f, preferredWidth*s);
-				offset = std::clamp(room - width, 0.f, labelLimit*s);
-			}
-
-			void label(const Layout::Row& row, const char* key, float y = 0) const
-			{
-				const float pad = 3*unit();
-				row.at(pad, y);
-				ImGui::AlignTextToFramePadding();
-				ImGui::TextUnformatted(getString(key));
-				row.at(pad + offset, y + (stacked ? Layout::rowHeight() : 0));
-			}
-
-			float height() const { return Layout::rowHeight() * (stacked ? 2 : 1); }
-		};
-
 		float minimumWidth(const Score& score, const Note& note)
 		{
 			if (!note.isHold()) return 0.5f;
@@ -106,21 +70,15 @@ namespace MikuMikuWorld
 
 		TimeEdit edit;
 		const bool showTicks = config.showTickInProperties;
-		const PositionLayout layout;
-		const bool joined = showTicks && !layout.stacked;
-		const float second = joined ? ImGui::GetFrameHeight() - 1 : layout.height();
-		Layout::Row timeRow(layout.height() + (showTicks ? second : 0));
 		const int beatStep = TimeEdit::beatStep(division);
 		const std::string beatHint = Utilities::getDivisionString(division) +
 		    (showTicks ? IO::formatString(u8"  ·  ±%d %s", beatStep, getString("tick")) : "");
 		const std::string tickHint = std::string(u8"±1 ") + getString("tick");
 		auto row = [&](bool ticks) {
 			const int step = ticks ? 1 : beatStep;
-			const auto corners = !joined ? ImDrawFlags_RoundCornersAll :
-			    ticks ? ImDrawFlags_RoundCornersBottom : ImDrawFlags_RoundCornersTop;
 			const char* key = ticks ? "tick" : "beat";
-			layout.label(timeRow, key, ticks ? second : 0);
-			const int direction = UI::stepper(key, layout.width, earliest >= step, latest <= INT_MAX - step, [&](float w) {
+			NoteUI::Field field(key);
+			const int direction = UI::stepper("##stepper", field.width, earliest >= step, latest <= INT_MAX - step, [&](float w) {
 				if (mixed)
 				{
 					auto& text = ticks ? draftTick : draftBeat;
@@ -157,12 +115,11 @@ namespace MikuMikuWorld
 						ImGui::SetKeyboardFocusHere(-1);
 					}
 				}
-			}, corners, ticks ? tickHint.c_str() : beatHint.c_str());
+			}, ticks ? tickHint.c_str() : beatHint.c_str(), UI::StepperStyle::Filled);
 			if (direction) edit.delta = direction * step;
 		};
 		row(false);
 		if (showTicks) row(true);
-		timeRow.finish();
 
 		if (edit.delta)
 		{
@@ -313,7 +270,7 @@ namespace MikuMikuWorld
 					if (updatedTsIt == context.score.timeSignatures.end())
 						break;
 					auto updatedTs = updatedTsIt->second;
-					if (timeSignature(updatedTs.numerator, updatedTs.denominator))
+					if (timeSignature(updatedTs.numerator, updatedTs.denominator, UI::StepperStyle::Filled))
 					{
 						beginChange();
 						updatedTs.numerator =
@@ -332,12 +289,12 @@ namespace MikuMikuWorld
 					SkillTrigger& skill = context.score.skills[selectedMeta.key];
 					int level = skill.level;
 					auto effect = skill.effect;
-					if (select("skill_effect", effect, skillEffectTypes))
+					if (NoteUI::select("skill_effect", effect, skillEffectTypes))
 					{
 						beginChange();
 						skill.effect = effect;
 					}
-					if (skillLevel(level))
+					if (skillLevel(level, UI::StepperStyle::Filled))
 					{
 						beginChange();
 						skill.level = static_cast<uint8_t>(level);
@@ -413,21 +370,18 @@ namespace MikuMikuWorld
 				if (canShrink && n.width < 1.5f)
 					canShrink = n.width >= 1 && minimumWidth(score, n) == 0;
 			}
-			const PositionLayout layout;
 			auto position = [&](const char* key, bool width) {
-				Layout::Row row(layout.height());
-				layout.label(row, key);
+				NoteUI::Field positionField(key);
 				const auto member = width ? &Note::width : &Note::lane;
 				float value = first->*member;
 				const bool multiple = std::any_of(notes.begin(), notes.end(), [&](auto id) {
 					return score.notes.at(id).*member != value;
 				});
 				bool typed = false;
-				const int delta = UI::stepper(key, layout.width, width ? canShrink : canMoveLeft, canGrow, [&](float field) {
+				const int delta = UI::stepper("##stepper", positionField.width, width ? canShrink : canMoveLeft, canGrow, [&](float field) {
 					typed = multiple ? mixedInput("##value", value, field)
 					    : UI::numberField("##value", ImGuiDataType_Float, &value, "%.7g", "", field, 0.f, 0.5f);
-				});
-				row.finish();
+				}, nullptr, UI::StepperStyle::Filled);
 				if (!delta && (!typed || !std::isfinite(value))) return;
 				// Relative edits keep the spacing and fractional parts of the entire selection.
 				for (auto id : notes)
@@ -465,28 +419,13 @@ namespace MikuMikuWorld
 				for (auto id : holds) sortHoldSteps(score, score.holdNotes.at(id));
 			}
 		}
+		int nextLayer = layer;
+		if (NoteUI::combo("layer", nextLayer, mixedLayer, (int)score.layers.size(),
+		                  [&](int i) { return score.layers[i].name.c_str(); }))
 		{
-			const float room = ImGui::GetContentRegionAvail().x / unit() - 6;
-			Field field("layer", std::max(PositionLayout::preferredWidth, room - PositionLayout::labelLimit));
-			const auto label = mixedLayer ? getString("mixed_values")
-			    : layer >= 0 && layer < (int)score.layers.size() ? score.layers[layer].name.c_str() : "";
-			ImGui::SetNextItemWidth(field.width);
-			if (ImGui::BeginCombo("##layer", label))
-			{
-				for (int i = 0; i < (int)score.layers.size(); ++i)
-				{
-					const bool selected = !mixedLayer && layer == i;
-					ImGui::PushID(i);
-					if (ImGui::Selectable(score.layers[i].name.c_str(), selected) && !selected)
-					{
-						beginChange();
-						for (auto id : notes) score.notes.at(id).layer = i;
-						for (auto id : speeds) score.hiSpeedChanges.at(id).layer = i;
-					}
-					ImGui::PopID();
-				}
-				ImGui::EndCombo();
-			}
+			beginChange();
+			for (auto id : notes) score.notes.at(id).layer = nextLayer;
+			for (auto id : speeds) score.hiSpeedChanges.at(id).layer = nextLayer;
 		}
 
 		if (first)
@@ -546,7 +485,7 @@ namespace MikuMikuWorld
 			if (!multipleHold && !isGuide)
 			{
 				auto direction = flick ? flick->flick : FlickType::None;
-				if (flick && select("flick", direction, flickDirectionKeys, mixedFlick))
+				if (flick && NoteUI::flick(direction, mixedFlick))
 				{
 					beginChange();
 					for (auto id : notes)
@@ -591,7 +530,7 @@ namespace MikuMikuWorld
 			if (sound)
 			{
 				auto value = sound->soundEffect;
-				if (select("inspector_se", value, soundEffectTypes, mixedSound))
+				if (NoteUI::select("inspector_se", value, soundEffectTypes, mixedSound))
 				{
 					beginChange();
 					for (auto id : notes)
@@ -623,7 +562,7 @@ namespace MikuMikuWorld
 					auto value = useStart ? hold->start.*field : selectedSteps.front()->*field;
 					const bool multiple = std::any_of(selectedSteps.begin(), selectedSteps.end(),
 					    [&](const HoldStep* step) { return step->*field != value; });
-					if (select(label, value, names, multiple))
+					if (NoteUI::select(label, value, names, multiple))
 					{
 						beginChange();
 						if (useStart) hold->start.*field = value;
@@ -639,7 +578,7 @@ namespace MikuMikuWorld
 					auto color = hold->guideColor;
 					auto fade = hold->fadeType;
 					bool changed = guidePalette(color);
-					changed |= select("fade_type", fade, fadeTypes);
+					changed |= NoteUI::select("fade_type", fade, fadeTypes);
 					if (changed)
 					{
 						beginChange();
@@ -653,7 +592,7 @@ namespace MikuMikuWorld
 					{
 						auto holdType = startSelected ? hold->startType : hold->endType;
 						const bool mixedType = startSelected && endSelected && hold->startType != hold->endType;
-						if (select("hold_type", holdType, holdTypes, mixedType, 0, 2))
+						if (NoteUI::select("hold_type", holdType, holdTypes, mixedType, 2))
 						{
 							beginChange();
 							if (startSelected) hold->startType = holdType;
@@ -681,8 +620,9 @@ namespace MikuMikuWorld
 				return std::any_of(speeds.begin(), speeds.end(),
 				    [&](id_t id) { return score.hiSpeedChanges.at(id).*member != input.*member; });
 			};
-			edit.speed = hiSpeed(input.speed, mixed(&HiSpeedChange::speed) ? &edit.speedDelta : nullptr);
-			edit.ease = select("hi_speed_ease", input.ease, hiSpeedEaseNames, mixed(&HiSpeedChange::ease));
+			edit.speed = hiSpeed(input.speed, mixed(&HiSpeedChange::speed) ? &edit.speedDelta : nullptr,
+			                     UI::StepperStyle::Filled);
+			edit.ease = NoteUI::select("hi_speed_ease", input.ease, hiSpeedEaseNames, mixed(&HiSpeedChange::ease));
 			if (mixed(&HiSpeedChange::skips))
 			{
 				Field field("hi_speed_skip_beat", 108);

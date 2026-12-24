@@ -45,9 +45,9 @@ namespace MikuMikuWorld::Inspector
 	bool number(const char* key, int& value, int lo = INT_MIN, int hi = INT_MAX, const char* suffix = "");
 	bool number(const char* key, float& value, const char* format = "%g", const char* suffix = "");
 	bool toggle(const char* key, bool& value, bool mixed = false);
-	bool skillLevel(int& value);
-	bool hiSpeed(float& value, float* mixedDelta = nullptr);
-	bool timeSignature(int& numerator, int& denominator);
+	bool skillLevel(int& value, UI::StepperStyle style = UI::StepperStyle::Outlined);
+	bool hiSpeed(float& value, float* mixedDelta = nullptr, UI::StepperStyle style = UI::StepperStyle::Outlined);
+	bool timeSignature(int& numerator, int& denominator, UI::StepperStyle style = UI::StepperStyle::Outlined);
 	bool guidePalette(GuideColor& color);
 	enum class ChoiceArt { Text, Curve, Speed, Flick, Step, Endpoint, Fade };
 

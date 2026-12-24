@@ -2,6 +2,7 @@
 #include "../Application.h"
 #include "EditorCommand.h"
 #include "Inspector.h"
+#include "NotePropertyControls.h"
 #include "../ApplicationConfiguration.h"
 #include "../Audio/Sound.h"
 #include "../AudioTrackUtils.h"
@@ -434,9 +435,10 @@ namespace MikuMikuWorld
 				propertiesWindow.update(context);
 			ImGui::End();
 
-			if (style.begin(IMGUI_TITLE(ICON_FA_PEN, "note_properties")))
-				notePropertiesWindow.update(context, timeline.getDivision());
-			ImGui::End();
+			{
+				NoteUI::Window notes(style);
+				if (notes.visible) notePropertiesWindow.update(context, timeline.getDivision());
+			}
 
 			// Use the tab's hover action and Window menu instead of a second close
 			// button permanently occupying the right edge of the dock.

@@ -90,14 +90,17 @@ namespace MikuMikuWorld
 		static bool numberField(const char* id, ImGuiDataType type, void* value,
 		                        const char* format, const char* unit, float width, float dragSpeed = 0,
 		                        float alignX = 1.f);
+		// Draw the preview after an arrowless BeginCombo/EndCombo pair.
+		static void comboPreview(const char* text, bool open, const char* compactText = nullptr);
+		enum class StepperStyle { Outlined, Filled };
 		// Return the relative button action separately from edits to the center field.
 		static int stepper(const char* id, float width, bool canDecrease, bool canIncrease,
 		                   const std::function<void(float)>& drawValue,
-		                   ImDrawFlags corners = ImDrawFlags_RoundCornersAll, const char* hint = nullptr);
+		                   const char* hint = nullptr, StepperStyle style = StepperStyle::Outlined);
 		static bool integerStepper(const char* id, int& value, int minimum, int maximum, float width,
-		                           const char* unit = "");
+		                           const char* unit = "", StepperStyle style = StepperStyle::Outlined);
 		static bool noteSpeedStepper(float& value, float width);
-		static bool hiSpeedStepper(float& value, float width);
+		static bool hiSpeedStepper(float& value, float width, StepperStyle style = StepperStyle::Outlined);
 		static void beginPropertyColumns();
 		static void endPropertyColumns();
 		static void propertyLabel(const char* label);
@@ -124,7 +127,8 @@ namespace MikuMikuWorld
 		                         size_t count);
 		static bool zoomControl(const char* label, float& value, float min, float max, float width);
 		static bool timeSignatureSelect(int& numerator, int& denominator);
-		static bool timeSignatureFields(int& numerator, int& denominator, float width);
+		static bool timeSignatureFields(int& numerator, int& denominator, float width,
+		                                StepperStyle style = StepperStyle::Outlined);
 		static bool toolbarButton(const char* icon, const char* label, const char* shortcut,
 		                          bool enabled = true, bool selected = false);
 		static bool toolbarImageButton(const char* img, const char* label, const char* shortcut,

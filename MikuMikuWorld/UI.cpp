@@ -156,6 +156,7 @@ namespace MikuMikuWorld
 
 	bool UI::toggleSwitch(const char* id, bool& value)
 	{
+		const bool mixed = (ImGui::GetCurrentContext()->CurrentItemFlags & ImGuiItemFlags_MixedValue) != 0;
 		const float h = 18 * Typography::scale();
 		const float w = h * 1.85f;
 		const float row = ImGui::GetFrameHeight();
@@ -167,20 +168,28 @@ namespace MikuMikuWorld
 		const bool clicked = ImGui::Button(id, { w, row });
 		ImGui::PopStyleColor(3);
 		ImGui::PopStyleVar();
-		if (clicked) value = !value;
+		if (clicked) value = mixed || !value;
 
 		const ImVec2 start(origin.x, origin.y + (row - h) * 0.5f);
 		const ImVec2 end(start.x + w, start.y + h);
 		const auto& frame = ImGui::GetStyleColorVec4(ImGuiCol_FrameBg);
 		const auto& text = ImGui::GetStyleColorVec4(ImGuiCol_Text);
-		const auto track = value ? ImGui::GetStyleColorVec4(ImGuiCol_SliderGrab) : ImLerp(frame, text, 0.22f);
-		const auto thumb = value ? contrastText(track) : ImLerp(frame, text, 0.84f);
-		const float outline = ImGui::IsItemHovered() ? 0.8f : (value ? 0.32f : 0.48f);
+		const bool on = value && !mixed;
+		const auto track = on ? ImGui::GetStyleColorVec4(ImGuiCol_SliderGrab) : ImLerp(frame, text, 0.22f);
+		const auto thumb = on ? contrastText(track) : ImLerp(frame, text, 0.84f);
+		const float outline = ImGui::IsItemHovered() ? 0.8f : (on ? 0.32f : 0.48f);
 		auto* draw = ImGui::GetWindowDrawList();
 		draw->AddRectFilled(start, end, ImGui::GetColorU32(track), h / 2);
 		draw->AddRect(start, end, ImGui::GetColorU32(ImGuiCol_Text, outline), h / 2);
-		draw->AddCircleFilled({ value ? end.x - h / 2 : start.x + h / 2, start.y + h / 2 },
-		                      h * 0.33f, ImGui::GetColorU32(thumb));
+		if (mixed)
+		{
+			const auto center = (start+end)*0.5f;
+			const ImVec2 extent{h*0.31f, h*0.065f};
+			draw->AddRectFilled(center-extent, center+extent, ImGui::GetColorU32(text), extent.y);
+		}
+		else
+			draw->AddCircleFilled({ on ? end.x - h / 2 : start.x + h / 2, start.y + h / 2 },
+			                      h * 0.33f, ImGui::GetColorU32(thumb));
 		return clicked;
 	}
 
@@ -479,53 +488,104 @@ namespace MikuMikuWorld
 		return changed;
 	}
 
-	int UI::stepper(const char* id, float width, bool canDecrease, bool canIncrease,
-	                const std::function<void(float)>& drawValue, ImDrawFlags corners, const char* hint)
+	void UI::comboPreview(const char* text, bool open, const char* compactText)
 	{
+		if (!ImGui::IsItemVisible()) return;
+		const float s = Typography::scale();
+		const auto a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+		const bool compact = b.x-a.x < 100*s;
+		const auto ink = ImGui::GetStyleColorVec4(ImGuiCol_Text);
+		const auto accent = ImLerp(ImGui::GetStyleColorVec4(ImGuiCol_SliderGrab), ink, 0.34f);
+		auto* draw = ImGui::GetWindowDrawList();
+		if (open)
+			draw->AddRect(a, b, ImGui::GetColorU32(accent), ImGui::GetStyle().FrameRounding, 0, 1.5f*s);
+
+		const auto start = a + ImVec2{(compact ? 6 : 9)*s, (b.y-a.y-ImGui::GetFontSize())*0.5f};
+		const float right = b.x-(compact ? 20 : 24)*s;
+		const bool clipped = ImGui::CalcTextSize(text).x > right-start.x;
+		const auto preview = clipped && compactText ? compactText : text;
+		ImGui::RenderTextEllipsis(draw, start, {right,b.y}, right, right, preview, preview+strlen(preview), nullptr);
+		if (clipped) tooltip(text);
+
+		const ImVec2 center{b.x-(compact ? 11 : 13)*s, (a.y+b.y)*0.5f};
+		const float dy = (open ? -2.f : 2.f)*s;
+		const ImVec2 points[] = {center+ImVec2{-4*s,-dy}, center+ImVec2{0,dy}, center+ImVec2{4*s,-dy}};
+		const auto color = open ? ImGui::GetColorU32(accent) : ImGui::GetColorU32(ImGuiCol_Text, 0.76f);
+		draw->AddPolyline(points, 3, color, 0, 1.7f*s);
+	}
+
+	int UI::stepper(const char* id, float width, bool canDecrease, bool canIncrease,
+	                const std::function<void(float)>& drawValue, const char* hint, StepperStyle style)
+	{
+		const bool filled = style == StepperStyle::Filled;
+		const float s = Typography::scale();
 		const float h = ImGui::GetFrameHeight();
-		const float button = std::min(h, std::max(1.f, width * 0.25f));
+		const float button = std::min(h, std::max(1.f, width * (filled ? 0.20f : 0.25f)));
 		const auto start = ImGui::GetCursorScreenPos();
 		const auto end = start + ImVec2{width, h};
 		const float rounding = ImGui::GetStyle().FrameRounding;
 		const auto edge = ImLerp(ImGui::GetStyleColorVec4(ImGuiCol_FrameBg),
 		                         ImGui::GetStyleColorVec4(ImGuiCol_Text), 0.20f);
 		auto* draw = ImGui::GetWindowDrawList();
-		draw->AddRectFilled(start, end, ImGui::GetColorU32(ImGuiCol_FrameBg), rounding, corners);
+		draw->AddRectFilled(start, end, ImGui::GetColorU32(ImGuiCol_FrameBg), rounding);
 
 		ImGui::PushID(id);
 		ImGui::BeginGroup();
 		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0);
 		ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4{});
-		ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImGui::GetStyleColorVec4(ImGuiCol_ButtonHovered));
-		const bool enabled = !(ImGui::GetCurrentContext()->CurrentItemFlags & ImGuiItemFlags_Disabled);
+		if (!filled) ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImGui::GetStyleColorVec4(ImGuiCol_ButtonHovered));
 		int direction = 0;
-		if (transparentButton(ICON_FA_MINUS, {button, h}, true, enabled && canDecrease)) direction = -1;
-		if (hint) tooltip(hint);
+		auto stepButton = [&](int delta, bool enabled) {
+			const char* icon = delta < 0 ? ICON_FA_MINUS : ICON_FA_PLUS;
+			if (filled)
+			{
+				ImGui::BeginDisabled(!enabled);
+				ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{});
+				if (ImGui::ButtonEx(delta < 0 ? "##minus" : "##plus", {button, h}, ImGuiButtonFlags_Repeat))
+					direction = delta;
+				ImGui::PopStyleColor();
+				const auto center = ImGui::GetItemRectMin() + ImGui::GetItemRectSize()*0.5f;
+				const auto color = ImGui::GetColorU32(ImGuiCol_Text, ImGui::IsItemHovered() ? 1.f : 0.73f);
+				const float r = std::min(button*0.25f, 5*s);
+				draw->AddLine(center-ImVec2{r,0}, center+ImVec2{r,0}, color, 1.5f*s);
+				if (delta > 0) draw->AddLine(center-ImVec2{0,r}, center+ImVec2{0,r}, color, 1.5f*s);
+				ImGui::EndDisabled();
+			}
+			else if (transparentButton(icon, {button, h}, true,
+			                           enabled && !(ImGui::GetCurrentContext()->CurrentItemFlags & ImGuiItemFlags_Disabled)))
+				direction = delta;
+			if (hint) tooltip(hint);
+		};
+		stepButton(-1, canDecrease);
 		ImGui::SameLine(0, 0);
+		if (filled) ImGui::PushFont(Typography::font(Typography::Role::Emphasis));
 		drawValue(std::max(1.f, width - 2*button));
 		const bool editing = ImGui::IsItemActive();
+		if (filled) ImGui::PopFont();
 		const auto divider = ImGui::GetColorU32(edge);
-		for (float x : {start.x + button, end.x - button})
-			draw->AddLine({x, start.y + h*0.25f}, {x, end.y - h*0.25f}, divider);
+		if (!filled)
+			for (float x : {start.x + button, end.x - button})
+				draw->AddLine({x, start.y + h*0.25f}, {x, end.y - h*0.25f}, divider);
 		ImGui::SameLine(0, 0);
-		if (transparentButton(ICON_FA_PLUS, {button, h}, true, enabled && canIncrease)) direction = 1;
-		if (hint) tooltip(hint);
-		ImGui::PopStyleColor(2);
+		stepButton(1, canIncrease);
+		ImGui::PopStyleColor(filled ? 1 : 2);
 		ImGui::PopStyleVar();
 		ImGui::EndGroup();
 		ImGui::PopID();
-		draw->AddRect(start, end, editing ? ImGui::GetColorU32(ImGuiCol_SliderGrab) : divider, rounding, corners);
+		if (editing || !filled)
+			draw->AddRect(start, end, editing ? ImGui::GetColorU32(ImGuiCol_SliderGrab) : divider,
+			              rounding, 0, filled ? 1.5f*s : 1.f);
 		return direction;
 	}
 
 	bool UI::integerStepper(const char* id, int& value, int minimum, int maximum, float width,
-	                        const char* unit)
+	                        const char* unit, StepperStyle style)
 	{
 		int next = value;
 		bool typed = false;
 		const int step = stepper(id, width, value > minimum, value < maximum, [&](float w) {
 			typed = numberField("##value", ImGuiDataType_S32, &next, "%d", unit, w, 0.f, 0.5f);
-		});
+		}, nullptr, style);
 		if (!step && !typed) return false;
 		if (step) next = value + step;
 		next = std::clamp(next, minimum, maximum);
@@ -540,7 +600,7 @@ namespace MikuMikuWorld
 		bool typed = false;
 		const int step = stepper("##noteSpeed", width, value > 1.f, value < 12.f, [&](float w) {
 			typed = numberField("##value", ImGuiDataType_Float, &next, "%.2f", "", w, 0.f, 0.5f);
-		}, ImDrawFlags_RoundCornersAll, u8"\u00B10.1");
+		}, u8"\u00B10.1");
 		if (!step && !typed) return false;
 		// Preserve the hundredths from manual input when moving in tenths.
 		if (step) next = (std::round(value * 100.f) + step * 10.f) / 100.f;
@@ -551,12 +611,12 @@ namespace MikuMikuWorld
 		return true;
 	}
 
-	bool UI::hiSpeedStepper(float& value, float width)
+	bool UI::hiSpeedStepper(float& value, float width, StepperStyle style)
 	{
 		float next = value;
 		const int step = stepper("##hiSpeed", width, true, true, [&](float w) {
 			numberField("##value", ImGuiDataType_Float, &next, "%g", u8"\u00D7", w, 0.f, 0.5f);
-		}, ImDrawFlags_RoundCornersAll, u8"\u00B10.25\u00D7");
+		}, u8"\u00B10.25\u00D7", style);
 		if (step) next = value + step * HI_SPEED_STEP;
 		if (!std::isfinite(next) || next == value) return false;
 		value = next;
@@ -896,20 +956,24 @@ namespace MikuMikuWorld
 		return edit;
 	}
 
-	bool UI::timeSignatureFields(int& numerator, int& denominator, float width)
+	bool UI::timeSignatureFields(int& numerator, int& denominator, float width, StepperStyle style)
 	{
 		const float h = ImGui::GetFrameHeight();
 		const float gap = 6 * Typography::scale();
 		const float available = width - ImGui::CalcTextSize("/").x - 2 * gap;
 		const float comboWidth = std::min(available * 0.4f, h + ImGui::CalcTextSize("64").x + 2 * ImGui::GetStyle().FramePadding.x);
 		bool changed = integerStepper("##ts_num", numerator, MIN_TIME_SIGNATURE,
-		                              MAX_TIME_SIGNATURE_NUMERATOR, std::max(1.f, available - comboWidth));
+		                              MAX_TIME_SIGNATURE_NUMERATOR, std::max(1.f, available - comboWidth), "", style);
 		ImGui::SameLine(0, gap);
 		ImGui::AlignTextToFramePadding();
 		ImGui::TextUnformatted("/");
 		ImGui::SameLine(0, gap);
 		ImGui::SetNextItemWidth(std::max(1.f, comboWidth));
-		if (ImGui::BeginCombo("##ts_denom", std::to_string(denominator).c_str()))
+		const bool filled = style == StepperStyle::Filled;
+		const auto preview = std::to_string(denominator);
+		const bool open = ImGui::BeginCombo("##ts_denom", filled ? nullptr : preview.c_str(),
+		                                    filled ? ImGuiComboFlags_NoArrowButton : ImGuiComboFlags_None);
+		if (open)
 		{
 			for (int item : timeSignatureDenominators)
 			{
@@ -923,6 +987,7 @@ namespace MikuMikuWorld
 			}
 			ImGui::EndCombo();
 		}
+		if (filled) comboPreview(preview.c_str(), open);
 		return changed;
 	}
 

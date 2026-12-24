@@ -127,37 +127,35 @@ namespace MikuMikuWorld::Inspector
 		Field field(key, 34, 34);
 		ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.f, field.width - 34*unit()));
 		if (!mixed) return UI::toggleSwitch("##toggle", value);
-		bool checked = false;
 		ImGui::PushItemFlag(ImGuiItemFlags_MixedValue, true);
-		const bool changed = ImGui::Checkbox("##toggle", &checked);
+		const bool changed = UI::toggleSwitch("##toggle", value);
 		ImGui::PopItemFlag();
 		UI::tooltip(getString("mixed_values"));
-		if (changed) value = checked;
 		return changed;
 	}
 
-	bool skillLevel(int& value)
+	bool skillLevel(int& value, UI::StepperStyle style)
 	{
 		Field field("skill_level", 96, 84);
-		return UI::integerStepper("##level", value, 1, 4, field.width);
+		return UI::integerStepper("##level", value, 1, 4, field.width, "", style);
 	}
 
-	bool hiSpeed(float& value, float* mixedDelta)
+	bool hiSpeed(float& value, float* mixedDelta, UI::StepperStyle style)
 	{
 		Field field("hi_speed_speed", 124, 102);
-		if (!mixedDelta) return UI::hiSpeedStepper(value, field.width);
+		if (!mixedDelta) return UI::hiSpeedStepper(value, field.width, style);
 		bool edited = false;
 		const int direction = UI::stepper("##hiSpeed", field.width, true, true, [&](float w) {
 			edited = mixedInput("##value", value, w);
-		}, ImDrawFlags_RoundCornersAll, u8"\u00B10.25\u00D7");
+		}, u8"\u00B10.25\u00D7", style);
 		*mixedDelta = direction * HI_SPEED_STEP;
 		return edited;
 	}
 
-	bool timeSignature(int& numerator, int& denominator)
+	bool timeSignature(int& numerator, int& denominator, UI::StepperStyle style)
 	{
 		Field field("time_signature", 164, 148);
-		return UI::timeSignatureFields(numerator, denominator, field.width);
+		return UI::timeSignatureFields(numerator, denominator, field.width, style);
 	}
 
 	// Choices use the whole next line so their hit targets don't shrink with a long label.
