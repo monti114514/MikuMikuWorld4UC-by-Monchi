@@ -150,7 +150,7 @@ namespace MikuMikuWorld
 				{
 					const int arrow = int(ImGui::IsKeyPressed(ImGuiKey_UpArrow)) - int(ImGui::IsKeyPressed(ImGuiKey_DownArrow));
 					const int delta = arrow * step * (!ticks && ImGui::GetIO().KeyShift ? 4 : 1);
-					if (delta && earliest >= -delta && latest <= INT_MAX - delta)
+					if (delta && (delta < 0 ? earliest >= -delta : latest <= INT_MAX - delta))
 					{
 						edit.delta = delta;
 						ImGui::ClearActiveID();
