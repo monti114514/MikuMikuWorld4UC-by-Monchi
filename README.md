@@ -28,6 +28,21 @@ Earlier versions of Windows may work but are not tested.
 
 The latest version can be downloaded from the [releases page](https://github.com/monti114514/MikuMikuWorld4UC-by-Monchi/releases/latest).
 
+## Development builds
+
+Install the Visual Studio 2022 C++ x64 build tools and Windows SDK. Run these commands from the repository root. Visual Studio uses the same output folders for standard builds.
+
+| Command | Output |
+|---|---|
+| `.\scripts\Build.cmd` | `x64\Release\MikuMikuWorld.exe` |
+| `.\scripts\Build.cmd Debug` | `x64\Debug\MikuMikuWorld.exe` |
+| `.\scripts\Build.cmd Review` | `x64\ui-review\Release\MikuMikuWorld.exe` |
+| `.\scripts\Run-Tests.cmd` | `x64\tests\` |
+
+Use the review build (MSBuild `/p:UIReview=true`) to keep test settings and autosaves separate. Reuse the same build folder and save comparison screenshots as `before.png` and `after.png` in `x64\ui-review\<panel>\`.
+
+Keep disposable tools and logs alongside intermediates under `x64\obj\`. You can remove that folder once builds and tests have stopped. Keep the rest of `x64\` because the editor stores autosaves and settings next to the executable.
+
 ## Updates
 
 When the editor finds a new stable release at startup, choose **Update and restart**. The editor prompts you to save unsaved work before closing. Canceling the save also cancels the update. Choose **Later** to check again at the next launch.

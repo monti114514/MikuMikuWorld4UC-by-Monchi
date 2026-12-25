@@ -28,6 +28,21 @@ MikuMikuWorld for UntitledCharts から継承した機能に加えて、MMW4UC b
 
 最新版は [releases page](https://github.com/monti114514/MikuMikuWorld4UC-by-Monchi/releases/latest) からダウンロードできます。
 
+## 開発用ビルド
+
+Visual Studio 2022 の C++ x64 ビルドツールと Windows SDK を用意し、プロジェクト直下で実行します。Visual Studio からビルドした場合も通常版の出力先は同じです。
+
+| コマンド | 出力先 |
+|---|---|
+| `.\scripts\Build.cmd` | `x64\Release\MikuMikuWorld.exe` |
+| `.\scripts\Build.cmd Debug` | `x64\Debug\MikuMikuWorld.exe` |
+| `.\scripts\Build.cmd Review` | `x64\ui-review\Release\MikuMikuWorld.exe` |
+| `.\scripts\Run-Tests.cmd` | `x64\tests\` |
+
+画面確認には検証版（MSBuild の `/p:UIReview=true`）を使うと、通常版と設定・自動保存を分けられます。修正ごとにビルド先を増やさず、比較画像は `x64\ui-review\<画面名>\` の `before.png` と `after.png` を使い回します。
+
+中間ファイルは `x64\obj\` に集約しています。一時的な検証ツールやログもこの下に置きます。ビルドとテストを終了したら、このフォルダは削除できます。実行ファイルの隣には譜面の自動保存や設定があるため、`x64\` 全体は削除しないでください。
+
 ## アップデート
 
 起動時に新しい安定版が見つかったら「更新して再起動」を選びます。未保存の譜面がある場合は、保存するか確認してからエディターを閉じます。保存をキャンセルすると更新も中止します。「後で」を選ぶと、次回の起動時に再確認します。

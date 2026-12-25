@@ -71,6 +71,14 @@
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
+  <!-- Keep solution and direct project builds in the same workspace. -->
+  <PropertyGroup Condition="'$(Platform)'=='x64'">
+    <WorkspaceOutput>$(ProjectDir)..\x64\</WorkspaceOutput>
+    <BuildFolder>$(Configuration)\</BuildFolder>
+    <BuildFolder Condition="'$(UIReview)'=='true'">ui-review\$(Configuration)\</BuildFolder>
+    <OutDir>$(WorkspaceOutput)$(BuildFolder)</OutDir>
+    <IntDir>$(WorkspaceOutput)obj\$(BuildFolder)</IntDir>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <LinkIncremental>true</LinkIncremental>
   </PropertyGroup>
